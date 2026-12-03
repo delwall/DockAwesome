@@ -5618,6 +5618,32 @@ to items 1-3, then mid-task: also fix the AmigaOS 3.1 `--caps` "hang".
       Not run: build 589 on 3.1 for a before picture (a scratch worktree
       build was declined); the cause is inferred from the code (EasyRequest
       from the Shell).
-- [ ] NOT RUN, other systems: the
+- [x] Coffin (Kickstart 45.20, intuition 41.0, MagicMenu, 24-bit
+      1280x720), build 592 installed in place of 589 (the old
+      Disabled/DockAwesome-locked-delete from Nov 27 deleted; 589 "in use",
+      renamed there). My first install batch ran Delete, Rename and WBRun
+      as parallel calls: the Delete failed, so WBRun started 589 again;
+      stopped and redone one step at a time.
+      - WB dock 592: instance=1 pip2=1. Shell `RAM:Dock592`: rc 5, "already
+        running"; --version and --caps (pip yes, error none) while it runs;
+        WBRun RAM:Dock592: no requester (screenshot), task gone, the
+        running dock still holds both semaphores.
+      - The running dock answered: relative click on Downloads (954,700,
+        pointer parked at 640,300) opened its box (window 777,315 354x328);
+        a desktop click closed it. Not from this change: an absolute and a
+        relative click on EditPad (585,697) started nothing, and a quick
+        agent right-click on Games opened no menu (3.x needs a held button,
+        see lessons).
+      - .bak, user's 751-byte file: cut-short t.json + .bak -> notice, rc 0,
+        t.json 751 bytes again, .bak = the cut file; u.json + pin RAM: ->
+        u.json 768, u.json.bak 751; cut-short v.json without .bak -> rc 20,
+        "Cannot read JSON preferences", file untouched.
+      - End: WBRun 592 (instance=1 pip2=1); ENVARC:DockAwesome.json equal
+        to the copy taken first (Diff clean, 25-Nov-26 10:03:46); RAM:
+        holds Clipboards and T. Disabled/DockAwesome-locked-delete (589)
+        is "in use" until the next Coffin boot.
+- [ ] Delete SYS:WBStartup/Disabled/DockAwesome-locked-delete (589) after
+      the next Coffin boot.
+- [ ] NOT RUN, other systems (3.2.3, 3.9, 3.1.4.1, AmiKit XE): the
       one-dock check and the .bak path (shared code, no OS calls beyond
       FindSemaphore/AddSemaphore and DOS files).

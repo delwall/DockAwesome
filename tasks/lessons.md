@@ -872,4 +872,7 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
   command after amiga_break starts a new dock. Run test docks from
   `Run >NIL: Execute script` with output to a RAM: file and stop them with
   `Status COM=` + `Break n`; libnix writes the file only at exit.
-
+- Install steps depend on each other: send Delete, Rename and WBRun one at
+  a time and read each result. Sent as parallel calls on Coffin, the
+  Delete failed ("in use"), the Rename then failed, and WBRun started the
+  old build again.
