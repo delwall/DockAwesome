@@ -2,78 +2,36 @@
 
 ## 1.0
 
-Changes since 1.0 beta 6. Checked on ApolloOS, Coffin, AmigaOS 3.2.3,
-AmigaOS 3.9, AmigaOS 3.1.4.1 and AmiKit XE.
+Changes since 1.0 beta 6. Checked on ApolloOS, Coffin, AmigaOS 3.1.4.1,
+AmigaOS 3.2.3, AmigaOS 3.9 and AmiKit XE.
 
 **Folder Stacks**
-- A pinned disk can now be a Folder Stack too. Right-click it: the menu
-  has **Sort by** and **Click to** like a stack's, with **Open Folder**
-  (a window, as before) checked; choose **Show Stack** and a click on the
-  disk opens its contents above the dock. The choice and the sort are
-  saved per disk and kept when it is moved. A disk left at **Open Folder**
-  works as before (running dot, **Close** while its window is open, now
-  below the menu's groups) and is never read while the dock idles. A disk
-  that is taken out shows "Cannot read drawer" in its box, without an
-  "insert volume" requester (checked on ApolloOS, Coffin, AmigaOS 3.2.3,
-  AmigaOS 3.9, AmigaOS 3.1.4.1 and AmiKit XE, where Open Folder opens a
-  Directory Opus lister and Close closes it). Before, a
-  right-click on a disk without an open window did nothing.
+- A pinned disk can now be a Folder Stack. Right-click it and choose
+  **Click to** > **Show Stack**: a click then opens its contents above
+  the dock. **Open Folder** (a window, as before) is still the default.
+  A disk that is taken out shows "Cannot read drawer" instead of an
+  "insert volume" requester.
 
 **Fixes**
-- A right-click menu that lies over the dock's icons now shows them, and
-  the plate, through its glass; before, the glass there showed only the
-  desktop, as if the dock were not behind it (checked on ApolloOS with
-  the dock at the bottom, left and right, and on Coffin, AmigaOS 3.2.3,
-  AmigaOS 3.9, AmigaOS 3.1.4.1 and AmiKit XE at the bottom).
-- On ApolloOS a right-click on the desktop or in a window no longer hides
-  the dock for a moment when the pointer is in the lower part of the
-  screen. The dock now steps aside only when a menu actually opens over
-  it, for example a menu dropping over a dock on the left edge (checked
-  on ApolloOS with the dock at the bottom and on the left).
-- On AmigaOS 3.x a right-click on the desktop or in a window no longer
-  hides the dock when the pointer is in the lower part of the screen.
-  The system's own menus drop from the title bar, and the dock now steps
-  aside only if the active window's menus can drop as far as the dock (a
-  dock on the left edge still steps aside). Pop-up menus at the pointer
-  that are not drawn as windows keep the earlier rule (checked on
-  AmigaOS 3.2.3, AmigaOS 3.9 and AmigaOS 3.1.4.1 with the dock at the
-  bottom and on the left).
-- With MagicMenu (AmiKit XE, Coffin), a pop-up menu opened just above the
-  dock no longer disappears under the dock when the button is released:
-  such a menu stays open until the next click, and the dock now stays out
-  of its way until it closes. The dock watches MagicMenu's menu boxes and steps
-  aside only while one lies over it, so a right-click near the dock whose
-  menu opens away from it no longer hides the dock (the first menu after
-  the dock starts still hides it while the button is held). Directory
-  Opus's own pop-up menus keep the earlier rule (checked on AmiKit XE
-  with the dock at the bottom and on the left, and on Coffin with the
-  dock at the bottom).
-- Only one dock runs at a time. Starting DockAwesome again while it runs
-  (a double-click, or a second copy in WBStartup) now ends the new copy
-  at once, without a requester; from the Shell it says "DockAwesome is
-  already running." Before, the second copy loaded every icon, showed
-  "PiP2 is already in use." and on AmiKit XE the machine could crash
-  after OK. `--caps` and `--version` still work while the dock runs
-  (checked on ApolloOS, Coffin, AmigaOS 3.1.4.1, AmigaOS 3.2.3, AmigaOS
-  3.9 and AmiKit XE from the Shell and from Workbench; on AmiKit XE six second starts from Directory
-  Opus).
-- The dock keeps the previous preferences in `DockAwesome.json.bak`
-  after each save. If `DockAwesome.json` cannot be read, for example
-  because the machine was reset just after a change, the dock starts with
-  the previous preferences, says so, and writes the file again; before,
-  it refused to start (checked on ApolloOS, Coffin, AmigaOS 3.1.4.1,
-  AmigaOS 3.2.3, AmigaOS 3.9 and AmiKit XE with a cut-short file).
-- On a system that is too old (AmigaOS 3.1 has icon.library and
-  workbench.library V40), the dock says which AmigaOS versions it needs:
-  a line in the Shell, a requester from Workbench. `DockAwesome --caps`
-  prints its report there too. Before, a start from the Shell showed the
-  requester on the Workbench screen and the Shell seemed to hang
-  (checked on AmigaOS 3.1, workbench.library 40.5, from the Shell and
-  from Workbench).
+- A right-click menu over the dock shows the dock's icons through its
+  glass, not only the desktop.
+- A right-click on the desktop or in a window no longer hides the dock
+  for a moment. The dock steps aside only when a menu opens over it.
+- With MagicMenu (AmiKit XE, Coffin), a pop-up menu just above the dock
+  no longer disappears under it.
+- Only one dock runs at a time. Starting it again while it runs does
+  nothing; from the Shell it says "DockAwesome is already running."
+  Before, the second copy said "PiP2 is already in use." and AmiKit XE
+  could crash.
+- The previous preferences are kept in `DockAwesome.json.bak`. If
+  `DockAwesome.json` cannot be read, for example after a reset just
+  after a change, the dock starts with the previous preferences instead
+  of refusing to start.
+- On a system that is too old, such as AmigaOS 3.1, the dock says which
+  AmigaOS versions it needs instead of seeming to hang in the Shell.
 
-**About**
-- The About box names the author as ZyBeR and links to
-  github.com/delwall/DockAwesome.
+**Other**
+- About names the author as ZyBeR and links to the project page.
 
 ## 1.0 beta 6
 
