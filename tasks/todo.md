@@ -5678,3 +5678,39 @@ to items 1-3, then mid-task: also fix the AmigaOS 3.1 `--caps` "hang".
 - [ ] NOT RUN, other systems (3.2.3, 3.9, 3.1.4.1): the one-dock check
       and the .bak path (shared code, no OS calls beyond
       FindSemaphore/AddSemaphore and DOS files).
+
+### Click pop (owner's idea, 2026-12-03): tried, dropped
+- [x] A click on a pin that opens something (not a stack) pops its icon:
+      at once +6% (4 px at 68), then +3%, then -3% (a smaller cache level),
+      then normal; 90 ms (dock_pop_growth, host-tested). The owner asked
+      for "less linear, more pop" and "a bit less growth" after the first
+      try (build 593: +9% linear rise and smooth fall over 120 ms).
+- [x] Cost: dock_icon_regrow is 16-18 ms at 70-76 px and 150 ms at 208 on
+      the 68080 (PopBench), so building at the click made 26-41 ms frames
+      (593). From 594 the two grown pictures per pin are made while the
+      dock is idle (after the labels); a pin without them gets the old
+      flash. AmiKit, build 594 against 592, same click on Clock: pop
+      pictures 10 made, avg 17.8 ms (idle); the launch (LoadSeg) and the
+      zoom-out frame while Clock opens are 35-43 ms in both builds.
+- [x] The program starts after the first pop frame is shown (it held the
+      task: LoadSeg); the pop waits out the launch and then plays on.
+- [x] Owner on 594: "Ganska bra", maybe marginally smaller, "something
+      is missing for the real pop". 595: a press shows the icon 3% smaller
+      (a cache level, darkened as a pressed icon is: colour*3/4), the
+      release springs +4.5% (3 px at 68), +2%, -1.5%, lands: 70 ms; the
+      program starts once a frame shows the icon landed (594 held the
+      grown icon while LoadSeg ran). AmiKit 595: Clock starts, render max
+      14.4 ms (592: 14.1), pop pictures 10 at 17.5 ms avg (idle).
+- [x] Owner on 595: "the problem is that pressing shrinks the icon and
+      releasing pops" (the pop belongs to the press). 597: the pop starts
+      at the press (no shrink), darkened while the button is held (copies
+      at colour*3/4, the pressed look's bytes); a release during the pop
+      starts the program once the icon has landed, a later release at
+      once (with the old 60 ms flash). A press that becomes a drag stops
+      showing the pop. Host tests pass; 68080 build without warnings.
+- [x] DROPPED by the owner (2026-12-03): "plocka bort animeringen och
+      dimma bara ikonen som innan. Snappy och fint." The code is gone (src,
+      include and tests as in 0fc6606); the pressed icon darkens and the
+      60 ms flash follows the click, as in 592. Kept from the try-out: the
+      cost figures above (dock_icon_regrow 16-18 ms at 70-76 px, 150 ms at
+      208; cache build of 33 levels about 0.75 s for a 128 px source).

@@ -886,3 +886,12 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
   stop the dock, start it the same way and see its task and semaphores;
   then repeat with the dock running. Brk now takes a task name
   (`Brk Dock592`) for a dock started that way.
+
+## Do not stop a dock the owner is trying out (AmiKit, 2026-12-03)
+- I sent Ctrl-C to the test dock (595) I had just handed over, to swap in
+  597, while the owner was using it: it had started Clock and AmigaGuide,
+  so it stayed alive without PiP, "Waiting for ... to quit" (launch_close,
+  by design on AmiKit), and 597 ended at once ("already running").
+- Rule: once a build is handed over to try, ask before stopping it, or
+  start the next one with a script that waits for the instance semaphore
+  to free (RAM:loop.s: rerun while the dock returns WARN).
