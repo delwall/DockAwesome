@@ -3,6 +3,7 @@
    status, Workbench client and the surface backends are separate modules
    (amiga_app.h). */
 #include "amiga_app.h"
+#include "amiga_folder.h"
 
 #ifndef ICONCTRLA_GetARGBImageData1
 /* AROS icon.library extension absent from the classic NDK. */
@@ -338,10 +339,15 @@ __attribute__((noinline)) int load_icon_mode(const App *app, const char *path, D
 }
 
 /* An entry's own icon, else the one Workbench shows for it: the default
-   icon for its type (DefIcons: ENV:Sys/def_lha, def_drawer, ...). */
+   icon for its type (DefIcons: ENV:Sys/def_lha, def_drawer, ...). Without
+   DOS requesters, as the box's drawer read: a disk taken out after the
+   read fails quietly. */
 static int read_folder_icon(const void *context, const char *path, DockImage *icon)
 {
-    return load_icon_mode(context,path,icon,NULL,0);
+    void *requesters = amiga_requesters_off();
+    int ok = load_icon_mode(context,path,icon,NULL,0);
+    amiga_requesters_restore(requesters);
+    return ok;
 }
 
 static int load_stack_icon(const App *app, const char *path, DockImage *icon)
@@ -350,7 +356,8 @@ static int load_stack_icon(const App *app, const char *path, DockImage *icon)
 }
 
 /* A pinned drawer opens as a Folder Stack: a directory (not a link to
-   one, as read_folder lists it) that is not a volume root. */
+   one, as read_folder lists it) that is not a volume root. A disk (a
+   volume root) is one only when its menu chose Show Stack (set_click). */
 static int drawer_is_stack(const char *path)
 {
     size_t n = strlen(path);
@@ -373,6 +380,45 @@ static int drawer_is_stack(const char *path)
 static int stack_box(const Item *item)
 {
     return item->stack && item->click == DOCK_CLICK_STACK;
+}
+
+/* A disk: a drawer pin on a volume root. It is a stack only while its
+   click is Show Stack (set_click), else a drawer pin with a running dot.
+   Derived from the path, so Item (and App after it) keeps its size. */
+static int disk_pin(const Item *item)
+{
+    size_t n = strlen(item->path);
+    return item->kind == PIN_DRAWER && n && item->path[n-1] == ':';
+}
+
+/* A pin with the stack menu (Sort by, Click to): every stack, and a disk
+   that opens as a window. */
+static int stack_menu(const Item *item)
+{
+    return item->stack || disk_pin(item);
+}
+
+/* A pin's left click. A disk turns into a stack with Show Stack and back
+   into a drawer pin with Open Folder: the running state it had belongs to
+   the other kind (a stack has none; the status worker finds a disk's
+   window again). A box it shows is read ahead. 1 when the stack flag
+   changed. */
+static int set_click(App *app, Item *item, DockClick click)
+{
+    int was_stack = item->stack;
+    item->click = click;
+    if (disk_pin(item)) item->stack = click == DOCK_CLICK_STACK;
+    if (item->stack != was_stack) {
+        item->running = 0;
+        item->owner = NULL;
+        item->lister = 0;
+    }
+    if (stack_box(item)) {
+        item->prefetch = 1;
+        item->prefetch_turns = 0;
+        app->prefetch_pending = 1;
+    }
+    return item->stack != was_stack;
 }
 
 /* A deferred report waits until the caller has replied to its Workbench
@@ -420,11 +466,8 @@ static int pin_path(App *app, const char *path, int defer)
     }
     free(source.pixels);
     item = append_item(app,clean,kind,&cache);
-    if (stack) {
-        item->stack = 1;
-        item->prefetch = 1; item->prefetch_turns = 0;
-        app->prefetch_pending = 1;
-    }
+    item->stack = stack;
+    set_click(app,item,dock_click_default(clean));
     return (int)(item-app->items)+1;
 }
 
@@ -435,34 +478,41 @@ static int bounded_option(const char *text, int low, int high)
     return end != text && !*end && value >= low && value <= high ? (int)value : INT_MAX;
 }
 
-/* If replacement was interrupted between renames, recover the old file. */
-static int read_config(App *app)
+/* One preferences file into app->prefs: 1 read, 0 not there, -1 not
+   readable (the defaults stay). */
+static int read_prefs_file(App *app, const char *path)
 {
-    char backup[CONFIG_CAP+8];
-    const char *path = app->config;
     BPTR lock = Lock((STRPTR)path, ACCESS_READ);
     FILE *file;
-    int state = 1;
-    if (!lock) {
-        if (IoErr() != ERROR_OBJECT_NOT_FOUND) return -1;
-        snprintf(backup, sizeof(backup), "%s.bak", path);
-        path = backup;
-        state = 2;
-        lock = Lock((STRPTR)path, ACCESS_READ);
-        if (!lock) return IoErr() == ERROR_OBJECT_NOT_FOUND ? 0 : -1;
-    }
+    int ok, before;
+    if (!lock) return IoErr() == ERROR_OBJECT_NOT_FOUND ? 0 : -1;
     file = fopen(path, "r");
     UnLock(lock);
     if (!file) return -1;
-    if (!dock_prefs_read(file, &app->prefs)) state = -1;
-    else {
-        int before = app->prefs.count;
-        app->prefs_migrated = dock_prefs_migrate(&app->prefs);
-        /* 1-based index of a pin the migration appended; 0 when none. */
-        app->migrated_pin = app->prefs.count > before ? app->prefs.count : 0;
-    }
-    if (fclose(file)) state = -1;
-    return state;
+    ok = dock_prefs_read(file, &app->prefs);
+    if (fclose(file)) ok = 0;
+    if (!ok) { dock_prefs_defaults(&app->prefs); return -1; }
+    before = app->prefs.count;
+    app->prefs_migrated = dock_prefs_migrate(&app->prefs);
+    /* 1-based index of a pin the migration appended; 0 when none. */
+    app->migrated_pin = app->prefs.count > before ? app->prefs.count : 0;
+    return 1;
+}
+
+/* The main file (1), else the previous version each save keeps in .bak:
+   after a replacement interrupted between its renames (2), or when the main
+   file cannot be read (3), for example cut short by a reset just after a
+   save. The startup save then writes the main file again. 0: neither file
+   exists; -1: no readable file, and the dock leaves both alone. */
+static int read_config(App *app)
+{
+    char backup[CONFIG_CAP+8];
+    int state = read_prefs_file(app, app->config), previous;
+    if (state > 0) return 1;
+    snprintf(backup, sizeof(backup), "%s.bak", app->config);
+    previous = read_prefs_file(app, backup);
+    if (previous > 0) return state == 0 ? 2 : 3;
+    return state == 0 && previous == 0 ? 0 : -1;
 }
 
 static __attribute__((noinline)) int save_config(App *app)
@@ -530,11 +580,12 @@ static __attribute__((noinline)) int save_config(App *app)
         goto finish;
     }
     /* existing is used only as a flag after UnLock. */
-    if (Rename((STRPTR)temp, (STRPTR)app->config)) {
-        DeleteFile((STRPTR)backup);
-    } else if (existing && !Rename((STRPTR)backup, (STRPTR)app->config)) {
-        error = "Cannot replace preferences. The old file is in .bak and the new one in .new.";
-    } else error = "Cannot replace preferences. Recover them from the .new file.";
+    /* The previous version stays in .bak: AmigaOS cannot flush a file, and
+       a reset just after this save can leave the new one cut short. */
+    if (!Rename((STRPTR)temp, (STRPTR)app->config))
+        error = existing && !Rename((STRPTR)backup, (STRPTR)app->config) ?
+            "Cannot replace preferences. The old file is in .bak and the new one in .new." :
+            "Cannot replace preferences. Recover them from the .new file.";
 finish:
     RemSemaphore(&claim);
     if (error) message(error);
@@ -981,7 +1032,14 @@ static void live_schedule(App *app)
        second to find PiP hidden. */
     held = IntuitionBase->FirstScreen == app->screen &&
         buttons_engaged(app,ANY_BUTTON) && !native_menu_held(app);
-    fast = animation_needed(app) || (held && !app->input_context.local_motion);
+    /* While a native menu that does not cover the dock is up, its
+       windows are watched each field: one can open over the dock later
+       (a pop-up menu, a long menu, a submenu; on AmigaOS 3.x also
+       MagicMenu's boxes after the button is released). */
+    fast = animation_needed(app) || (held && !app->input_context.local_motion) ||
+        ((app->caps.menu_windows ? native_menu_held(app) : app->menu_decided) &&
+            app->menu.hides != 1 && (app->pip_visible || app->menu.hides == 2) &&
+            IntuitionBase->FirstScreen == app->screen);
     /* On Magellan, give a held button the fast capture rate once the
        backdrop moves or there is dock artwork following the gesture. */
     if (!fast && held && app->input_context.local_motion) {
@@ -2412,7 +2470,7 @@ static void open_menu(App *app, int x, int y, uint32_t pin_id, int pending)
         const Item *item;
         if (index < 0) return;
         item = &app->items[index];
-        stack = item->stack;
+        stack = stack_menu(item);
         sort = item->sort;
         click = item->click;
         /* Only an app with a program file can become a pin. */
@@ -2483,7 +2541,7 @@ static void sort_menu_item(App *app, DockSort sort)
     int index = pin_index(app,app->menu_pin_id);
     Item *item;
     DockSort previous;
-    if (index < 0 || !app->items[index].stack || app->items[index].sort == sort) return;
+    if (index < 0 || !stack_menu(&app->items[index]) || app->items[index].sort == sort) return;
     item = &app->items[index];
     previous = item->sort;
     item->sort = sort;
@@ -2493,23 +2551,25 @@ static void sort_menu_item(App *app, DockSort sort)
     app->prefetch_pending = 1;
 }
 
-/* The menu's "Click to" choice for its stack, saved at once (reverted if
-   the save fails). Show Stack reads its first page ahead again; Open
-   Folder needs no read-ahead. */
+/* The menu's "Click to" choice for its stack or disk, saved at once
+   (reverted if the save fails). Show Stack reads its first page ahead
+   again; Open Folder needs no read-ahead. The menu shares the box's
+   window, so no box is open. A disk that became a stack needs the close
+   button and loses its dot; one that became a drawer pin again shows its
+   window's dot after the next status poll. */
 static void click_menu_item(App *app, DockClick click)
 {
     int index = pin_index(app,app->menu_pin_id);
     Item *item;
     DockClick previous;
-    if (index < 0 || !app->items[index].stack || app->items[index].click == click) return;
+    if (index < 0 || !stack_menu(&app->items[index]) || app->items[index].click == click) return;
     item = &app->items[index];
     previous = item->click;
     item->click = click;
     if (!item->temporary && !save_config(app)) { item->click = previous; return; }
-    if (click == DOCK_CLICK_STACK) {
-        item->prefetch = 1;
-        item->prefetch_turns = 0;
-        app->prefetch_pending = 1;
+    if (set_click(app,item,click)) {
+        if (item->stack) stack_button_build(app);
+        status_changed(app);
     }
 }
 
@@ -2571,7 +2631,8 @@ int apply_preferences(App *app, const DockUIPrefs *prefs)
             /* Rebuilding takes seconds at large sizes: show progress. */
             snprintf(status,sizeof(status),"Resizing icons %d/%d...",i+1,app->count);
             dock_ui_set_busy(app->ui,status);
-            ok = (app->items[i].stack ? load_stack_icon(app,app->items[i].path,&image) :
+            ok = (app->items[i].stack && !disk_pin(&app->items[i]) ?
+                load_stack_icon(app,app->items[i].path,&image) :
                 load_icon(app,app->items[i].path,&image,NULL)) && dock_cache_build(&swap[i],&image,&next);
             free(image.pixels);
             if (!ok) {
@@ -2687,11 +2748,15 @@ static __attribute__((noinline)) void event_loop(App *app)
             reset_watch_done(app);
             break;
         }
-        if (native_menu_held(app)) {
+        if (native_menu_held(app) || (native_menu_up(app) && app->menu.hides)) {
             /* MagicMenu holds IntuitionBase's lock while its menu is up:
                the status polls and the drop catcher would wait on it (the
                dock froze, deaf to Ctrl-C). Only decide whether PiP steps
-               aside for the menu, then wait for it to close. */
+               aside for the menu, then wait for it to close, also while a
+               sticky or select pop-up that hid the dock stays open after
+               the release. One that leaves the dock shown runs the normal
+               pass, as before (AmiKit: no lock held), which draws PiP again
+               after the pointer rule's guess was undone. */
             pip_menu_check(app);
             interaction_cancel(app);
             /* Wait() cleared what woke this pass: keep it for the pass
@@ -2713,7 +2778,7 @@ static __attribute__((noinline)) void event_loop(App *app)
         }
         if (app->status_notify && (signals & (1UL<<app->status_notify_bit)))
             status_observe_windows(app);
-        if (IntuitionBase->FirstScreen != app->screen || native_menu_held(app))
+        if (IntuitionBase->FirstScreen != app->screen || native_menu_up(app))
             interaction_cancel(app);
         Disable();
         dismiss_popup = app->input_context.popup_dismiss;
@@ -3007,6 +3072,17 @@ static void usage(void)
          "can run, then exits. Include it in bug reports.");
 }
 
+#define OLD_SYSTEM "DockAwesome needs AmigaOS 3.1.4, 3.2, 3.5 or newer:\n" \
+    "icon.library and workbench.library V44."
+
+/* A start that fails before the dock shows: a Shell gets a line, Workbench
+   a requester. */
+static void start_failure(int argc, const char *text)
+{
+    if (argc) puts(text);
+    else message(text);
+}
+
 /* Before the libraries are open. A Workbench start has no console. */
 static void early_message(int argc, const char *text)
 {
@@ -3018,7 +3094,7 @@ static void early_message(int argc, const char *text)
     }
 }
 
-int main(int argc, char **argv)
+static int dock_main(int argc, char **argv)
 {
     App *app = calloc(1, sizeof(*app));
     int i, status = 20, initial_count, config_state;
@@ -3068,6 +3144,12 @@ int main(int argc, char **argv)
         snprintf(error, sizeof(error), "Cannot read JSON preferences from %s.", app->config);
         early_message(argc, error);
         free(app); return 20;
+    }
+    if (config_state == 3) {
+        char notice[2*CONFIG_CAP+96];
+        snprintf(notice, sizeof(notice), "%s could not be read.\n"
+            "DockAwesome uses the previous preferences from %s.bak.", app->config, app->config);
+        early_message(argc, notice);
     }
     app->settings.base_size = app->prefs.size;
     app->settings.max_size = app->prefs.zoom;
@@ -3128,15 +3210,20 @@ int main(int argc, char **argv)
     WorkbenchBase = OpenLibrary((STRPTR)"workbench.library", 44);
     LayersBase = OpenLibrary((STRPTR)"layers.library", 39);
     UtilityBase = OpenLibrary((STRPTR)"utility.library", 37);
-    if (!IntuitionBase || !GfxBase || !IconBase || !WorkbenchBase || !LayersBase || !UtilityBase) {
-        message("Needs AmigaOS 3.x, graphics/intuition V39 and icon/workbench V44 or newer."); goto done;
+    /* AmigaOS 3.1 has icon and workbench V40. --caps still reports what it
+       finds there; the reason goes to the Shell, where a requester on the
+       Workbench screen looked like a hang. */
+    if (!IntuitionBase || !GfxBase || !LayersBase || !UtilityBase ||
+        (!caps_only && (!IconBase || !WorkbenchBase))) {
+        start_failure(argc, OLD_SYSTEM); goto done;
     }
     app->screen = LockPubScreen(NULL);
-    if (!app->screen) { message("Cannot access the Workbench screen."); goto done; }
+    if (!app->screen) { start_failure(argc, "Cannot access the Workbench screen."); goto done; }
     amiga_caps_probe(&app->caps,app->screen);
     select_backend(app);
     if (caps_only) {
         amiga_caps_print(&app->caps,&app->features);
+        if (!IconBase || !WorkbenchBase) puts(OLD_SYSTEM);
         status = 0; goto done;
     }
     if (app->features.error) { message(dock_profile_error_text(app->features.error)); goto done; }
@@ -3149,8 +3236,7 @@ int main(int argc, char **argv)
     if (!dock_items_fit(&app->settings,app->prefs.count,viewport_limit(app,app->edge))) {
         const char *error = "The saved pins do not fit the screen or cache.\n"
             "Use smaller icons or less zoom. Preferences are unchanged.";
-        if (argc) puts(error);
-        else message(error);
+        start_failure(argc, error);
         goto done;
     }
     if (!canonical_path("SYS:System/CLI",app->shell_launcher_path)) app->shell_launcher_path[0] = 0;
@@ -3168,7 +3254,11 @@ int main(int argc, char **argv)
         if (!loaded) app->incomplete_pins = 1;
         else {
             app->items[loaded-1].sort = app->prefs.sorts[i];
-            app->items[loaded-1].click = app->prefs.clicks[i];
+            /* A click chosen in the file. pin_path already gave the pin
+               its own path's default, which can differ from the file's
+               path's default (an assign such as "C:" pins a drawer). */
+            if (app->prefs.clicks[i] != dock_click_default(app->prefs.paths[i]))
+                set_click(app,&app->items[loaded-1],app->prefs.clicks[i]);
         }
     }
     initial_count = app->count;
@@ -3259,5 +3349,45 @@ done:
     free(app);
     /* A Break the loop never took is the dock's, not the next command's. */
     SetSignal(0, SIGBREAKF_CTRL_C);
+    return status;
+}
+
+/* One dock at a time. The PiP2 lease alone let a second start load every
+   icon before "PiP2 is already in use." (AmiKit crashed after OK), and the
+   lease is free while Settings or a screen change rebuild the surface. This
+   claim lasts the dock's whole life and is taken before anything else, so a
+   second start ends quietly: a requester would be a window the running
+   dock takes for a program. --help, --version, --caps and --pip-off do not
+   start a dock and skip it. */
+static int starts_dock(int argc, char **argv)
+{
+    int i;
+    for (i = 1; i < argc; ++i) {
+        if (!strcmp(argv[i], "--config")) { ++i; continue; }
+        if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "--version") ||
+            !strcmp(argv[i], "--caps") || !strcmp(argv[i], "--pip-off")) return 0;
+    }
+    return 1;
+}
+
+int main(int argc, char **argv)
+{
+    static char instance_name[] = "DockAwesome";
+    static struct SignalSemaphore instance;
+    int status, running = 0;
+    if (!starts_dock(argc, argv)) return dock_main(argc, argv);
+    instance.ss_Link.ln_Name = instance_name;
+    Forbid();
+    if (FindSemaphore((STRPTR)instance_name)) running = 1;
+    else AddSemaphore(&instance);
+    Permit();
+    if (running) {
+        if (argc) puts("DockAwesome is already running.");
+        return RETURN_WARN;
+    }
+    status = dock_main(argc, argv);
+    Forbid();
+    RemSemaphore(&instance);
+    Permit();
     return status;
 }

@@ -3,9 +3,9 @@ DockAwesome - a magnifying dock for the Vampire V4
 
 Requirements
   Vampire V4 (68080) with ApolloOS R9.5, AmigaOS 3.2.3, AmigaOS 3.9,
-  AmigaOS 3.1.4.1 or AmiKit XE. The dock draws through SAGA PiP and uses
-  AMMX, on a 16, 24 or 32-bit Workbench screen. When PiP cannot run, the
-  dock says why and quits.
+  AmigaOS 3.1.4.1, Coffin or AmiKit XE. The dock draws through SAGA PiP
+  and uses AMMX, on a 16, 24 or 32-bit Workbench screen. When PiP cannot
+  run, the dock says why and quits.
 
 Install
   1. Copy DockAwesome and DockAwesome.info to SYS:WBStartup to start it
@@ -22,8 +22,9 @@ Use
   dock to remove it. Right-click the dock for Settings, About and Quit.
   A pinned drawer is a Folder Stack: click it to browse its contents above
   the dock. Right-click a stack to sort it (Name, Date Modified, Kind) or
-  to make a click open the drawer as a window (Open Folder). Disks stay
-  ordinary pins that open a window.
+  to make a click open the drawer as a window (Open Folder). A click on a
+  pinned disk opens its window; right-click it and choose Show Stack to
+  make it a Folder Stack too.
   Programs with a window on screen get a dot under their pin, or a
   temporary icon while they run.
 
@@ -32,11 +33,14 @@ Use
   When you change the screen resolution, the dock closes and reopens on the
   new Workbench screen (uses screennotify.library, included in ApolloOS).
 
-  Preferences are saved in ENVARC:DockAwesome.json.
+  Preferences are saved in ENVARC:DockAwesome.json, and the version
+  before the last change in ENVARC:DockAwesome.json.bak. Only one dock
+  runs at a time: starting it again while it runs does nothing.
 
 Uninstall
   Quit the dock from its menu, delete DockAwesome and DockAwesome.info,
-  and move WBDock back if you used it.
+  and move WBDock back if you used it. To start over with the default
+  preferences, delete ENVARC:DockAwesome.json and DockAwesome.json.bak.
 
 What is new is in RELEASE_NOTES.md. New releases:
   https://github.com/delwall/DockAwesome/releases
