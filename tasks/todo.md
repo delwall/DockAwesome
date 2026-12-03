@@ -5735,8 +5735,9 @@ to items 1-3, then mid-task: also fix the AmigaOS 3.1 `--caps` "hang".
         bytes, same date (untouched); RAM: holds T, Clipboards, ENV.
 - [x] All six systems checked with build 592 (ApolloOS, Coffin, AmiKit XE,
       AmigaOS 3.9, 3.2.3, 3.1.4.1), plus plain AmigaOS 3.1 for the reason.
-- [ ] Delete SYS:WBStartup/Disabled/DockAwesome-locked-delete (589) after
-      the next 3.1.4.1 boot.
+- [ ] Delete SYS:WBStartup/Disabled/DockAwesome-locked-delete (589) and
+      DockAwesome-locked-delete-592 after the next 3.1.4.1 boot (both
+      still "in use" on 2026-12-03 after 1.0 went in).
 
 ### Click pop (owner's idea, 2026-12-03): tried, dropped
 - [x] A click on a pin that opens something (not a stack) pops its icon:
@@ -5773,3 +5774,18 @@ to items 1-3, then mid-task: also fix the AmigaOS 3.1 `--caps` "hang".
       60 ms flash follows the click, as in 592. Kept from the try-out: the
       cost figures above (dock_icon_regrow 16-18 ms at 70-76 px, 150 ms at
       208; cache build of 33 levels about 0.75 s for a 128 px source).
+
+### Version 1.0 (owner, 2026-12-03)
+- [x] About names the author "ZyBeR" (was Reine "ZyBeR" Delwall) and its
+      link line, and the URL it opens, is github.com/delwall/DockAwesome
+      (no /releases).
+- [x] RELEASE_NOTES: "## 1.0 beta 7" is now "## 1.0", changes since 1.0
+      beta 6, with an About bullet.
+- [x] `make release RELEASE="1.0"`: no warnings, host tests pass, $VER
+      "DockAwesome 1.0 (03.12.2026)", staged build/release/DockAwesome.
+- [x] AmigaOS 3.1.4.1: 1.0 installed in WBStartup (592 stopped, "in use",
+      renamed to Disabled/DockAwesome-locked-delete-592), WBRun; plate
+      menu > About shows Version 1.0, Built 2026-12-03, ZyBeR and
+      github.com/delwall/DockAwesome.
+- [ ] Owner's go: tag v1.0, GitHub release with DockAwesome-1.0.lha (LhA
+      on the Amiga), PR #16 ready and merged.

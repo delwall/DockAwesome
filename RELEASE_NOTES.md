@@ -1,8 +1,9 @@
 # Release notes
 
-## 1.0 beta 7
+## 1.0
 
-Draft, not released.
+Changes since 1.0 beta 6. Checked on ApolloOS, Coffin, AmigaOS 3.2.3,
+AmigaOS 3.9, AmigaOS 3.1.4.1 and AmiKit XE.
 
 **Folder Stacks**
 - A pinned disk can now be a Folder Stack too. Right-click it: the menu
@@ -69,6 +70,10 @@ Draft, not released.
   requester on the Workbench screen and the Shell seemed to hang
   (checked on AmigaOS 3.1, workbench.library 40.5, from the Shell and
   from Workbench).
+
+**About**
+- The About box names the author as ZyBeR and links to
+  github.com/delwall/DockAwesome.
 
 ## 1.0 beta 6
 
