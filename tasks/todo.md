@@ -5699,9 +5699,25 @@ to items 1-3, then mid-task: also fix the AmigaOS 3.1 `--caps` "hang".
         ENV.
 - [ ] Delete SYS:WBStartup/Disabled/DockAwesome-locked-delete (589) after
       the next 3.9 boot.
-- [ ] NOT RUN, other systems (3.2.3, 3.1.4.1): the one-dock check and the
-      .bak path (shared code, no OS calls beyond FindSemaphore/AddSemaphore
-      and DOS files).
+- [x] AmigaOS 3.2.3 (Kickstart 47.13, intuition 47.53, workbench 47.33,
+      24-bit 1280x720), 2026-12-03: the same 592 binary as on 3.9 (md5
+      69e4a506...). 589 stopped (Ctrl-C), deleted (not in use here; no
+      locked-delete file), 592 copied in, WBRun: instance=1 pip2=1.
+      - Shell `RAM:Dock592`: rc 5, "DockAwesome is already running.";
+        --version and --caps (workbench_port yes, pip yes, error none).
+      - WBRun RAM:Dock592 (with icon): no requester (screenshot), no
+        "Dock592" task after 4 s, the running dock holds both semaphores.
+      - The running dock answered: relative click on Downloads (900,700,
+        pointer parked at 640,300) opened its box (732,279 356x359); a
+        desktop click closed it.
+      - .bak, user's 590-byte file: cut-short t.json + .bak -> the notice,
+        rc 0, t.json 590 bytes with the 14 pins; u.json + pin RAM: ->
+        u.json 607, u.json.bak 590; cut-short v.json without .bak -> rc
+        20, "Cannot read JSON preferences from RAM:v.json.", untouched.
+      - End: WBRun 592 (instance=1 pip2=1); ENVARC:DockAwesome.json 590
+        bytes, same date (untouched); RAM: holds T, Clipboards, ENV.
+- [ ] NOT RUN, 3.1.4.1: the one-dock check and the .bak path (shared code,
+      no OS calls beyond FindSemaphore/AddSemaphore and DOS files).
 
 ### Click pop (owner's idea, 2026-12-03): tried, dropped
 - [x] A click on a pin that opens something (not a stack) pops its icon:
