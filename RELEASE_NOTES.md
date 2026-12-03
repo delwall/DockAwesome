@@ -47,6 +47,25 @@ Draft, not released.
   Opus's own pop-up menus keep the earlier rule (checked on AmiKit XE
   with the dock at the bottom and on the left, and on Coffin with the
   dock at the bottom).
+- Only one dock runs at a time. Starting DockAwesome again while it runs
+  (a double-click, or a second copy in WBStartup) now ends the new copy
+  at once, without a requester; from the Shell it says "DockAwesome is
+  already running." Before, the second copy loaded every icon, showed
+  "PiP2 is already in use." and on AmiKit XE the machine could crash
+  after OK. `--caps` and `--version` still work while the dock runs
+  (checked on ApolloOS from the Shell and from Workbench).
+- The dock keeps the previous preferences in `DockAwesome.json.bak`
+  after each save. If `DockAwesome.json` cannot be read, for example
+  because the machine was reset just after a change, the dock starts with
+  the previous preferences, says so, and writes the file again; before,
+  it refused to start (checked on ApolloOS with a cut-short file).
+- On a system that is too old (AmigaOS 3.1 has icon.library and
+  workbench.library V40), the dock says which AmigaOS versions it needs:
+  a line in the Shell, a requester from Workbench. `DockAwesome --caps`
+  prints its report there too. Before, a start from the Shell showed the
+  requester on the Workbench screen and the Shell seemed to hang
+  (checked on ApolloOS with a test build that asks for a newer
+  icon.library than the system has).
 
 ## 1.0 beta 6
 

@@ -5552,3 +5552,61 @@ Status COM= before each start, 5 s or more before each stop).
       side dock; a real disk taken out (an ejected ADF stood in); MagicMenu
       (not installed here); Open Folder as a Directory Opus lister
       (Workbench is the desktop).
+
+### Before 1.0: one dock at a time, a kept .bak, docs for beta 7 (2026-12-03, owner approved)
+Review before 1.0 (agents: second-instance path, prefs safety). Owner: "Ja"
+to items 1-3, then mid-task: also fix the AmigaOS 3.1 `--caps` "hang".
+- [x] 1. One dock at a time: semaphore "DockAwesome" held for the dock's
+      whole life (main() wraps dock_main(); Forbid: FindSemaphore +
+      AddSemaphore), before any PiP write, icon load or requester; removed
+      last. A second start ends with RETURN_WARN: Shell "DockAwesome is
+      already running.", Workbench nothing. --help, --version, --caps,
+      --pip-off skip it. Also closes the Settings/screen-change gap where
+      the PiP2 lease is briefly free. The crash cause on AmiKit is not
+      proven; the reviewer's main suspect was the running dock adding and
+      removing a temporary icon for the second copy's requester window.
+- [x] 2. Prefs: .bak kept after a save; read_config: main (1), missing main
+      + .bak (2), unreadable main + .bak (3, notice, startup save rewrites
+      the main file), else -1 as before.
+- [x] 3. Docs: release/ReadMe.txt (disk stacks, .bak, one dock, reset),
+      README.md (all checked systems, .bak), RELEASE_NOTES.md beta 7.
+- [x] 4. AmigaOS 3.1: the library check showed an EasyRequest even from
+      the Shell, on the Workbench screen: the likely "hang". Now a Shell
+      line (Workbench: requester) naming 3.1.4, 3.2, 3.5 or newer; --caps
+      no longer needs icon/workbench V44 and prints its report, then the
+      reason.
+- [x] Host tests and sanitizers pass; 68080 builds 590-592 without
+      warnings (592 = 591 plus a moved comment, same size).
+- [x] ApolloOS R9.5 (core 12875, 16-bit 1280x720), build 590 installed in
+      SYS:WBStartup (589 stopped with Ctrl-C; the old locked 589 copy in
+      Disabled deleted, 589 renamed there as -locked-delete):
+      - Workbench dock 590: instance=1 pip2=1. Shell `RAM:Dock590`: rc 5,
+        "DockAwesome is already running." `--version` and `--caps` work
+        while it runs. WBRun RAM:Dock590 (with icon): no requester
+        (screenshot), the process gone after 4 s, the running dock still
+        holds both semaphores; its right-click menu opened (Settings,
+        About, Quit) and closed.
+      - Dock stopped: both semaphores gone (instance=0 pip2=0).
+      - Cut-short RAM:t.json (85 bytes) + RAM:t.json.bak (user's 588-byte
+        file): Shell output "RAM:t.json could not be read. DockAwesome
+        uses the previous preferences from RAM:t.json.bak.", rc 0; t.json
+        rewritten (588 bytes, the 14 pins), t.json.bak = the cut file.
+      - u.json (588) + pin RAM: on the command line (startup save): u.json
+        605 bytes, u.json.bak 588 (kept after the save).
+      - Cut-short v.json, no .bak: "Cannot read JSON preferences from
+        RAM:v.json.", rc 20, file untouched.
+- [x] Old-system path, ApolloOS, scratch build 9001 that opens icon.library
+      V99: `--caps` prints the full report, then the two-line reason, rc 0;
+      a plain Shell start (dock stopped): the reason, rc 20, no requester;
+      WBRun: requester with the reason (screenshot), after OK the process
+      ended and the instance semaphore was gone.
+- [x] Build 591 installed (590 "in use": renamed to
+      Disabled/DockAwesome-locked-delete2), WBRun: Version 0.591,
+      instance=1 pip2=1. ENVARC:DockAwesome.json untouched (588 bytes, no
+      .bak until the next save). RAM: holds only Clipboards, ENV, T.
+- [ ] Delete SYS:WBStartup/Disabled/DockAwesome-locked-delete (589) and
+      -locked-delete2 (590) after the next ApolloOS boot.
+- [ ] NOT RUN: plain AmigaOS 3.1 itself (needs the owner's reboot):
+      `DockAwesome --caps` and a Workbench start there. Other systems: the
+      one-dock check and the .bak path (shared code, no OS calls beyond
+      FindSemaphore/AddSemaphore and DOS files).

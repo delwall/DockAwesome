@@ -860,3 +860,16 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
   next line, from Execute) started nothing on ApolloOS: no process, no
   output file. Start CLI test docks there with `Run >NIL: Execute
   <script>` and stop them with stop.s.
+
+## One dock at a time also stops CLI test docks (ApolloOS, 2026-12-03)
+- From build 590 a dock holds the "DockAwesome" semaphore for its whole
+  life, so a CLI test dock started while the Workbench dock runs ends at
+  once with "DockAwesome is already running." (rc 5). Stop the installed
+  dock (Ctrl-C to task "DockAwesome", 5 s) before a test dock, and WBRun
+  it again after. Check with FindSemaphore: "DockAwesome" and
+  "DockAwesome.PiP2", one owner or none.
+- amiga_shell with a timeout leaves a dock running; repeating the same
+  command after amiga_break starts a new dock. Run test docks from
+  `Run >NIL: Execute script` with output to a RAM: file and stop them with
+  `Status COM=` + `Break n`; libnix writes the file only at exit.
+

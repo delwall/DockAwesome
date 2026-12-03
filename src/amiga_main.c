@@ -478,34 +478,41 @@ static int bounded_option(const char *text, int low, int high)
     return end != text && !*end && value >= low && value <= high ? (int)value : INT_MAX;
 }
 
-/* If replacement was interrupted between renames, recover the old file. */
-static int read_config(App *app)
+/* One preferences file into app->prefs: 1 read, 0 not there, -1 not
+   readable (the defaults stay). */
+static int read_prefs_file(App *app, const char *path)
 {
-    char backup[CONFIG_CAP+8];
-    const char *path = app->config;
     BPTR lock = Lock((STRPTR)path, ACCESS_READ);
     FILE *file;
-    int state = 1;
-    if (!lock) {
-        if (IoErr() != ERROR_OBJECT_NOT_FOUND) return -1;
-        snprintf(backup, sizeof(backup), "%s.bak", path);
-        path = backup;
-        state = 2;
-        lock = Lock((STRPTR)path, ACCESS_READ);
-        if (!lock) return IoErr() == ERROR_OBJECT_NOT_FOUND ? 0 : -1;
-    }
+    int ok, before;
+    if (!lock) return IoErr() == ERROR_OBJECT_NOT_FOUND ? 0 : -1;
     file = fopen(path, "r");
     UnLock(lock);
     if (!file) return -1;
-    if (!dock_prefs_read(file, &app->prefs)) state = -1;
-    else {
-        int before = app->prefs.count;
-        app->prefs_migrated = dock_prefs_migrate(&app->prefs);
-        /* 1-based index of a pin the migration appended; 0 when none. */
-        app->migrated_pin = app->prefs.count > before ? app->prefs.count : 0;
-    }
-    if (fclose(file)) state = -1;
-    return state;
+    ok = dock_prefs_read(file, &app->prefs);
+    if (fclose(file)) ok = 0;
+    if (!ok) { dock_prefs_defaults(&app->prefs); return -1; }
+    before = app->prefs.count;
+    app->prefs_migrated = dock_prefs_migrate(&app->prefs);
+    /* 1-based index of a pin the migration appended; 0 when none. */
+    app->migrated_pin = app->prefs.count > before ? app->prefs.count : 0;
+    return 1;
+}
+
+/* The main file (1), else the previous version each save keeps in .bak:
+   after a replacement interrupted between its renames (2), or when the main
+   file cannot be read (3), for example cut short by a reset just after a
+   save. The startup save then writes the main file again. 0: neither file
+   exists; -1: no readable file, and the dock leaves both alone. */
+static int read_config(App *app)
+{
+    char backup[CONFIG_CAP+8];
+    int state = read_prefs_file(app, app->config), previous;
+    if (state > 0) return 1;
+    snprintf(backup, sizeof(backup), "%s.bak", app->config);
+    previous = read_prefs_file(app, backup);
+    if (previous > 0) return state == 0 ? 2 : 3;
+    return state == 0 && previous == 0 ? 0 : -1;
 }
 
 static __attribute__((noinline)) int save_config(App *app)
@@ -573,11 +580,12 @@ static __attribute__((noinline)) int save_config(App *app)
         goto finish;
     }
     /* existing is used only as a flag after UnLock. */
-    if (Rename((STRPTR)temp, (STRPTR)app->config)) {
-        DeleteFile((STRPTR)backup);
-    } else if (existing && !Rename((STRPTR)backup, (STRPTR)app->config)) {
-        error = "Cannot replace preferences. The old file is in .bak and the new one in .new.";
-    } else error = "Cannot replace preferences. Recover them from the .new file.";
+    /* The previous version stays in .bak: AmigaOS cannot flush a file, and
+       a reset just after this save can leave the new one cut short. */
+    if (!Rename((STRPTR)temp, (STRPTR)app->config))
+        error = existing && !Rename((STRPTR)backup, (STRPTR)app->config) ?
+            "Cannot replace preferences. The old file is in .bak and the new one in .new." :
+            "Cannot replace preferences. Recover them from the .new file.";
 finish:
     RemSemaphore(&claim);
     if (error) message(error);
@@ -3064,6 +3072,17 @@ static void usage(void)
          "can run, then exits. Include it in bug reports.");
 }
 
+#define OLD_SYSTEM "DockAwesome needs AmigaOS 3.1.4, 3.2, 3.5 or newer:\n" \
+    "icon.library and workbench.library V44."
+
+/* A start that fails before the dock shows: a Shell gets a line, Workbench
+   a requester. */
+static void start_failure(int argc, const char *text)
+{
+    if (argc) puts(text);
+    else message(text);
+}
+
 /* Before the libraries are open. A Workbench start has no console. */
 static void early_message(int argc, const char *text)
 {
@@ -3075,7 +3094,7 @@ static void early_message(int argc, const char *text)
     }
 }
 
-int main(int argc, char **argv)
+static int dock_main(int argc, char **argv)
 {
     App *app = calloc(1, sizeof(*app));
     int i, status = 20, initial_count, config_state;
@@ -3125,6 +3144,12 @@ int main(int argc, char **argv)
         snprintf(error, sizeof(error), "Cannot read JSON preferences from %s.", app->config);
         early_message(argc, error);
         free(app); return 20;
+    }
+    if (config_state == 3) {
+        char notice[2*CONFIG_CAP+96];
+        snprintf(notice, sizeof(notice), "%s could not be read.\n"
+            "DockAwesome uses the previous preferences from %s.bak.", app->config, app->config);
+        early_message(argc, notice);
     }
     app->settings.base_size = app->prefs.size;
     app->settings.max_size = app->prefs.zoom;
@@ -3185,15 +3210,20 @@ int main(int argc, char **argv)
     WorkbenchBase = OpenLibrary((STRPTR)"workbench.library", 44);
     LayersBase = OpenLibrary((STRPTR)"layers.library", 39);
     UtilityBase = OpenLibrary((STRPTR)"utility.library", 37);
-    if (!IntuitionBase || !GfxBase || !IconBase || !WorkbenchBase || !LayersBase || !UtilityBase) {
-        message("Needs AmigaOS 3.x, graphics/intuition V39 and icon/workbench V44 or newer."); goto done;
+    /* AmigaOS 3.1 has icon and workbench V40. --caps still reports what it
+       finds there; the reason goes to the Shell, where a requester on the
+       Workbench screen looked like a hang. */
+    if (!IntuitionBase || !GfxBase || !LayersBase || !UtilityBase ||
+        (!caps_only && (!IconBase || !WorkbenchBase))) {
+        start_failure(argc, OLD_SYSTEM); goto done;
     }
     app->screen = LockPubScreen(NULL);
-    if (!app->screen) { message("Cannot access the Workbench screen."); goto done; }
+    if (!app->screen) { start_failure(argc, "Cannot access the Workbench screen."); goto done; }
     amiga_caps_probe(&app->caps,app->screen);
     select_backend(app);
     if (caps_only) {
         amiga_caps_print(&app->caps,&app->features);
+        if (!IconBase || !WorkbenchBase) puts(OLD_SYSTEM);
         status = 0; goto done;
     }
     if (app->features.error) { message(dock_profile_error_text(app->features.error)); goto done; }
@@ -3206,8 +3236,7 @@ int main(int argc, char **argv)
     if (!dock_items_fit(&app->settings,app->prefs.count,viewport_limit(app,app->edge))) {
         const char *error = "The saved pins do not fit the screen or cache.\n"
             "Use smaller icons or less zoom. Preferences are unchanged.";
-        if (argc) puts(error);
-        else message(error);
+        start_failure(argc, error);
         goto done;
     }
     if (!canonical_path("SYS:System/CLI",app->shell_launcher_path)) app->shell_launcher_path[0] = 0;
@@ -3320,5 +3349,45 @@ done:
     free(app);
     /* A Break the loop never took is the dock's, not the next command's. */
     SetSignal(0, SIGBREAKF_CTRL_C);
+    return status;
+}
+
+/* One dock at a time. The PiP2 lease alone let a second start load every
+   icon before "PiP2 is already in use." (AmiKit crashed after OK), and the
+   lease is free while Settings or a screen change rebuild the surface. This
+   claim lasts the dock's whole life and is taken before anything else, so a
+   second start ends quietly: a requester would be a window the running
+   dock takes for a program. --help, --version, --caps and --pip-off do not
+   start a dock and skip it. */
+static int starts_dock(int argc, char **argv)
+{
+    int i;
+    for (i = 1; i < argc; ++i) {
+        if (!strcmp(argv[i], "--config")) { ++i; continue; }
+        if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "--version") ||
+            !strcmp(argv[i], "--caps") || !strcmp(argv[i], "--pip-off")) return 0;
+    }
+    return 1;
+}
+
+int main(int argc, char **argv)
+{
+    static char instance_name[] = "DockAwesome";
+    static struct SignalSemaphore instance;
+    int status, running = 0;
+    if (!starts_dock(argc, argv)) return dock_main(argc, argv);
+    instance.ss_Link.ln_Name = instance_name;
+    Forbid();
+    if (FindSemaphore((STRPTR)instance_name)) running = 1;
+    else AddSemaphore(&instance);
+    Permit();
+    if (running) {
+        if (argc) puts("DockAwesome is already running.");
+        return RETURN_WARN;
+    }
+    status = dock_main(argc, argv);
+    Forbid();
+    RemSemaphore(&instance);
+    Permit();
     return status;
 }
