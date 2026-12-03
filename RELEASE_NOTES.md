@@ -64,8 +64,8 @@ Draft, not released.
   a line in the Shell, a requester from Workbench. `DockAwesome --caps`
   prints its report there too. Before, a start from the Shell showed the
   requester on the Workbench screen and the Shell seemed to hang
-  (checked on ApolloOS with a test build that asks for a newer
-  icon.library than the system has).
+  (checked on AmigaOS 3.1, workbench.library 40.5, from the Shell and
+  from Workbench).
 
 ## 1.0 beta 6
 

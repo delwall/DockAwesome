@@ -5606,7 +5606,18 @@ to items 1-3, then mid-task: also fix the AmigaOS 3.1 `--caps` "hang".
       .bak until the next save). RAM: holds only Clipboards, ENV, T.
 - [ ] Delete SYS:WBStartup/Disabled/DockAwesome-locked-delete (589) and
       -locked-delete2 (590) after the next ApolloOS boot.
-- [ ] NOT RUN: plain AmigaOS 3.1 itself (needs the owner's reboot):
-      `DockAwesome --caps` and a Workbench start there. Other systems: the
+- [x] Plain AmigaOS 3.1 (owner rebooted; Kickstart 40.68, Workbench
+      40.42, AttnFlags $847f, 24-bit 1280x720), build 592 from RAM::
+      workbench.library 40.5 is the missing one (icon.library on disk is
+      51.4). `--caps`: the full report (pip yes, aa_text no, menu_windows
+      no), then the two-line reason, rc 0. Plain Shell start: the reason,
+      rc 20, no requester. WBRun needs workbench V45 there, so the icon
+      (amiagent's .info copied) was double-clicked in a Ram Disk window:
+      requester with the reason (screenshot); after OK the instance
+      semaphore was gone. Ram Disk window closed, RAM: test files deleted.
+      Not run: build 589 on 3.1 for a before picture (a scratch worktree
+      build was declined); the cause is inferred from the code (EasyRequest
+      from the Shell).
+- [ ] NOT RUN, other systems: the
       one-dock check and the .bak path (shared code, no OS calls beyond
       FindSemaphore/AddSemaphore and DOS files).
