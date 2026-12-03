@@ -5675,9 +5675,33 @@ to items 1-3, then mid-task: also fix the AmigaOS 3.1 `--caps` "hang".
         ENVARC:DockAwesome.json unchanged (424 bytes, same text, no .bak),
         RAM: holds Clipboards, T, ENV, Logs. No locked-delete file (589 was
         not in use after Ctrl-C).
-- [ ] NOT RUN, other systems (3.2.3, 3.9, 3.1.4.1): the one-dock check
-      and the .bak path (shared code, no OS calls beyond
-      FindSemaphore/AddSemaphore and DOS files).
+- [x] AmigaOS 3.9 (Kickstart 40.10, intuition 40.85, workbench 45.132,
+      24-bit 1280x720), 2026-12-03: build 592 rebuilt exactly (counter set
+      to 591, same date: 297860 bytes, $VER 0.592 build 592; counter back
+      to 598). The old Disabled/DockAwesome-locked-delete (583) deleted;
+      589 stopped (Ctrl-C), "in use", renamed to Disabled/
+      DockAwesome-locked-delete; 592 copied in, WBRun: instance=1 pip2=1.
+      - Shell `RAM:Dock592`: rc 5, "DockAwesome is already running.";
+        --version and --caps (workbench_port yes, pip yes, error none).
+      - WBRun RAM:Dock592 (with icon): no requester (screenshot), no
+        "Dock592" task after 4 s, the running dock still holds both
+        semaphores (WBRun had just started the installed dock, so it
+        starts programs here).
+      - The running dock answered: relative click on Downloads (880,700,
+        pointer parked at 640,300) opened its box (712,279 356x359); a
+        desktop click closed it.
+      - .bak, user's 566-byte file: cut-short t.json + .bak -> the notice,
+        rc 0, t.json 566 bytes with the 13 pins; u.json + pin RAM: ->
+        u.json 583, u.json.bak 566; cut-short v.json without .bak -> rc
+        20, "Cannot read JSON preferences from RAM:v.json.", untouched.
+      - End: WBRun 592 (instance=1 pip2=1); ENVARC:DockAwesome.json 566
+        bytes, same date as before (untouched); RAM: holds T, Clipboards,
+        ENV.
+- [ ] Delete SYS:WBStartup/Disabled/DockAwesome-locked-delete (589) after
+      the next 3.9 boot.
+- [ ] NOT RUN, other systems (3.2.3, 3.1.4.1): the one-dock check and the
+      .bak path (shared code, no OS calls beyond FindSemaphore/AddSemaphore
+      and DOS files).
 
 ### Click pop (owner's idea, 2026-12-03): tried, dropped
 - [x] A click on a pin that opens something (not a stack) pops its icon:

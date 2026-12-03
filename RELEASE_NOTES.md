@@ -53,14 +53,15 @@ Draft, not released.
   already running." Before, the second copy loaded every icon, showed
   "PiP2 is already in use." and on AmiKit XE the machine could crash
   after OK. `--caps` and `--version` still work while the dock runs
-  (checked on ApolloOS, Coffin and AmiKit XE from the Shell and from
-  Workbench; on AmiKit XE six second starts from Directory Opus).
+  (checked on ApolloOS, Coffin, AmigaOS 3.9 and AmiKit XE from the Shell
+  and from Workbench; on AmiKit XE six second starts from Directory
+  Opus).
 - The dock keeps the previous preferences in `DockAwesome.json.bak`
   after each save. If `DockAwesome.json` cannot be read, for example
   because the machine was reset just after a change, the dock starts with
   the previous preferences, says so, and writes the file again; before,
-  it refused to start (checked on ApolloOS, Coffin and AmiKit XE with a
-  cut-short file).
+  it refused to start (checked on ApolloOS, Coffin, AmigaOS 3.9 and
+  AmiKit XE with a cut-short file).
 - On a system that is too old (AmigaOS 3.1 has icon.library and
   workbench.library V40), the dock says which AmigaOS versions it needs:
   a line in the Shell, a requester from Workbench. `DockAwesome --caps`
