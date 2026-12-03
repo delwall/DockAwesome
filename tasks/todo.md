@@ -5646,6 +5646,35 @@ to items 1-3, then mid-task: also fix the AmigaOS 3.1 `--caps` "hang".
         is "in use" until the next Coffin boot.
 - [ ] Delete SYS:WBStartup/Disabled/DockAwesome-locked-delete (589) after
       the next Coffin boot.
-- [ ] NOT RUN, other systems (3.2.3, 3.9, 3.1.4.1, AmiKit XE): the
-      one-dock check and the .bak path (shared code, no OS calls beyond
+- [x] AmiKit XE (Kickstart 47.7, intuition 47.51, workbench 47.33,
+      Directory Opus 68.16, 24-bit 1280x720), 2026-12-03: 589 stopped
+      (Ctrl-C), 592 installed in SYS:WBStartup (Delete, Rename, one step
+      at a time), started with the AmiKit form (Run >NIL: Stack 400000 +):
+      stk 400000, instance=1 pip2=1.
+      - Shell `RAM:Dock592`: rc 5, "DockAwesome is already running.";
+        --version and --caps (dopus yes, workbench_port no, pip yes,
+        error none) while it runs.
+      - Workbench start: WBRun says "not enough memory" under Directory
+        Opus, so DOPUS.1 `command wait Run <file>` was used. Shown first
+        with the dock stopped: it starts RAM:Dock592 as a non-CLI process
+        (task "Dock592", instance=1 pip2=1). With that dock running, a
+        copy RAM:Dock2 (+ icon) started the same way 6 times: no
+        requester (screenshot), no crash, no "Dock2" task left, the
+        running dock still holds both semaphores. This is the start that
+        crashed AmiKit with older builds.
+      - The running dock answered: a click on Downloads (820,700, warp
+        w=(412,352)) opened its box (649,279 356x359); a desktop click
+        closed it.
+      - .bak, user's 424-byte file: cut-short t.json + .bak -> notice
+        ("RAM:t.json could not be read. DockAwesome uses the previous
+        preferences from RAM:t.json.bak."), rc 0, t.json 424 bytes with
+        the same 10 pins; u.json + pin RAM: -> u.json 441, u.json.bak
+        424; cut-short v.json without .bak -> rc 20, "Cannot read JSON
+        preferences from RAM:v.json.", file untouched.
+      - End: 592 running from SYS:WBStartup (same start form),
+        ENVARC:DockAwesome.json unchanged (424 bytes, same text, no .bak),
+        RAM: holds Clipboards, T, ENV, Logs. No locked-delete file (589 was
+        not in use after Ctrl-C).
+- [ ] NOT RUN, other systems (3.2.3, 3.9, 3.1.4.1): the one-dock check
+      and the .bak path (shared code, no OS calls beyond
       FindSemaphore/AddSemaphore and DOS files).

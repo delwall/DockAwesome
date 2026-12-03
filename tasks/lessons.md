@@ -876,3 +876,13 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
   a time and read each result. Sent as parallel calls on Coffin, the
   Delete failed ("in use"), the Rename then failed, and WBRun started the
   old build again.
+
+## A Workbench start on AmiKit goes through Directory Opus (2026-12-03)
+- WBRun fails under the Directory Opus desktop ("not enough memory").
+  `address 'DOPUS.1'; 'command wait Run RAM:prog'` (prog with a .info)
+  starts it as a Workbench process: no CLI entry in Status, task named
+  after the file.
+- Before calling "nothing happened" a pass, show the start method works:
+  stop the dock, start it the same way and see its task and semaphores;
+  then repeat with the dock running. Brk now takes a task name
+  (`Brk Dock592`) for a dock started that way.
