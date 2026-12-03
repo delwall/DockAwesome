@@ -5787,5 +5787,14 @@ to items 1-3, then mid-task: also fix the AmigaOS 3.1 `--caps` "hang".
       renamed to Disabled/DockAwesome-locked-delete-592), WBRun; plate
       menu > About shows Version 1.0, Built 2026-12-03, ZyBeR and
       github.com/delwall/DockAwesome.
-- [ ] Owner's go: tag v1.0, GitHub release with DockAwesome-1.0.lha (LhA
-      on the Amiga), PR #16 ready and merged.
+- [x] README and ReadMe: Coffin among the systems, the Shell pin's menu,
+      release example 1.0. Release notes for 1.0 and 1.0 beta 6 cut to
+      what the user notices (test notes stay here).
+- [x] Owner's go ("Ship it!"): PR #16 ("DockAwesome 1.0") ready and
+      merged into main (909cf7a); annotated tag v1.0; GitHub release
+      "DockAwesome 1.0" (latest, not a prerelease) with DockAwesome-1.0.lha
+      (178,520 bytes, SHA-256 5430bd61...9eced3d7), packed with LhA 2.15 on
+      AmigaOS 3.1.4.1; lha t passes, all five files match build/release,
+      and GitHub's digest of the asset is the same. RAM: clean.
+- [ ] Install 1.0 on ApolloOS, Coffin, AmiKit XE, AmigaOS 3.9 and 3.2.3 at
+      their next boot (they run 592, the same code apart from About).
