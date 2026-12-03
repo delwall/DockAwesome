@@ -5604,8 +5604,10 @@ to items 1-3, then mid-task: also fix the AmigaOS 3.1 `--caps` "hang".
       Disabled/DockAwesome-locked-delete2), WBRun: Version 0.591,
       instance=1 pip2=1. ENVARC:DockAwesome.json untouched (588 bytes, no
       .bak until the next save). RAM: holds only Clipboards, ENV, T.
-- [ ] Delete SYS:WBStartup/Disabled/DockAwesome-locked-delete (589) and
-      -locked-delete2 (590) after the next ApolloOS boot.
+- [x] Delete SYS:WBStartup/Disabled/DockAwesome-locked-delete (589) and
+      -locked-delete2 (590) after the next ApolloOS boot (2026-12-03: the
+      one copy left deleted, -locked-delete2 was already gone; 592 runs
+      from SYS:WBStartup, no other DockAwesome file there).
 - [x] Plain AmigaOS 3.1 (owner rebooted; Kickstart 40.68, Workbench
       40.42, AttnFlags $847f, 24-bit 1280x720), build 592 from RAM::
       workbench.library 40.5 is the missing one (icon.library on disk is
