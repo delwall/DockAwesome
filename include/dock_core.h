@@ -67,6 +67,11 @@ int dock_row_length(const DockSettings *s, int count);
 /* Convert hundredths of a factor to the nearest pixel. Zero means invalid input. */
 int dock_scaled_size(int size, int scale_percent);
 size_t dock_cache_bytes(const DockSettings *s);
+/* The side of level's square box. */
+int dock_level_size(const DockSettings *s, int level);
+/* The side of the centred square dock_cache_build fits square artwork
+   into in a box of n: (n-extent)/2 from the left and top. */
+int dock_art_extent(const DockSettings *s, int n);
 /* Check whether the full row fits the viewport and cache. */
 int dock_items_fit(const DockSettings *s, int count, int viewport_length);
 /* Normalizes visible alpha bounds to square boxes, retaining aspect ratio.

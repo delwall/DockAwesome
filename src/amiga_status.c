@@ -843,6 +843,12 @@ static int room_for_running_icon(const App *app)
     return dock_items_fit(&app->settings,app->count+1,viewport_limit(app,app->edge));
 }
 
+/* No running state to ask for. */
+static int stateless(const Item *item)
+{
+    return item->stack || item->kind == PIN_CLOCK;
+}
+
 void program_poll_schedule(App *app)
 {
     ProgramPoll *poll = &app->program_poll;
@@ -862,9 +868,9 @@ void program_poll_schedule(App *app)
     if (now < app->program_poll_at && now < app->document_poll_at &&
         (!app->status_recheck || now < app->status_event_at) &&
         (!app->discovery_at || now < app->discovery_at) && !app->shell_probe_wanted) return;
-    /* A Folder Stack has no running state (no dot, no Close): it asks for
-       nothing and goes to the worker without a kind. */
-    for (i = 0; i < app->count; ++i) if (!app->items[i].stack) kinds |= app->items[i].kind;
+    /* A Folder Stack has no running state (no dot, no Close), nor has the
+       clock: they ask for nothing and go to the worker without a kind. */
+    for (i = 0; i < app->count; ++i) if (!stateless(&app->items[i])) kinds |= app->items[i].kind;
     if (app->shell_probe_wanted) query |= kinds & PIN_SHELL;
     if (now >= app->program_poll_at || (app->status_recheck && now >= app->status_event_at)) {
         query |= kinds;
@@ -895,7 +901,7 @@ void program_poll_schedule(App *app)
         poll->pins[i].pin_id = app->items[i].pin_id;
         poll->pins[i].running = app->items[i].kind == PIN_PROGRAM && !app->items[i].stack ?
             app->items[i].running & RUNNING_WORKBENCH : 0;
-        poll->pins[i].kind = app->items[i].stack ? 0 : app->items[i].kind;
+        poll->pins[i].kind = stateless(&app->items[i]) ? 0 : app->items[i].kind;
         poll->pins[i].temporary = app->items[i].temporary;
         poll->pins[i].attributed = 0;
         poll->pins[i].owner = NULL;
@@ -929,7 +935,7 @@ int program_poll_result(App *app, int *recreate)
         if (!(poll->valid & poll->pins[i].kind) && !poll->pins[i].attributed) continue;
         pin = pin_index(app,poll->pins[i].pin_id);
         /* A disk that became a stack while this poll ran has no dot. */
-        if (pin < 0 || app->items[pin].stack) continue;
+        if (pin < 0 || stateless(&app->items[pin])) continue;
         /* Keep the sources apart: the next poll carries RUNNING_WORKBENCH
            over while the Workbench list cannot be read (no Workbench, as
            under Directory Opus), so a window's dot must not turn into it. */

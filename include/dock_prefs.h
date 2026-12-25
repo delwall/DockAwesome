@@ -6,6 +6,10 @@
 #include <stdio.h>
 
 #define DOCK_PREFS_PATH_CAP 512
+/* The clock pin's entry in DockPrefs.paths, at its place in the row. No
+   volume, so it is no file; its last part is the pin's label. In the file
+   it is "clock": N, never a path. */
+#define DOCK_CLOCK_PATH "Clock"
 
 /* What a left click on a Folder Stack does, chosen per stack in its menu
    ("Click to"): show its box, or open its drawer as a window. Show Stack
@@ -37,6 +41,7 @@ typedef struct {
        default (dock_click_default); a value this build does not know
        reads as that default. */
     DockClick clicks[DOCK_MAX_ITEMS];
+    int clock_seconds; /* the clock pin's second hand is on */
 } DockPrefs;
 
 void dock_prefs_defaults(DockPrefs *prefs);
@@ -44,7 +49,8 @@ void dock_prefs_defaults(DockPrefs *prefs);
 int dock_prefs_read(FILE *file, DockPrefs *prefs);
 /* Write a complete JSON object, without "folder", with "sorts" only when
    a pin is not sorted by name and "clicks" only when a pin's click is not
-   its default. The caller handles flushing and replacement. */
+   its default, "clock" only with a clock pin and "clock_seconds" only when
+   set: 1.0 skips both and keeps every other pin. The caller handles flushing and replacement. */
 int dock_prefs_write(FILE *file, const DockPrefs *prefs);
 /* 1.0 beta 5 and older kept one Folder Stack apart from the pins: make it
    the last pin, showing its box (also a disk, which was a stack there),
