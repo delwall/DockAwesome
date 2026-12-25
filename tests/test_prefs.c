@@ -516,6 +516,84 @@ static void test_unknown_keys(void)
     }
 }
 
+/* The clock pin: an entry DOCK_CLOCK_PATH of paths in memory, "clock": N in
+   the file, never a path there. */
+static void test_clock(void)
+{
+    static const char *const bad[] = {
+        "{\"version\":1,\"paths\":[\"SYS:A\"],\"clock\":-1}",
+        "{\"version\":1,\"paths\":[\"SYS:A\"],\"clock\":true}",
+        "{\"version\":1,\"paths\":[\"SYS:A\"],\"clock\":0,\"clock\":0}",
+        "{\"version\":1,\"paths\":[\"SYS:A\"],\"clock_seconds\":1}"
+    };
+    /* What 1.0 writes for these pins. */
+    static const char plain[] =
+        "{\n  \"version\": 1,\n  \"size\": 32,\n  \"zoom\": 64,\n  \"levels\": 33,\n"
+        "  \"edge\": \"bottom\",\n  \"pip\": true,\n"
+        "  \"pip_x_offset\": 17,\n  \"pip_y_offset\": -1,\n"
+        "  \"paths\": [\n    \"SYS:A\",\n    \"SYS:B\",\n    \"Work:\"\n  ],\n"
+        "  \"sorts\": {\n    \"SYS:B\": \"date\"\n  },\n"
+        "  \"clicks\": {\n    \"SYS:A\": \"folder\",\n    \"Work:\": \"stack\"\n  }\n}\n";
+    static const char *const names[3] = {"SYS:A","SYS:B","Work:"};
+    static const DockSort sorts[3] = {DOCK_SORT_NAME,DOCK_SORT_DATE,DOCK_SORT_NAME};
+    static const DockClick clicks[3] = {DOCK_CLICK_FOLDER,DOCK_CLICK_STACK,DOCK_CLICK_STACK};
+    DockPrefs prefs, after;
+    char json[4096], want[4096], line[32];
+    int place, seconds, i, j;
+    size_t k;
+    for (place = -1; place <= 3; ++place) for (seconds = 0; seconds < 2; ++seconds) {
+        dock_prefs_defaults(&prefs);
+        for (i = 0; i < 3; ++i) {
+            if (i == place) strcpy(prefs.paths[prefs.count++],DOCK_CLOCK_PATH);
+            prefs.sorts[prefs.count] = sorts[i];
+            prefs.clicks[prefs.count] = clicks[i];
+            strcpy(prefs.paths[prefs.count++],names[i]);
+        }
+        if (place == 3) strcpy(prefs.paths[prefs.count++],DOCK_CLOCK_PATH);
+        prefs.clock_seconds = seconds;
+        written_json(&prefs,json,sizeof(json));
+        /* 1.0's text, then the new keys before the closing brace. */
+        strcpy(want,plain);
+        want[strlen(want)-3] = 0;
+        if (place >= 0) { snprintf(line,sizeof(line),",\n  \"clock\": %d",place); strcat(want,line); }
+        if (seconds) strcat(want,",\n  \"clock_seconds\": true");
+        strcat(want,"\n}\n");
+        assert(!strcmp(json,want));
+        assert(!strstr(json,"\"Clock\""));
+        assert(read_text(json,&after));
+        assert(after.count == prefs.count && after.clock_seconds == seconds);
+        for (i = 0; i < prefs.count; ++i)
+            assert(!strcmp(after.paths[i],prefs.paths[i]) && after.sorts[i] == prefs.sorts[i] &&
+                after.clicks[i] == prefs.clicks[i]);
+    }
+    assert(read_text("{\"version\":1,\"clock\":1,\"clock_seconds\":false,\"paths\":[\"SYS:A\",\"SYS:B\"]}",&prefs));
+    assert(prefs.count == 3 && !strcmp(prefs.paths[1],DOCK_CLOCK_PATH) && !strcmp(prefs.paths[2],"SYS:B"));
+    assert(!prefs.clock_seconds);
+    assert(read_text("{\"version\":1,\"clock\":99,\"paths\":[\"SYS:A\",\"SYS:B\"]}",&prefs));
+    assert(prefs.count == 3 && !strcmp(prefs.paths[2],DOCK_CLOCK_PATH));
+    assert(read_text("{\"version\":1,\"clock\":0}",&prefs));
+    assert(prefs.count == 1 && !strcmp(prefs.paths[0],DOCK_CLOCK_PATH));
+    /* The clock alone: an empty "paths". */
+    written_json(&prefs,json,sizeof(json));
+    assert(strstr(json,"\"paths\": [],\n  \"clock\": 0\n}\n"));
+    for (k = 0; k < sizeof(bad)/sizeof(*bad); ++k) assert(!read_text(bad[k],&prefs));
+    /* 31 pins leave room for the clock, 32 do not. */
+    for (j = DOCK_MAX_ITEMS-1; j <= DOCK_MAX_ITEMS; ++j) {
+        FILE *file = tmpfile();
+        assert(file);
+        assert(fputs("{\"version\":1,\"clock\":2,\"paths\":[",file) != EOF);
+        for (i = 0; i < j; ++i) assert(fprintf(file,"%s\"SYS:P%d\"",i ? "," : "",i) > 0);
+        assert(fputs("]}",file) != EOF);
+        rewind(file);
+        assert(dock_prefs_read(file,&prefs));
+        assert(fclose(file) == 0);
+        assert(prefs.count == DOCK_MAX_ITEMS);
+        for (i = 0, place = 0; i < prefs.count; ++i) place += !strcmp(prefs.paths[i],DOCK_CLOCK_PATH);
+        assert(place == (j < DOCK_MAX_ITEMS));
+        assert(!strcmp(prefs.paths[DOCK_MAX_ITEMS-1],j < DOCK_MAX_ITEMS ? "SYS:P30" : "SYS:P31"));
+    }
+}
+
 int main(void)
 {
     test_unknown_keys();
@@ -527,6 +605,7 @@ int main(void)
     test_sorts();
     test_clicks();
     test_disk_clicks();
+    test_clock();
     puts("JSON preferences: ordered paths, escapes, bounds, unknown keys and transactional read PASS");
     return 0;
 }

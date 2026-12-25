@@ -5798,3 +5798,19 @@ to items 1-3, then mid-task: also fix the AmigaOS 3.1 `--caps` "hang".
       and GitHub's digest of the asset is the same. RAM: clean.
 - [ ] Install 1.0 on ApolloOS, Coffin, AmiKit XE, AmigaOS 3.9 and 3.2.3 at
       their next boot (they run 592, the same code apart from About).
+
+## Dock clock (branch dock-clock, 2026-12-25)
+
+Plan: tasks/plan-dock-clock.md (D1-D16), kickoff-dock-clock-pr1.md.
+
+- [x] Branch from origin/main (909cf7a), b242f5f and the plan committed.
+- [ ] Expected values in tests/test_clock.c and tests/test_prefs.c, before
+      the code (they fail to build or fail without it).
+- [ ] dock_clock.c, the two core helpers, preferences keys.
+- [ ] The clock pin: amiga_clock.c, hooks, status worker, Settings, Save.
+- [ ] make host-test, host-sanitize, amiga (no warnings), the grep.
+- [ ] 1.0's reader keeps every pin (scratch test).
+- [ ] Self-review; impeccable critique and polish; smoke run.
+- [ ] Opus, Codex.
+- [ ] Hardware checks and the matched sweep.
+- [ ] Fable; documents; handover; one push and the PR.
