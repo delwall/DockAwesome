@@ -5813,7 +5813,9 @@ Plan: tasks/plan-dock-clock.md (D1-D16), kickoff-dock-clock-pr1.md.
 - [x] make host-test, host-sanitize, amiga (no warnings), the grep.
 - [x] Opus round 1 (clean), Codex (4 findings, no code change; below).
 - [x] Hardware checks (pass) and the matched sweep (clock on: over the limit).
-- [ ] Fable; documents; handover; one push and the PR.
+- [x] Fable; documents; handover; one push and a draft PR.
+- [ ] Owner: accept the clock's zoom cost, or change D4/D5; look at the
+      dial on the monitor.
 
 ### Results
 
@@ -5903,21 +5905,13 @@ Not run: ApolloOS on another screen mode, left and right edges with the
 clock, Coffin, AmigaOS 3.2.3, 3.9, 3.1.4.1, AmiKit XE; the look on the
 monitor.
 
-## Review dock clock changes against main
-
-- [x] Inspect the merge-base diff and applicable project guidance.
-- [x] Trace preference persistence, clock layout and rendering, and native timer lifecycle against the base.
-- [x] Run host tests and sanitizer tests, and verify the Amiga build if the toolchain is available.
-- [x] Report confirmed, prioritized regressions with changed-line locations.
-
-### Review results
-
-- Compared with `909cf7abe1ebde1824640bb238e885e7b555c1ac`. Host tests, sanitizer tests, and the Amiga cross-build passed in a scratch directory.
-- A preferences round trip preserves a relative path named `Clock` on main but rewrites it as a clock pin on the branch. Checked the Settings dimensions against the previous layout for a narrow screen.
-- Traced the double save and the row-fit check when removing the clock. The branch's recorded ApolloOS sweep exceeds the clock-on timing target; no live hardware changes were made for this review.
-
 Codex round 2, on 759bf30: the four findings above again (same answers),
 the sweep's limit as P1 (open, for the owner), and one new P2: on a 320 px
 wide screen with 12 px wide glyphs the Settings row does not fit and the
 dialog does not open. Kept: it is the guard plan D10 prescribes, and no
 tested system comes near it (the row fits 354 px with an 8 px font).
+
+Fable final pass, on 85c6d0e: complete against Q1-Q6 and D1-D16, no code
+defect blocking merge. Blocking: the sweep's limit, until the owner accepts
+it. So the PR stays a draft. It also asked for a reboot of the Amiga before
+more runs there, because of the stray write (see the handover).

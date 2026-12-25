@@ -60,7 +60,9 @@ D1-D15. D16 was not built, as planned.
   then holds the state between them); a hand-written relative path "Clock"
   in "paths" becomes the clock; Settings does not open on a 320 px screen
   with a 12 px wide font.
-- Fable: see tasks/todo.md.
+- Fable: complete, no code defect blocking merge; the speed limit blocks
+  until the owner accepts it. It advises a reboot of the Amiga before more
+  test runs, because of the stray write below.
 
 ## Not run
 
@@ -78,5 +80,6 @@ has misbehaved since.
 
 ## Delivery
 
-One push; the PR is opened as a draft. Its URL and final state are in the
+One push; the PR is opened as a draft and left as one, for the open
+decision above. Its URL and final state are in the
 PR and the session's report.
