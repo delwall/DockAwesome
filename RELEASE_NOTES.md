@@ -1,5 +1,17 @@
 # Release notes
 
+## 1.1 (draft)
+
+Changes since 1.0. Checked so far on ApolloOS only.
+
+**Clock**
+- An analog clock can sit in the dock. Turn it on with **Settings** >
+  **Clock**; **Second hand** adds one. Both are off until you turn them on.
+- It is a pin like any other: drag it along the dock, or out to
+  **Remove** to turn it off. A click on it does nothing.
+- DockAwesome 1.0 can read the new preferences and keeps every pin; it does
+  not show the clock.
+
 ## 1.0
 
 Changes since 1.0 beta 6. Checked on ApolloOS, Coffin, AmigaOS 3.1.4.1,

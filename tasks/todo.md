@@ -5812,7 +5812,7 @@ Plan: tasks/plan-dock-clock.md (D1-D16), kickoff-dock-clock-pr1.md.
 - [x] Self-review; impeccable critique and polish; smoke run.
 - [x] make host-test, host-sanitize, amiga (no warnings), the grep.
 - [x] Opus round 1 (clean), Codex (4 findings, no code change; below).
-- [ ] Hardware checks and the matched sweep.
+- [x] Hardware checks (pass) and the matched sweep (clock on: over the limit).
 - [ ] Fable; documents; handover; one push and the PR.
 
 ### Results
@@ -5876,3 +5876,48 @@ makes the row one pin longer than the 1.0 runs of the plan's criterion.
   NOT MET. Most of it is redrawing each level the zoom passes for the
   current second (62 redraws, avg 1491 max 2369 us, over 175 frames);
   prebuilding cannot keep up with a second. The rest is blending the glass.
+
+Opus round 2, on 759bf30: no new defect; the pixels and runs of 41,184
+dials and 200,000 random images byte-identical to before the speedup. Its
+one P1 is the sweep's limit above: fix it or have the owner accept it.
+
+Hardware checks (plan 4.5), ApolloOS R9.5, 1280x720x16, build 602:
+1. --caps: equal to the installed build 591's.
+2. Settings row and the dial against `Date`: smoke run above.
+3. Next minute: the smoke run's 97 s run counted 2 redraws and its dump
+   showed the minute `Date` gave.
+4. Second hand, 37 s idle: 38 frames, compose_pixels_avg=3% (one full frame
+   included), `Clock: renders=38 avg_us=860 max_us=1119`; the dump showed
+   00:08:22, `Date` 00:08:23.
+5. Drag along the row: "clock" 8 to 3. Drag out: no "clock" in the file,
+   Settings shows Clock unchecked and Second hand disabled.
+6. Started from the file at slot 8. Click and right-click on it: no window,
+   requester or menu.
+7. --damage-check, 124 s with the second hand, a hover, a click, two drags,
+   three Settings visits: frames=262 compose_mismatch=0 convert_mismatch=0.
+   In it: `h` and `c` keys, Return; Clock off gave a file without either
+   key; Clock, Second hand and Size 37 in one Save gave all three.
+8. Ctrl-C ended every run. Build 602 installed in place and running, the
+   user's preferences byte-identical, RAM: clean.
+Not run: ApolloOS on another screen mode, left and right edges with the
+clock, Coffin, AmigaOS 3.2.3, 3.9, 3.1.4.1, AmiKit XE; the look on the
+monitor.
+
+## Review dock clock changes against main
+
+- [x] Inspect the merge-base diff and applicable project guidance.
+- [x] Trace preference persistence, clock layout and rendering, and native timer lifecycle against the base.
+- [x] Run host tests and sanitizer tests, and verify the Amiga build if the toolchain is available.
+- [x] Report confirmed, prioritized regressions with changed-line locations.
+
+### Review results
+
+- Compared with `909cf7abe1ebde1824640bb238e885e7b555c1ac`. Host tests, sanitizer tests, and the Amiga cross-build passed in a scratch directory.
+- A preferences round trip preserves a relative path named `Clock` on main but rewrites it as a clock pin on the branch. Checked the Settings dimensions against the previous layout for a narrow screen.
+- Traced the double save and the row-fit check when removing the clock. The branch's recorded ApolloOS sweep exceeds the clock-on timing target; no live hardware changes were made for this review.
+
+Codex round 2, on 759bf30: the four findings above again (same answers),
+the sweep's limit as P1 (open, for the owner), and one new P2: on a 320 px
+wide screen with 12 px wide glyphs the Settings row does not fit and the
+dialog does not open. Kept: it is the guard plan D10 prescribes, and no
+tested system comes near it (the row fits 354 px with an 8 px font).
