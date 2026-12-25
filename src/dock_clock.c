@@ -67,34 +67,34 @@ static void draw_disc(const Dial *d)
     int n = im->width, r = d->radius, rim = r/16 > 16 ? r/16 : 16, inner = r-rim;
     int outer_scale = (8<<16)/r, inner_scale = (8<<16)/inner;
     int x, y, half = (d->art+1)/2;
+    uint32_t clear; /* a pixel of glass */
     size_t stride = (size_t)n*4;
+    memcpy(&clear,glass,4);
     memset(im->pixels,0,(size_t)d->origin*stride);
     for (y = 0; y < half; ++y) {
         unsigned char *row = im->pixels+(size_t)(d->origin+y)*stride;
         unsigned char *left = row+d->origin*4, *right = left+(d->art-1)*4;
-        int dy = r-(y*16+8), solid = 0;
+        int dy = r-(y*16+8), in = 0;
         memset(row,0,(size_t)d->origin*4);
         memset(right+4,0,(size_t)(n-d->origin-d->art)*4);
-        for (x = 0; x < half; ++x, left += 4, right -= 4) {
+        for (x = 0; x < half && in < 256; ++x, left += 4, right -= 4) {
             unsigned char pixel[4] = {0,0,0,0};
-            if (solid) memcpy(pixel,glass,4);
-            else {
-                int dx = r-(x*16+8), d2 = dx*dx+dy*dy;
-                int all = disc_coverage(d2,r,outer_scale), in = disc_coverage(d2,inner,inner_scale);
-                int glass_part, rim_part, alpha;
-                if (in > all) in = all;
-                glass_part = GLASS_ALPHA*in; rim_part = RIM_ALPHA*(all-in);
-                alpha = glass_part+rim_part;
-                if (alpha >= 128) {
-                    int c;
-                    for (c = 0; c < 3; ++c)
-                        pixel[c] = (unsigned char)((glass[c]*glass_part+RIM_TONE*rim_part+alpha/2)/alpha);
-                    pixel[3] = (unsigned char)((alpha+128)/256);
-                }
-                solid = in == 256;
+            int dx = r-(x*16+8), d2 = dx*dx+dy*dy;
+            int all = disc_coverage(d2,r,outer_scale), glass_part, rim_part, alpha;
+            in = disc_coverage(d2,inner,inner_scale);
+            if (in > all) in = all;
+            glass_part = GLASS_ALPHA*in; rim_part = RIM_ALPHA*(all-in);
+            alpha = glass_part+rim_part;
+            if (alpha >= 128) {
+                int c;
+                for (c = 0; c < 3; ++c)
+                    pixel[c] = (unsigned char)((glass[c]*glass_part+RIM_TONE*rim_part+alpha/2)/alpha);
+                pixel[3] = (unsigned char)((alpha+128)/256);
             }
             memcpy(left,pixel,4); memcpy(right,pixel,4);
         }
+        /* The clear glass between the two edges is one span. */
+        for (; left <= right; left += 4) memcpy(left,&clear,4);
         memcpy(im->pixels+(size_t)(d->origin+d->art-1-y)*stride,row,stride);
     }
     memset(im->pixels+(size_t)(d->origin+d->art)*stride,0,(size_t)(n-d->origin-d->art)*stride);
@@ -126,11 +126,12 @@ static void draw_stroke(const Dial *d, const Stroke *s, int angle, const unsigne
     if (to-from > 2*half) { from += half; to -= half; }
     else from = to = (from+to)/2;
     reach = half+128;
-    /* The bounding box in pixels of the disc's square. */
+    /* The bounding box in pixels of the disc's square: the pixels whose
+       centre is within reach. */
     ax = d->radius*16+from*sine_a/16384; bx = d->radius*16+to*sine_a/16384;
     ay = d->radius*16-from*cosine_a/16384; by = d->radius*16-to*cosine_a/16384;
-    x0 = ((ax < bx ? ax : bx)-reach)/256-1; x1 = ((ax > bx ? ax : bx)+reach)/256+1;
-    y0 = ((ay < by ? ay : by)-reach)/256-1; y1 = ((ay > by ? ay : by)+reach)/256+1;
+    x0 = ((ax < bx ? ax : bx)-reach)/256; x1 = ((ax > bx ? ax : bx)+reach)/256;
+    y0 = ((ay < by ? ay : by)-reach)/256; y1 = ((ay > by ? ay : by)+reach)/256;
     if (x0 < 0) x0 = 0;
     if (y0 < 0) y0 = 0;
     if (x1 >= d->art) x1 = d->art-1;

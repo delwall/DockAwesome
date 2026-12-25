@@ -127,12 +127,15 @@ static uint16_t *build_runs(const DockImage *im)
         size_t n = 0;
         if (pass && !(runs = (uint16_t *)malloc(((size_t)h+1+count*2)*sizeof(uint16_t)))) return NULL;
         for (y = 0; y < h; ++y) {
-            const unsigned char *row = im->pixels+(size_t)y*w*4;
+            const unsigned char *alpha = im->pixels+(size_t)y*w*4+3;
             if (pass) runs[y] = (uint16_t)n;
+            /* One load and test per pixel: the clock builds runs in the
+               frame that shows them. */
             for (x = 0; x < w;) {
-                int start = x, opaque = row[x*4+3] == 255;
-                if (!row[x*4+3]) { ++x; continue; }
-                while (x < w && row[x*4+3] && (row[x*4+3] == 255) == opaque) ++x;
+                int start = x, opaque = *alpha == 255;
+                if (!*alpha) { ++x; alpha += 4; continue; }
+                if (opaque) do { ++x; alpha += 4; } while (x < w && *alpha == 255);
+                else do { ++x; alpha += 4; } while (x < w && (unsigned char)(*alpha-1) < 254);
                 if (pass) {
                     runs[h+1+n*2] = (uint16_t)start;
                     runs[h+1+n*2+1] = (uint16_t)((x-start)|(opaque ? RUN_OPAQUE : 0));

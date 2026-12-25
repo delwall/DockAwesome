@@ -2978,7 +2978,8 @@ static __attribute__((noinline)) void event_loop(App *app)
            dock: read one more Folder Stack icon ahead of its opening. */
         if (due && !app->active && !app->gesture.active && !animation_needed(app)) {
             /* The labels first: each is wanted at the first hover. */
-            if (!(app->label_max_width && prebuild_label(app)) && app->prefetch_pending)
+            if (!(app->label_max_width && prebuild_label(app)) && !clock_prebuild(app) &&
+                app->prefetch_pending)
                 app->prefetch_pending = prefetch_stack_icons(app);
         }
         /* The backend's background poll (PiP: live capture and drag image).
@@ -3043,6 +3044,9 @@ static void bench_sweep(App *app)
     update_target(app);
     app->surface->capture(app,1);
     if (app->failed) return;
+    /* As an idle dock has it: the clock's levels are ready. */
+    clock_tick(app);
+    while (clock_prebuild(app)) {}
     draw(app);
     app->frames = 0;
     app->stats.render_ticks = app->stats.present_ticks = 0;

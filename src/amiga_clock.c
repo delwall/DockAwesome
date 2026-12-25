@@ -1,6 +1,7 @@
 /* The clock pin: when its dial is redrawn. A cache level is redrawn only
-   when it is about to be shown and does not show the current time, so an
-   idle minute costs one level and a level the zoom never reaches nothing. */
+   when it is about to be shown and does not show the current time. While
+   the dock idles the other levels follow, one per live tick, so a hover
+   finds them ready; not with the second hand, which outruns them. */
 #include "amiga_app.h"
 #include "dock_clock.h"
 
@@ -91,6 +92,18 @@ void clock_show(App *app, Item *item, int level)
         ++state.renders; state.render_ticks += ticks;
         if (ticks > state.render_peak) state.render_peak = ticks;
     }
+}
+
+int clock_prebuild(App *app)
+{
+    int index = clock_index(app), level;
+    if (index < 0 || state.seconds || state.now < 0) return 0;
+    for (level = 0; level < app->items[index].cache.levels; ++level)
+        if (state.key[level] != state.now || app->items[index].cache.stamp != state.stamp) {
+            clock_show(app,&app->items[index],level);
+            return 1;
+        }
+    return 0;
 }
 
 void clock_profile(const App *app)

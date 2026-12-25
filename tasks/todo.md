@@ -5811,7 +5811,7 @@ Plan: tasks/plan-dock-clock.md (D1-D16), kickoff-dock-clock-pr1.md.
 - [x] 1.0's reader keeps every pin (scratch test, below).
 - [x] Self-review; impeccable critique and polish; smoke run.
 - [x] make host-test, host-sanitize, amiga (no warnings), the grep.
-- [ ] Opus, Codex.
+- [x] Opus round 1 (clean), Codex (4 findings, no code change; below).
 - [ ] Hardware checks and the matched sweep.
 - [ ] Fable; documents; handover; one push and the PR.
 
@@ -5839,3 +5839,40 @@ tuned numbers), with a copy of the user's preferences in RAM::
   `Clock: renders=2 avg_us=971 max_us=975`.
 - Drag along the row: `"clock": 8`. Drag out: no "clock" in the file. A
   click and a right-click on the clock opened no window or menu.
+
+Codex (codex exec review --base main), on 9f1f56f:
+- P2 "one Save writes the file twice": kept (plan D11). With only a clock
+  change the first write equals the old file, so .bak still holds the state
+  before Save; with a size or edge change too, .bak holds that valid
+  intermediate state.
+- P2 "a relative path Clock becomes the clock": rejected. 1.0 stores the
+  full path of every pin (pin_path, canonical_path), so it never writes one.
+- P3 "unchecking Clock still counts it in the fit": known deviation (the
+  surface opens with the clock still in the row).
+- P3 "half a pixel off centre when box and artwork differ by an odd
+  number": kept (plan D2). Every icon has the same origin, (n-w)/2.
+
+Sweep (plan 4.6), ApolloOS, 1280x720x16, size 36, back to back,
+`--bench-sweep 8 --profile`, render_us_avg; no run stalled a frame:
+
+| Session | 1.0 | new, clock off | clock + seconds | clock | 1.0, 16 pins | 1.0 |
+| --- | --- | --- | --- | --- | --- | --- |
+| build 600 | 6420 | 6441 | 7317 | - | - | 6422 |
+| build 601, around midnight, noisy | 6784 | 7154 | 7812 | 7560 | 6797 | 6721 |
+| build 601 | 6656 | 6688 | 7378 | 7144 | 6701 | 6637 |
+| build 602 | 6509 | 6489 | 7277 | 6784 | 6615 | 6529 |
+
+"1.0, 16 pins" has SYS:Utilities/Clock where the clock pin sits: the clock
+makes the row one pin longer than the 1.0 runs of the plan's criterion.
+- Clock off: passes (but for the noisy session, where one frame took 19 ms).
+- 600 to 601: the redraw got cheaper with byte-identical output (one load
+  per pixel in build_runs, the clear glass as row spans, exact stroke
+  boxes): 2.9 to 1.9 ms at 68 px, avg 2021 to 1472 us in the sweep.
+- 602: the plan's remedy, levels prebuilt one per idle live tick; the sweep
+  starts as an idle dock is, with them ready.
+- Clock without a second hand, 602: +4% on the plan's criterion (limit 3%),
+  +2.6% against 1.0 with as many pins. NOT MET as written.
+- Clock with the second hand, 602: +11%, about 0.75 ms of a 20 ms field.
+  NOT MET. Most of it is redrawing each level the zoom passes for the
+  current second (62 redraws, avg 1491 max 2369 us, over 175 frames);
+  prebuilding cannot keep up with a second. The rest is blending the glass.

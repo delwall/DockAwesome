@@ -895,3 +895,12 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
 - Rule: once a build is handed over to try, ask before stopping it, or
   start the next one with a script that waits for the instance semaphore
   to free (RAM:loop.s: rerun while the dock returns WARN).
+
+## A timing macro's local names can shadow the caller's (2026-12-26)
+- `T(expr)` declared `a`, and the timed `memcpy(a+...)` meant my buffer
+  `a`: it wrote 8 KB to the EClock count as an address on the Amiga, which
+  has no memory protection. It hit free memory (checked against the free
+  list), by luck.
+- Rule: names inside a statement macro get a prefix no caller uses, and a
+  cast warning ("makes pointer from integer") in a test program stops the
+  upload.

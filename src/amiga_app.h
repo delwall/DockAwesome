@@ -751,6 +751,10 @@ int clock_tick(App *app);
    not show the current time, then restamps the cache. Reads the time
    first when none was read and timer.device is open. */
 void clock_show(App *app, Item *item, int level);
+/* While the dock idles: redraws one more level for the current minute, so
+   a zoom finds them ready. 0 when all are, or with the second hand: a
+   second is gone before the levels are done. */
+int clock_prebuild(App *app);
 /* --profile: "Clock: renders=%lu avg_us=%lu max_us=%lu seconds=%d". */
 void clock_profile(const App *app);
 

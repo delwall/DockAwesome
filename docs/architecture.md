@@ -214,7 +214,10 @@ level like any icon. `clock_tick` reads timer.device's time on the live
 timer and asks for a frame only when the minute (or, with the second hand,
 the second) has changed. `clock_show` redraws a level just before it is
 shown, only if it does not show that time, and restamps the cache so the
-renderer sees the change; levels that are not shown cost nothing. A cache
+renderer sees the change. While the dock idles, `clock_prebuild` brings
+one more level to the current minute per live tick, so a hover finds them
+ready; with the second hand on it does not, as a second is gone before the
+levels are done, and each level is redrawn as it is shown. A cache
 swapped in by Settings has another stamp, so all its levels are redrawn as
 they are shown. The input handler hit-tests these pixels while the main task
 rewrites them. It reads only whether alpha is 0, so a redraw never changes
