@@ -39,8 +39,8 @@ static const unsigned char glass[4] = {44,44,48,GLASS_ALPHA};
 static const unsigned char tone[3] = {222,226,233}, accent[3] = {255,159,10};
 /* A stroke from..to along its angle, round ends included. */
 typedef struct { short from, to, half, least; } Stroke;
-static const Stroke quarter_tick = {190,220,9,128}, minor_tick = {204,220,6,128};
-static const Stroke hour_hand = {0,128,14,256}, minute_hand = {0,195,10,205}, second_hand = {-41,205,5,128};
+static const Stroke quarter_tick = {190,220,9,192}, minor_tick = {204,220,6,128};
+static const Stroke hour_hand = {0,128,14,282}, minute_hand = {0,184,10,230}, second_hand = {-41,205,5,179};
 static const Stroke cap = {0,0,19,320}, cap_dot = {0,0,10,192};
 enum { MINOR_ALPHA = 140 };
 

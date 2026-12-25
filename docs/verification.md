@@ -21,6 +21,14 @@ dragging, context menus and Settings on each edge. Check the glass while
 moving a Workbench window behind it. Check the corners on the physical
 display because screenshots of the native screen can omit PiP.
 
+The clock tests check the sine table, the dial's symmetry and known pixels,
+that no time changes which pixels are transparent, and that a redrawn level
+equals a fresh one. To look at the dial, write a contact sheet (32 to
+128 px, without and with the second hand, on a dark and a light ground):
+`DOCK_CLOCK_SHEET=sheet.ppm build/test_clock`. With the clock on,
+`--profile` prints `Clock: renders=N avg_us=A max_us=M`, the number of level
+redraws and their cost.
+
 The core tests compare render checksums of 384 scenarios against values
 generated with the full-frame renderer, and replay 20,400 random frames
 (pointer walks and jumps, pressed and centered plates, item counts, dots

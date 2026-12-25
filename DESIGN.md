@@ -51,6 +51,13 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   and label, the title, the page count and the empty/error notice. File
   names under the icons keep the menu text colour; the buttons' disc keeps
   its faint tint of the menu text.
-- Keep **Size**, **Scale** and position in a compact native
-  window. **Save** applies the draft. **Cancel** discards it.
+- The clock is a round pane of the dock's smoked glass (the close button's
+  glass and thin rim) with ticks and hands in the control tone: no
+  numerals, no shadow. Quarter ticks are stronger; the other eight fade in
+  from 32 to 48 px of artwork. The minute hand stops short of the ticks. The
+  optional second hand and its cap dot are orange (#ff9f0a), the dial's one
+  accent. Its centre is the exact centre of the icon box.
+- Keep **Size**, **Scale**, position, **Clock** and **Second hand** in a
+  compact native window, the last two as GadTools check boxes on one row;
+  **Second hand** is disabled while **Clock** is off. **Save** applies the draft. **Cancel** discards it.
 - Keep side icons upright. Use the same zoom and input rules on all edges.

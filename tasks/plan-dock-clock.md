@@ -264,6 +264,11 @@ hand `minute*12`, second hand `second*12`. Colours are straight RGBA.
 | Cap | centre | | radius max(1.25 px, 19/256 R) | 222,226,233 | 255 |
 | Cap dot (with a second hand) | centre | | radius max(0.75 px, 10/256 R) | 255,159,10 | 255 |
 
+Tuned by the design pass (§4.4, 2026-12-25), the values in the code: minute
+hand To 184 (it ran into the quarter ticks at :00, :15, :30, :45); least
+half-widths quarter ticks 0.75 px, hour hand 1.1 px, minute hand 0.9 px,
+second hand 0.7 px (grey at 32 to 36 px). T3 and T4 hold unchanged.
+
 The minor ticks' fade is `clamp((art-32)*256/16, 0, 256)`: none at 32 px
 of artwork and below, full from 48 px, so nothing pops during zoom. Ticks
 and hands are capsules (round ends). Order: disc and rim, ticks, hour

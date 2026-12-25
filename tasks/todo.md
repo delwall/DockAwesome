@@ -5804,13 +5804,38 @@ to items 1-3, then mid-task: also fix the AmigaOS 3.1 `--caps` "hang".
 Plan: tasks/plan-dock-clock.md (D1-D16), kickoff-dock-clock-pr1.md.
 
 - [x] Branch from origin/main (909cf7a), b242f5f and the plan committed.
-- [ ] Expected values in tests/test_clock.c and tests/test_prefs.c, before
-      the code (they fail to build or fail without it).
-- [ ] dock_clock.c, the two core helpers, preferences keys.
-- [ ] The clock pin: amiga_clock.c, hooks, status worker, Settings, Save.
-- [ ] make host-test, host-sanitize, amiga (no warnings), the grep.
-- [ ] 1.0's reader keeps every pin (scratch test).
-- [ ] Self-review; impeccable critique and polish; smoke run.
+- [x] Expected values in tests/test_clock.c and tests/test_prefs.c, before
+      the code (they failed to build without it; own commit).
+- [x] dock_clock.c, the two core helpers, preferences keys.
+- [x] The clock pin: amiga_clock.c, hooks, status worker, Settings, Save.
+- [x] 1.0's reader keeps every pin (scratch test, below).
+- [x] Self-review; impeccable critique and polish; smoke run.
+- [x] make host-test, host-sanitize, amiga (no warnings), the grep.
 - [ ] Opus, Codex.
 - [ ] Hardware checks and the matched sweep.
 - [ ] Fable; documents; handover; one push and the PR.
+
+### Results
+
+Going back (plan 4.3), outside the repository: `write.c` built with this
+branch's dock_prefs.c wrote three pins with the clock in the middle, a sort,
+a click and the second hand on; `read.c` built with `git show
+v1.0:src/dock_prefs.c` and v1.0's headers read it. Result: read OK, all
+three paths in order with their sort and click.
+
+Design pass: a separate critique of the contact sheet, the composed dump of
+the real dock and the Settings screenshots. Two findings, both in the dial:
+the minute hand ran into the quarter ticks, and thin strokes were grey at 32
+to 36 px. Fixed by the numbers noted under D4's table; the renders at 32, 36
+and 64 px for 3:00, 9:15, 10:08:30 and 6:45 were looked at after. The
+Settings row was left as it is. The skill's detector found nothing.
+
+Smoke run on ApolloOS R9.5 (1280x720x16, size 36, build 599, before the
+tuned numbers), with a copy of the user's preferences in RAM::
+- Settings shows Clock and Second hand (disabled until Clock is checked).
+  Clock + Save: `"clock": 15` in the file, no "Clock" in "paths"; the
+  composed dump shows 11:42 while `Date` said 23:42.
+- 97 s run with --damage-check: compose_mismatch=0 convert_mismatch=0;
+  `Clock: renders=2 avg_us=971 max_us=975`.
+- Drag along the row: `"clock": 8`. Drag out: no "clock" in the file. A
+  click and a right-click on the clock opened no window or menu.
