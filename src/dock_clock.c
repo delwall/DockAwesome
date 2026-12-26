@@ -1135,15 +1135,15 @@ static void paint_lit_numeral(const Dial *d, const Segment *s, int count, int x,
 
 /* A glowing needle, narrower all the way from its round butt to a tip that
    keeps a pixel to be seen by; hot inside. */
-static void paint_needle(const Dial *d, const DockClockFace *face, const Stroke *s, int angle)
+static void paint_needle(const Dial *d, const Stroke *s, int angle, const unsigned char *colour, const unsigned char *hot)
 {
     int half = s->half*d->radius/16, narrow;
     Stroke core = *s;
     if (half < s->least) half = s->least;
     narrow = half*60/100 < half-130 ? half*60/100 : half-130;
-    paint_blade(d,s,angle,0,0,face->hand,NULL,narrow,0,256,128);
+    paint_blade(d,s,angle,0,0,colour,NULL,narrow,0,256,128);
     core.half = 0; core.least = (short)(half*45/100); core.from = 0; core.to = (short)(s->to*92/100);
-    paint_blade(d,&core,angle,0,0,face->inlay,NULL,core.least*50/100,0,256,half*55/100 > 128 ? half*55/100 : 128);
+    paint_blade(d,&core,angle,0,0,hot,NULL,core.least*50/100,0,256,half*55/100 > 128 ? half*55/100 : 128);
 }
 
 /* How brightly the hours are lit, 0..256, by their half-degrees from the hour
@@ -1212,11 +1212,11 @@ static void paint_panel(const Dial *d, const DockClockFace *face, int hour, int 
     if (soft < 128) soft = 128;
     paint(d,&ring,0,0,0,warm,numerals*170/256,soft);
     paint(d,&hole,0,0,0,dark,numerals*230/256,soft);
-    paint_needle(d,face,&needle[0],angle[0]);
+    paint_needle(d,&needle[0],angle[0],face->hand,face->inlay);
     /* A thin dark edge parts the minute hand from an hour hand below it. */
     if (abs((angle[1]-angle[0]+1080)%720-360) < 50)
         paint_blade(d,&edge,angle[1],0,0,rim_dark,NULL,edge.least*60/100,0,150,128);
-    paint_needle(d,face,&needle[1],angle[1]);
+    paint_needle(d,&needle[1],angle[1],face->hand,face->inlay);
 }
 
 void dock_clock_dial(const DockClockFace *face, DockImage *image, const DockSettings *s)
@@ -1336,11 +1336,12 @@ void dock_clock_second(const DockClockFace *face, DockImage *image, const DockSe
     Dial d = make_dial(face,image,s);
     if (face->marks == DOCK_CLOCK_TERMINAL) return;
     if (face->marks == DOCK_CLOCK_PANEL) {
-        /* One of its needles, the thinnest: a single, weaker halo, and no cap. */
+        /* The thinnest needle, in the numerals' green: a single, weaker halo, and no cap. */
         static const Stroke needle = {-22,218,7,180};
+        static const unsigned char hot[3] = {180,255,190};
         if (second < 0) return;
         bloom(&d,&needle,second*12,face->second,28,100);
-        paint_needle(&d,face,&needle,second*12);
+        paint_needle(&d,&needle,second*12,face->second,hot);
         return;
     }
     if (face->picture == DOCK_CLOCK_ENAMEL) {
@@ -1386,7 +1387,7 @@ const DockClockFace dock_clock_faces[] = {
         {112,68,8},{28,44,100},{175,40,40},42,DOCK_CLOCK_ROMAN,50,
         DOCK_CLOCK_ROUND,DOCK_CLOCK_ENAMEL,{255,232,160}},
     {"sport","Night Panel",{{46,48,52},{20,21,23}},{{7,8,8},{3,4,4}},
-        {54,228,88},{255,106,0},{255,106,0},9,DOCK_CLOCK_PANEL,0,
+        {54,228,88},{255,106,0},{54,228,88},9,DOCK_CLOCK_PANEL,0,
         DOCK_CLOCK_ROUND,DOCK_CLOCK_PLAIN,{255,208,64}},
     {"boing","Boing",{{0,0,0},{0,0,0}},{{232,6,16},{248,246,242}},
         {0,0,0},{214,218,226},{222,186,48},0,DOCK_CLOCK_NONE,84,

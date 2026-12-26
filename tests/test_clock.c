@@ -171,7 +171,7 @@ static void test_dark_hands(void)
     free(bare.pixels);
 }
 
-/* T25: Night Panel's second hand is light, as its needles: in a revolution it
+/* T25: Night Panel's second hand is light, in the numerals' green: in a revolution it
    darkens nothing under it, stays in its own direction, and what it leaves
    comes back exactly. */
 static void test_panel_second(void)
@@ -180,6 +180,7 @@ static void test_panel_second(void)
     DockSettings s = dock_settings_default();
     DockCache cache;
     int level, second, i;
+    assert(!memcmp(face->second,face->mark,3));
     assert(dock_clock_cache_build(&cache,face,&s));
     for (level = 0; level < s.levels; level += s.levels > 8 ? 8 : 1) {
         int n = dock_level_size(&s,level);
@@ -195,10 +196,10 @@ static void test_panel_second(void)
             for (i = 0; i < n*n; ++i, p += 4, q += 4) {
                 /* From the centre in half pixels: along the hand and beside it. */
                 int x = i%n*2+1-n, y = i/n*2+1-n, along = (x*sine-y*cosine)/16384, beside = abs(x*cosine+y*sine)/16384;
-                assert(p[3] == q[3] && p[0]+4 >= q[0]);
+                assert(p[3] == q[3] && p[1]+4 >= q[1]);
                 if (memcmp(p,q,4)) assert(beside <= 4+n/8 && along >= -n/4);
-                /* Orange, but for its halo on a green numeral. */
-                if (p[0] > q[0]+60) { ++lit; assert(q[1] > q[0]+16 || (p[0] > p[1]+20 && p[1] >= p[2])); }
+                /* Green, but for its soft edge on an orange needle or tick. */
+                if (p[1] > q[1]+60) { ++lit; assert(q[0] > q[1]+16 || (p[1] > p[0]+20 && p[1] > p[2]+20)); }
             }
             /* Over another needle, at 9 and 51, there is less to light. */
             assert(lit >= n/6 || abs(second-9) < 3 || abs(second-51) < 3);

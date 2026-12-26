@@ -6317,5 +6317,6 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
 - [x] Terminal's case as round as Midnight's; its digits clear the corners (T27).
 - [x] Its digits 1 px left at rest: tried in 643, too much, back in the middle.
 - [x] Terminal's digits closer, rows farther apart, a narrower case (T27).
-- [x] Build 645 installed; the test dock with all seven runs from RAM:.
+- [x] Night Panel's second hand green (T25).
+- [x] Build 646 installed; the test dock with all seven runs from RAM:.
 - [ ] The owner looks at sizes and digits on the monitor.
