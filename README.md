@@ -41,7 +41,7 @@ double-click `DockAwesome`. If you use WBDock, move it to
 | Right-click the Shell pin | **New Shell**; while a Shell is open, **Show Shell** and **Quit** |
 | Right-click a Folder Stack | **Sort by** Name, Date Modified or Kind; **Click to** **Show Stack** or **Open Folder** |
 | Right-click a disk | The same as a Folder Stack (**Open Folder** by default), and **Close** while its window is open |
-| **Settings** > **Clock** | Show the clock; **Second hand** adds one. Drag the clock out to **Remove** to turn it off |
+| **Settings** > **Clock** | Show the clock; **Second hand** adds one, **Face** chooses the dial. Drag the clock out to **Remove** to turn it off |
 
 **Settings** sets the icon size, the zoom, the screen edge and the clock. Pins and
 settings are saved in `ENVARC:DockAwesome.json`; the version before the

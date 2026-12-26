@@ -1,16 +1,17 @@
 #include "dock_prefs.h"
+#include "dock_clock.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
 enum { VERSION, SIZE, ZOOM, SCALE_PERCENT, LEVELS, EDGE, SNAPSHOT, PIP,
-       PIP_X_OFFSET, PIP_Y_OFFSET, PATHS, FOLDER, SORTS, CLICKS, CLOCK, CLOCK_SECONDS,
+       PIP_X_OFFSET, PIP_Y_OFFSET, PATHS, FOLDER, SORTS, CLICKS, CLOCK, CLOCK_SECONDS, CLOCK_FACE,
        FIELD_COUNT };
 
 static const char *const keys[FIELD_COUNT] = {
     "version", "size", "zoom", "scale_percent", "levels", "edge", "snapshot", "pip",
     "pip_x_offset", "pip_y_offset", "paths", "folder", "sorts", "clicks",
-    "clock", "clock_seconds"
+    "clock", "clock_seconds", "clock_face"
 };
 
 /* "sorts" and "clicks" may come before "paths": their entries wait here
@@ -63,6 +64,7 @@ static int valid_prefs(const DockPrefs *prefs)
         prefs->pip_x_offset < -128 || prefs->pip_x_offset > 128 ||
         prefs->pip_y_offset < -128 || prefs->pip_y_offset > 128 ||
         (unsigned)prefs->count > DOCK_MAX_ITEMS ||
+        prefs->clock_face < 0 || prefs->clock_face >= dock_clock_face_count ||
         !memchr(prefs->folder,0,sizeof(prefs->folder))) return 0;
     for (i = 0; i < prefs->count; ++i)
         if (!prefs->paths[i][0] ||
@@ -268,6 +270,26 @@ static int read_map(FILE *file, PendingMap *pending, ParseKey parse)
     return c == '}';
 }
 
+/* A clock face's key. A longer name or no string at all is a newer build's:
+   the default, as for a name this build does not know. */
+static int read_face(FILE *file, int *face)
+{
+    char key[32];
+    size_t length = 0;
+    int c = next_token(file);
+    *face = 0;
+    if (c == EOF || ungetc(c,file) == EOF) return 0;
+    if (c != '"') return skip_value(file,0);
+    next_token(file);
+    while ((c = fgetc(file)) != '"') {
+        if (c == '\\') c = fgetc(file);
+        if (c == EOF) return 0;
+        if (length < sizeof(key)) key[length++] = (char)c;
+    }
+    if (length < sizeof(key)) { key[length] = 0; *face = dock_clock_face_index(key); }
+    return 1;
+}
+
 static int read_object(FILE *file, DockPrefs *prefs, PendingMaps *pending)
 {
     unsigned int seen = 0;
@@ -310,6 +332,7 @@ static int read_object(FILE *file, DockPrefs *prefs, PendingMaps *pending)
         case CLICKS: ok = read_map(file,&pending->clicks,parse_click); break;
         case CLOCK: ok = read_integer(file,&pending->clock) && pending->clock >= 0; break;
         case CLOCK_SECONDS: ok = read_boolean(file,&prefs->clock_seconds); break;
+        case CLOCK_FACE: ok = read_face(file,&prefs->clock_face); break;
         }
         if (!ok) return 0;
         c = next_token(file);
@@ -453,6 +476,8 @@ int dock_prefs_write(FILE *file, const DockPrefs *prefs)
         !write_map(file,prefs,"sorts",sort_key_at) ||
         !write_map(file,prefs,"clicks",click_key_at) ||
         (clock >= 0 && fprintf(file,",\n  \"clock\": %d",clock) < 0) ||
+        ((clock >= 0 || prefs->clock_face) &&
+            fprintf(file,",\n  \"clock_face\": \"%s\"",dock_clock_faces[prefs->clock_face].key) < 0) ||
         (prefs->clock_seconds && fputs(",\n  \"clock_seconds\": true",file) == EOF)) return 0;
     return fputs("\n}\n",file) != EOF && !ferror(file);
 }

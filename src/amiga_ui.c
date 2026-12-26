@@ -1,6 +1,7 @@
 #include "amiga_ui.h"
 #include <inline/macros.h>
 #include "dock_compose.h"
+#include "dock_clock.h"
 #include "amiga_display.h"
 #include "amiga_float.h"
 #include "amiga_font_aa.h"
@@ -45,8 +46,9 @@
 #define RPTAG_FgColor 0x80000081UL
 #endif
 
-enum { GID_CANCEL = 1, GID_SIZE, GID_SCALE, GID_POSITION, GID_SAVE, GID_CLOCK, GID_SECONDS };
+enum { GID_CANCEL = 1, GID_SIZE, GID_SCALE, GID_POSITION, GID_SAVE, GID_CLOCK, GID_SECONDS, GID_FACE };
 enum { SIZE_SLIDER, SCALE_SLIDER, SLIDER_COUNT };
+enum { FACE_MAX = 32 }; /* clock faces the gadget can list */
 static const int slider_min[] = {DOCK_MIN_ICON_SIZE,DOCK_SCALE_ONE};
 static const char *const settings_positions[] = {"Left","Bottom","Right",NULL};
 static const DockEdge settings_edges[] = {DOCK_EDGE_LEFT,DOCK_EDGE_BOTTOM,DOCK_EDGE_RIGHT};
@@ -204,6 +206,8 @@ typedef struct {
 typedef struct {
     struct Gadget *slider[SLIDER_COUNT], *readout[SLIDER_COUNT], *position;
     struct Gadget *clock, *seconds; /* check boxes */
+    struct Gadget *face;            /* the clock's dial */
+    const char *faces[FACE_MAX+1];  /* its labels, NULL last */
     struct Gadget *cancel, *save;
     int limit[SLIDER_COUNT]; /* What fits now. */
     int cap[SLIDER_COUNT];   /* Slider range, raised for larger saved values. */
@@ -2263,6 +2267,8 @@ void dock_ui_set_busy(DockUI *ui, const char *status)
         if (s->clock) GT_SetGadgetAttrs(s->clock,ui->dialog,NULL,GA_Disabled,status != NULL,TAG_DONE);
         if (s->seconds) GT_SetGadgetAttrs(s->seconds,ui->dialog,NULL,
             GA_Disabled,status != NULL || !ui->draft.clock,TAG_DONE);
+        if (s->face) GT_SetGadgetAttrs(s->face,ui->dialog,NULL,
+            GA_Disabled,status != NULL || !ui->draft.clock,TAG_DONE);
     }
 }
 
@@ -2903,7 +2909,7 @@ int dock_ui_open_settings(DockUI *ui, const DockUIPrefs *initial)
     struct Window *w;
     struct RastPort measure;
     struct Gadget *g;
-    int width, height, line, row, left, right, x, y, readout, save, cancel, i;
+    int width, height, line, row, left, right, x, y, readout, save, cancel, faces, i;
     enum { MARGIN = 12, GAP = 6, BOX_WIDTH = 26, BOX_HEIGHT = 11 }; /* GadTools' own check box */
 
     if (!ui || !initial || !ready(ui)) return 0;
@@ -2928,7 +2934,7 @@ int dock_ui_open_settings(DockUI *ui, const DockUIPrefs *initial)
     if (row < 18) row = 18;
     width = (ui->screen->Width < 366 ? ui->screen->Width-12 : 354)-
         ui->screen->WBorLeft-ui->screen->WBorRight;
-    height = 5*row+3*MARGIN+3*GAP;
+    height = 6*row+3*MARGIN+4*GAP;
     if (width < 300) return 0;
     strcpy(ui->dialog_title,"Dock Settings");
     ui->dialog = w = open_dialog(ui,ui->dialog_title,width,height,
@@ -2946,6 +2952,15 @@ int dock_ui_open_settings(DockUI *ui, const DockUIPrefs *initial)
     readout = text_length32(&measure,s->value[SIZE_SLIDER]);
     i = text_length32(&measure,s->value[SCALE_SLIDER]);
     readout = (readout > i ? readout : i)+8;
+    /* As wide as Position, or as its longest name needs. */
+    faces = text_length32(&measure,"Bottom");
+    for (i = 0; i < dock_clock_face_count && i < FACE_MAX; ++i) {
+        int length = text_length32(&measure,dock_clock_faces[i].name);
+        s->faces[i] = dock_clock_faces[i].name;
+        if (length > faces) faces = length;
+    }
+    s->faces[i] = NULL;
+    faces = dock_clamp(faces+48,0,right-x);
     save = text_length32(&measure,"Save")+24;
     cancel = text_length32(&measure,"Cancel")+24;
     if (right-x-readout < 64 || right-left-save-cancel < GAP ||
@@ -2991,6 +3006,14 @@ int dock_ui_open_settings(DockUI *ui, const DockUIPrefs *initial)
             BOX_WIDTH,BOX_HEIGHT,PLACETEXT_LEFT,clock_tags);
         g = s->seconds = gadget(ui,g,CHECKBOX_KIND,GID_SECONDS,"Second _hand",
             x+BOX_WIDTH+2*MARGIN,y+(row-BOX_HEIGHT)/2,BOX_WIDTH,BOX_HEIGHT,PLACETEXT_RIGHT,seconds_tags);
+    }
+    y += row+GAP;
+    {
+        const struct TagItem face_tags[] = {
+            {GTCY_Labels,(ULONG)s->faces}, {GTCY_Active,ui->draft.clock_face},
+            {GA_Disabled,!ui->draft.clock}, {GT_Underscore,'_'}, {TAG_DONE,0}
+        };
+        g = s->face = gadget(ui,g,CYCLE_KIND,GID_FACE,"_Face",x,y,faces,row,PLACETEXT_LEFT,face_tags);
     }
     y += row+MARGIN;
     g = s->cancel = gadget(ui,g,BUTTON_KIND,GID_CANCEL,"Cancel",right-save-cancel-GAP,y,cancel,row,PLACETEXT_IN,NULL);
@@ -3359,6 +3382,7 @@ static void clock_changed(DockUI *ui, int on)
     SettingsView *s = &ui->settings;
     ui->draft.clock = on;
     GT_SetGadgetAttrs(s->seconds,ui->dialog,NULL,GA_Disabled,!on,TAG_DONE);
+    GT_SetGadgetAttrs(s->face,ui->dialog,NULL,GA_Disabled,!on,TAG_DONE);
     s->fit_valid = 0;
     update_limits(ui,1);
 }
@@ -3393,6 +3417,13 @@ static int settings_key(DockUI *ui, UWORD code)
             ui->draft.clock_seconds = !ui->draft.clock_seconds;
             GT_SetGadgetAttrs(s->seconds,ui->dialog,NULL,GTCB_Checked,ui->draft.clock_seconds,TAG_DONE);
             break;
+        case 'f': case 'F': {
+            int count = dock_clock_face_count < FACE_MAX ? dock_clock_face_count : FACE_MAX;
+            if (!ui->draft.clock) break;
+            ui->draft.clock_face = (ui->draft.clock_face+(code == 'f' ? 1 : count-1))%count;
+            GT_SetGadgetAttrs(s->face,ui->dialog,NULL,GTCY_Active,ui->draft.clock_face,TAG_DONE);
+            break;
+        }
     }
     return DOCK_UI_NONE;
 }
@@ -3434,6 +3465,7 @@ static int dialog_poll(DockUI *ui)
                     update_limits(ui,1);
                 } else if (id == GID_CLOCK) clock_changed(ui,(g->Flags & GFLG_SELECTED) != 0);
                 else if (id == GID_SECONDS) ui->draft.clock_seconds = (g->Flags & GFLG_SELECTED) != 0;
+                else if (id == GID_FACE && code < dock_clock_face_count) ui->draft.clock_face = code;
                 else if (id == GID_SAVE) action = DOCK_UI_SAVE;
             }
         }

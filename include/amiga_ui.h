@@ -13,6 +13,7 @@ typedef struct DockUI DockUI;
 typedef struct {
     int size, scale_percent, edge;
     int clock, clock_seconds; /* the clock pin, and its second hand */
+    int clock_face;           /* its dial, an index of dock_clock_faces */
 } DockUIPrefs;
 enum {
     DOCK_UI_NONE, DOCK_UI_SETTINGS, DOCK_UI_ABOUT, DOCK_UI_QUIT,

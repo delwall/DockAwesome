@@ -42,6 +42,8 @@ typedef struct {
        reads as that default. */
     DockClick clicks[DOCK_MAX_ITEMS];
     int clock_seconds; /* the clock pin's second hand is on */
+    int clock_face;    /* its dial, an index of dock_clock_faces; in the
+                          file its key, and the default for an unknown one */
 } DockPrefs;
 
 void dock_prefs_defaults(DockPrefs *prefs);
@@ -49,8 +51,9 @@ void dock_prefs_defaults(DockPrefs *prefs);
 int dock_prefs_read(FILE *file, DockPrefs *prefs);
 /* Write a complete JSON object, without "folder", with "sorts" only when
    a pin is not sorted by name and "clicks" only when a pin's click is not
-   its default, "clock" only with a clock pin and "clock_seconds" only when
-   set: 1.0 skips both and keeps every other pin. The caller handles flushing and replacement. */
+   its default, "clock" only with a clock pin, "clock_seconds" only when
+   set and "clock_face" with a clock pin or a face not the default: 1.0
+   skips all three and keeps every other pin. The caller handles flushing and replacement. */
 int dock_prefs_write(FILE *file, const DockPrefs *prefs);
 /* 1.0 beta 5 and older kept one Folder Stack apart from the pins: make it
    the last pin, showing its box (also a disk, which was a stack there),

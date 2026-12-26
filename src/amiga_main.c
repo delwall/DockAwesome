@@ -4,7 +4,6 @@
    (amiga_app.h). */
 #include "amiga_app.h"
 #include "amiga_folder.h"
-#include "dock_clock.h"
 
 #ifndef ICONCTRLA_GetARGBImageData1
 /* AROS icon.library extension absent from the classic NDK. */
@@ -539,6 +538,7 @@ static __attribute__((noinline)) int save_config(App *app)
     prefs->pip_x_offset = app->pip_x_offset;
     prefs->pip_y_offset = app->pip_y_offset;
     prefs->clock_seconds = clock_seconds();
+    prefs->clock_face = clock_face();
     prefs->count = 0;
     for (i = 0; i < app->count; ++i)
         if (!app->items[i].temporary) {
@@ -1219,7 +1219,7 @@ int ui_fit(void *context, const DockUIPrefs *draft)
 DockUIPrefs current_ui_prefs(const App *app)
 {
     DockUIPrefs prefs = {app->settings.base_size,displayed_scale(app),app->edge,
-        clock_index(app) >= 0,clock_seconds()};
+        clock_index(app) >= 0,clock_seconds(),clock_face()};
     return prefs;
 }
 
@@ -2645,7 +2645,7 @@ int apply_preferences(App *app, const DockUIPrefs *prefs)
             /* Rebuilding takes seconds at large sizes: show progress. */
             snprintf(status,sizeof(status),"Resizing icons %d/%d...",i+1,app->count);
             dock_ui_set_busy(app->ui,status);
-            if (app->items[i].kind == PIN_CLOCK) ok = dock_clock_cache_build(&swap[i],&next);
+            if (app->items[i].kind == PIN_CLOCK) ok = clock_build(&swap[i],&next);
             else ok = (app->items[i].stack && !disk_pin(&app->items[i]) ?
                 load_stack_icon(app,app->items[i].path,&image) :
                 load_icon(app,app->items[i].path,&image,NULL)) && dock_cache_build(&swap[i],&image,&next);
@@ -2692,7 +2692,8 @@ int apply_preferences(App *app, const DockUIPrefs *prefs)
    added last in the row or removed. 1 when the preferences changed. */
 static int apply_clock(App *app, const DockUIPrefs *prefs, int *recreate)
 {
-    int index = clock_index(app), changed = 0;
+    int face = clock_set_face(app,prefs->clock_face), index = clock_index(app), changed = face > 0;
+    if (face < 0) message("Not enough memory for the clock's face.");
     if (prefs->clock && index < 0) {
         int before = app->count;
         if (clock_add(app) > 0) {
@@ -3201,6 +3202,7 @@ static int dock_main(int argc, char **argv)
     app->settings.max_size = app->prefs.zoom;
     app->scale_percent = app->prefs.scale_percent;
     clock_set_seconds(app->prefs.clock_seconds);
+    clock_set_face(app,app->prefs.clock_face);
     app->settings.levels = app->prefs.levels;
     app->edge = app->prefs.edge;
     app->pip_x_offset = app->prefs.pip_x_offset;

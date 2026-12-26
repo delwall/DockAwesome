@@ -270,8 +270,9 @@ static void test_registry(void)
 }
 
 /* T9: the overlay keeps five bits of red. Down the middle of the lower
-   face the red falls slowly; dithered, no value fills three rows of a 4 px
-   wide strip, where the bare gradient has bands of 7 rows and more. */
+   face the red falls by about a quarter a row: undithered, a value of the
+   overlay fills some 32 rows. Dithered, a 4 px wide strip is of one value
+   only while the red is at a step, about 4 rows. */
 static void test_dither(void)
 {
     DockImage im = draw(chrome,192,-1,0,-1);
@@ -283,7 +284,7 @@ static void test_dither(void)
         last = same ? first : -1;
         if (flat > longest) longest = flat;
     }
-    assert(longest < 3);
+    assert(longest <= 8);
     free(im.pixels);
 }
 

@@ -401,7 +401,7 @@ typedef struct App {
 
     char config[CONFIG_CAP], shell_launcher_path[PATH_CAP];
     DockPrefs prefs;
-    char pip_dump[CONFIG_CAP-sizeof(int)]; /* gave its last bytes to prefs.clock_seconds */
+    char pip_dump[CONFIG_CAP-2*sizeof(int)]; /* gave its last bytes to prefs.clock_seconds and clock_face */
     unsigned long folder_dumped;       /* --pip-dump: the box page last written */
     struct Screen *screen;
     struct Window *window;
@@ -740,6 +740,13 @@ static inline int clock_index(const App *app)
 /* Adds the clock pin at the end of the row: index+1, also when it is
    there already; -1 without room (dock_items_fit) or memory. */
 int clock_add(App *app);
+/* A cache with the chosen face's bare dial at every level; 0 without memory. */
+int clock_build(DockCache *cache, const DockSettings *settings);
+/* The chosen face, an index of dock_clock_faces, also while the clock is off. */
+int clock_face(void);
+/* 1 when the choice changed, and the pin's cache with it; -1 without
+   memory: the old face stays. */
+int clock_set_face(App *app, int choice);
 int clock_seconds(void);
 /* 1 when the choice changed; the next frame shows it. */
 int clock_set_seconds(int on);
@@ -751,9 +758,9 @@ int clock_tick(App *app);
    not show the current time, then restamps the cache. Reads the time
    first when none was read and timer.device is open. */
 void clock_show(App *app, Item *item, int level);
-/* While the dock idles: redraws one more level for the current minute, so
-   a zoom finds them ready. 0 when all are, or with the second hand: a
-   second is gone before the levels are done. */
+/* While the dock idles: draws one more level's hour and minute hands for
+   the current minute, off screen, so a zoom finds them ready. 0 when all
+   are. */
 int clock_prebuild(App *app);
 /* --profile: "Clock: renders=%lu avg_us=%lu max_us=%lu seconds=%d". */
 void clock_profile(const App *app);

@@ -5915,3 +5915,20 @@ Fable final pass, on 85c6d0e: complete against Q1-Q6 and D1-D16, no code
 defect blocking merge. Blocking: the sweep's limit, until the owner accepts
 it. So the PR stays a draft. It also asked for a reboot of the Amiga before
 more runs there, because of the stray write (see the handover).
+
+## Clock faces, "7 Kromring" (branch dock-clock, 2026-12-26)
+
+Plan: tasks/plan-dock-clock.md, section 10 (E1-E9).
+
+- [x] Addendum; expected values in the tests before the code (own commit).
+- [x] Face table, chrome face, layered cache, preferences key, Settings row.
+- [x] make host-test, host-sanitize, amiga (no warnings); no 64-bit or float
+      in dock_clock.c.
+- [x] 1.0's reader keeps every pin with "clock_face" in the file.
+- [ ] Opus, Codex.
+- [ ] Hardware checks, banding, sweep: need a rebooted Amiga.
+- [ ] Fable; documents; handover; push.
+
+The dial was compared with the sketch side by side at 160, 96, 68, 52, 48,
+36 and 32 px on two grounds, plain and truncated to RGB565: no bands. The
+band test fails with the dither taken out, as it should.

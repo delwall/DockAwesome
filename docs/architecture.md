@@ -20,7 +20,7 @@ Pointer -> layout -> renderer -> frame -> native window or PiP2
 | `dock_interaction.c` | Button pairs, drag state, and pin actions |
 | `dock_renderer.c` | Pixel backend selection, damage tracking, and damaged PiP conversion |
 | `dock_prefs.c` | JSON preferences |
-| `dock_clock.c` | The clock pin's dial: glass, ticks and hands in integer math, drawn into one cache level |
+| `dock_clock.c` | The clock pin's faces: a table of dials drawn in integer math, and the layered cache that shows them |
 | `dock_sort.c` | Folder Stack orders: name, date modified, kind |
 | `dock_text.c` | Text rules without OS calls: window titles that name a document, Shell quoting, text detection |
 | `dock_profile.c` | Feature choice from probed capabilities, and why PiP cannot run |
@@ -30,7 +30,7 @@ Pointer -> layout -> renderer -> frame -> native window or PiP2
 | `amiga_surface_pip.c` | PiP backend: buffers and lease, live capture, coverage masks, conversion and present |
 | `amiga_input_handler.c` | The `input.device` handler, its hit snapshots and button queue |
 | `amiga_status.c` | Workbench status worker, window list, window actions and Shell targets |
-| `amiga_clock.c` | The clock pin: its time, and which cache levels show it |
+| `amiga_clock.c` | The clock pin: its face and time, and which cache levels show it |
 | `amiga_workbench.c` | `screennotify.library` client: release and reacquire the Workbench screen |
 | `amiga_ui.c` | Menus, labels, Settings, About, and Folder Stack |
 | `about_font.c` | Prerendered Vera Sans glyphs for About (generated) |
@@ -209,22 +209,28 @@ or timer signals.
 The clock is a pin of kind `PIN_CLOCK` with the reserved path "Clock"
 (`DOCK_CLOCK_PATH`), which is never treated as a file: a click launches
 nothing and the status worker is not asked about it. It is on while that
-pin exists. Its cache holds the dial with its hands, one image per zoom
-level like any icon. `clock_tick` reads timer.device's time on the live
-timer and asks for a frame only when the minute (or, with the second hand,
-the second) has changed. `clock_show` redraws a level just before it is
-shown, only if it does not show that time, and restamps the cache so the
-renderer sees the change. While the dock idles, `clock_prebuild` brings
-one more level to the current minute per live tick, so a hover finds them
-ready; with the second hand on it does not, as a second is gone before the
-levels are done, and each level is redrawn as it is shown. A cache
-swapped in by Settings has another stamp, so all its levels are redrawn as
-they are shown. The input handler hit-tests these pixels while the main task
-rewrites them. It reads only whether alpha is 0, so a redraw never changes
-which pixels have alpha 0 and never writes a passing 0 inside the disc
-(`tests/test_clock.c` checks the finished images). The dragged clock keeps
-the time it was picked up with. The state is static in `amiga_clock.c`, so
-`App` keeps its size and field offsets.
+pin exists. Its dials are the table `dock_clock_faces` in `dock_clock.c`: a
+key for the preferences, a name for Settings, and three functions that draw
+the still dial, the hour and minute hands, and the second hand with what lies
+over all hands. To add a face, add an entry and its functions; Settings, the
+preferences, the cache and the tests go through the table.
+
+Each zoom level's allocation holds three images: the one shown
+(`DockCache.image`), the dial, and the dial with hour and minute hands.
+Freeing or swapping the cache carries all three. The dial is drawn once, when
+the cache is built. `clock_tick` reads timer.device's time on the live timer
+and asks for a frame only when the minute (or, with the second hand, the
+second) has changed. `clock_show` brings a level to that time just before it
+is shown and restamps the cache so the renderer sees it. While the dock idles,
+`clock_prebuild` draws one more level's hour and minute hands per live tick,
+off screen, so a hover only adds the second hand and the ball. A cache swapped
+in by Settings has another stamp, so all its levels are drawn as they are
+shown. The input handler hit-tests these pixels while the main task rewrites
+them. It reads only whether alpha is 0, which the still dial alone decides.
+An opaque dial also keeps its runs whatever the hands show; a face whose
+hands raise alpha says so (`glass`) and has them rebuilt. The dragged clock
+keeps the time it was picked up with. The state is static in
+`amiga_clock.c`, so `App` keeps its size and field offsets.
 
 As a `screennotify.library` Workbench client, the dock releases its windows,
 UI, PiP, and screen lock before Workbench resets and reopens afterwards.
@@ -287,7 +293,9 @@ with both tags' readers). Both follow the pin's `Item` through reorder, removal 
 `"paths"`; at or past the end: last) and is written only while the clock is
 on. In memory the clock is an entry of `paths`; in the file it never is, so
 1.0 skips the key and keeps every pin. `"clock_seconds": true` turns its
-second hand on. A row that already has 32 paths drops the clock. Save in
+second hand on, and `"clock_face"` holds the key of its dial (written with a
+clock pin, or when it is not the default; a name this build does not know
+reads as the default). A row that already has 32 paths drops the clock. Save in
 Settings first applies size, scale and position, then adds the clock last
 in the row or removes it.
 

@@ -21,11 +21,14 @@ dragging, context menus and Settings on each edge. Check the glass while
 moving a Workbench window behind it. Check the corners on the physical
 display because screenshots of the native screen can omit PiP.
 
-The clock tests check the sine table, the dial's symmetry and known pixels,
-that no time changes which pixels are transparent, and that a redrawn level
-equals a fresh one. To look at the dial, write a contact sheet (32 to
-128 px, without and with the second hand, on a dark and a light ground):
-`DOCK_CLOCK_SHEET=sheet.ppm build/test_clock`. With the clock on,
+The clock tests check the sine table, that the disc is exactly centred at
+every box size, known colours of ring, face and hands, that no time changes
+which pixels are transparent, that a redrawn level equals a fresh one (also
+for a glass face local to the test), the face table, and that the dithered
+face shows no bands after truncation to RGB565. `--pip-dump` writes the 24-bit
+canvas: truncate it to 565 before judging gradients. To look at the dial,
+write a contact sheet (32 to 128 px, without and with the second hand, on a
+dark and a light ground): `DOCK_CLOCK_SHEET=sheet.ppm build/test_clock`. With the clock on,
 `--profile` prints `Clock: renders=N avg_us=A max_us=M`, the number of level
 redraws and their cost.
 
