@@ -346,22 +346,27 @@ static void test_terminal(void)
     }
 }
 
-/* The edges, 1/256 px from the centre, of the minutes' digits in one level:
-   left, right, top (from the middle down) and bottom. The first pixels count
+/* The edges, 1/256 px from the centre, of the minutes' digits in one level, or
+   of the hours' mirrored to below the middle: left, right, top (from the middle down) and bottom. The first pixels count
    by how much of them is covered, against the glow just outside, 3/8. */
-static void digit_box(const DockImage *im, const DockSettings *s, int green, int box[4])
+static void digit_box(const DockImage *im, const DockSettings *s, int hours, int bars, int green, int box[4])
 {
     /* first: the first whole pixel inside the frame, 1/13 of half the panel
        or 1.5 px. */
     int n = im->width, r = n*8*(s->base_size-2*DOCK_ICON_INSET)/s->base_size*983/1000;
     int first = (n*8-r+(r/13 > 24 ? r/13 : 24)+15)/16, side, i, k, glow = green*3/8;
     for (side = 0; side < 4; ++side) for (i = side == 2 ? n/2 : first; i < n; ++i) {
-        int most = 0, line = side%2 ? n-1-i : i, part;
+        int most = 0, full = green, line = side%2 ? n-1-i : i, part;
         for (k = n/2+(side < 2); k < n-first-n/10; ++k) { /* not the round corner, nor the prompt */
-            const unsigned char *p = side < 2 ? at(im,line,k) : at(im,k,line);
-            if (p[1] > most) most = p[1];
+            int x = side < 2 ? line : k, y = side < 2 ? k : line;
+            const unsigned char *p = at(im,x,hours ? n-1-y : y);
+            if (p[1] <= most) continue;
+            most = p[1];
+            /* bars: over parts of two rows one is fainter, as its next pixel. */
+            if (bars && side < 2) full = at(im,side ? line-1 : line+1,hours ? n-1-y : y)[1];
         }
-        part = (most-glow)*256/(green-glow);
+        if (full > green || full < green*5/8) full = green;
+        part = (most-glow)*256/(full-glow);
         if (part <= 32) continue;
         part = part > 256 ? 256 : part;
         box[side] = side%2 ? line*256+part-n*128 : (line+1)*256-part-n*128;
@@ -393,7 +398,7 @@ static void test_zoom(void)
             assert(im.pixels);
             dock_clock_dial(face,&im,&s);
             dock_clock_hands(face,&im,&s,0,0);
-            digit_box(&im,&s,face->hand[1],box);
+            digit_box(&im,&s,0,0,face->hand[1],box);
             free(im.pixels);
             for (k = 0; k < 4; ++k) {
                 int even = first[k]+(last[k]-first[k])*(n-rest)/(full-rest);
@@ -412,6 +417,48 @@ static void test_zoom(void)
                 if (wide*100 < tall*170 || wide*100 > tall*230) fprintf(stderr,"terminal, %d px: digits %d by %d\n",n,wide,tall);
                 assert(wide*100 >= tall*170 && wide*100 <= tall*230);
             }
+        }
+    }
+}
+
+/* T27: every digit is drawn as wide as the others, so at every level both rows
+   have the same columns whatever the time, in the middle of the panel; the
+   hours are the brighter row. Exact at rest and at full zoom, within about
+   half a pixel between. */
+static void test_columns(void)
+{
+    static const int sizes[][2] = {{32,64},{36,68},{41,77},{72,144}};
+    const DockClockFace *face = &dock_clock_faces[dock_clock_face_index("terminal")];
+    size_t i;
+    int l, digit, row, k;
+    assert(face->mark[1] > face->hand[1]+50);
+    for (i = 0; i < sizeof(sizes)/sizeof(*sizes); ++i) {
+        DockSettings s = dock_settings_default();
+        s.base_size = sizes[i][0]; s.max_size = sizes[i][1];
+        for (l = 0; l < s.levels; ++l) {
+            int n = dock_level_size(&s,l), all[4] = {0}, off = l && l < s.levels-1 ? 136 : 8;
+            DockImage im = {n,n,malloc((size_t)n*n*4)};
+            assert(im.pixels);
+            for (digit = 0; digit < 10; ++digit) {
+                int box[2][4] = {{0}};
+                dock_clock_dial(face,&im,&s);
+                dock_clock_hands(face,&im,&s,digit*11,digit*11); /* 88:88 too: a digit in every place */
+                for (row = 0; row < 2; ++row) {
+                    digit_box(&im,&s,!row,1,row ? face->hand[1] : face->mark[1],box[row]);
+                    if (!digit && !row) memcpy(all,box[0],sizeof(all));
+                    for (k = 0; k < 4; ++k) {
+                        /* A scanline may dim an upper or lower edge. */
+                        int most = k > 1 && off < 128 ? 128 : off;
+                        if (abs(box[row][k]-all[k]) > most) fprintf(stderr,"terminal, %d of %d px: %d in row %d, side %d at %d/256 px, not %d\n",
+                            n,s.base_size,digit,row,k,box[row][k],all[k]);
+                        assert(abs(box[row][k]-all[k]) <= most);
+                    }
+                    if (abs(box[row][0]+box[row][1]) > off) fprintf(stderr,"terminal, %d of %d px: %d in row %d from %d to %d\n",
+                        n,s.base_size,digit,row,box[row][0],box[row][1]);
+                    assert(abs(box[row][0]+box[row][1]) <= off);
+                }
+            }
+            free(im.pixels);
         }
     }
 }
@@ -983,6 +1030,7 @@ int main(void)
     test_ball();
     test_terminal();
     test_zoom();
+    test_columns();
     test_steps();
     test_frames();
     test_panel();

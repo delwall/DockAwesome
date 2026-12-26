@@ -100,9 +100,10 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
 - **Terminal** is a dark square with digits on whole pixels at rest and at
   full zoom, growing evenly between the two, hours over
   minutes, 24 hours, no seconds, digits about 0.8 as wide as tall, as a classic
-  terminal's, a slashed zero, a soft glow, and a green
+  terminal's, each as wide as the others (the 1 has a foot from edge to edge),
+  a slashed zero, a soft glow, and a green
   bevel. Its greens
-  are pure and saturated: hours (0,132,12), minutes (0,210,20), ground
+  are pure and saturated: hours the brighter (0,210,20), minutes (0,132,12), ground
   (0,16,2).
 - No two faces may look alike. A new one must differ from all others in
   outline, colour or picture at 36 px.

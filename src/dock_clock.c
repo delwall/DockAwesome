@@ -190,7 +190,7 @@ static int inside_dial(const Dial *d, int x, int y, int inset)
     int half = d->radius-inset, corner;
     switch (d->shape) {
     case DOCK_CLOCK_SQUARE:
-        corner = d->radius/5-inset;
+        corner = d->radius*30/100-inset;
         return inside_square(x,y,half,!inset || corner > 16 ? corner : 16);
     case DOCK_CLOCK_TILE:
         return inside_square(x,y,half,d->radius*44/100-inset);
@@ -576,7 +576,7 @@ static void paint_watch_second(const Dial *d, const DockClockFace *face, int sec
 /* Terminal digits of 7 by 7 cells, the zero slashed. A row's leftmost cell
    is bit 6. */
 static const unsigned char terminal_digit[10][7] = {
-    {62,103,111,123,115,99,62}, {28,60,12,12,12,12,63}, {62,99,3,14,56,96,127}, {126,3,3,30,3,3,126},
+    {62,103,111,123,115,99,62}, {28,60,12,12,12,12,127}, {62,99,3,14,56,96,127}, {126,3,3,30,3,3,126},
     {14,30,54,102,127,6,6}, {127,96,126,3,3,99,62}, {30,48,96,126,99,99,62}, {127,3,6,12,24,24,24},
     {62,99,99,62,99,99,62}, {62,99,99,63,3,6,60}
 };
@@ -602,7 +602,7 @@ static void cut_cells(int size, const unsigned char *order, int edge[8])
    or upper digit and the other: 1/256 px from the dial's centre. Strokes are
    thinner than their cells, so cell i is [2i]..[2i+1] and the part that needs
    its neighbour too goes on to [2i+2]. */
-typedef struct { int x[2][14], y[2][14]; } Terminal;
+typedef struct { int x[2][14], y[2][14], one[2][14]; } Terminal; /* one: x for a 1 */
 
 static void place_cells(int n, int size, int gap, int thin, const int edge[8], int out[2][14])
 {
@@ -616,6 +616,18 @@ static void place_cells(int n, int size, int gap, int thin, const int edge[8], i
     }
 }
 
+/* A 1 is as wide as the others: a foot from edge to edge, and in the middle of
+   it, which no cell is, the stem. Its flag goes out in two steps. */
+static void place_one(const int x[14], int one[14])
+{
+    int stroke = x[3]-x[0], stem = x[0]+(x[13]-x[0]-stroke)/512*256, step = (stroke*2/3+255)/256*256, i;
+    if (step*2 > stem-x[0]) step = (stem-x[0])/512*256;
+    one[0] = x[0]; one[2] = stem-2*step; one[4] = stem-step;
+    for (i = 0; i < 4; ++i) one[6+i] = stem+stroke*i/3;
+    for (i = 1; i <= 4; ++i) one[9+i] = one[9]+(x[13]-one[9])*i/4;
+    for (i = 1; i < 6; i += 2) one[i] = (one[i-1]+one[i+1])/2;
+}
+
 /* All of it on whole pixels, for a dial of n px. */
 static Terminal whole_terminal(const DockSettings *s, int n)
 {
@@ -624,12 +636,13 @@ static Terminal whole_terminal(const DockSettings *s, int n)
     Terminal t;
     int radius = even_radius(s,n), first = (n*8-radius+terminal_frame(radius)+15)/16;
     int room = n-2*first-2-n/48*2, cell = room*10/156, gap = cell > 1 ? cell*7/5 : 2, size = (room-gap)/2;
-    int tall = size*4/5 > 7 ? size*4/5 : 7, narrow = (tall*85+50)/100 > 7 ? (tall*85+50)/100 : 7, edge[8], wide;
+    int tall = size*4/5 > 7 ? size*4/5 : 7, narrow = (tall*85+50)/100 > 7 ? (tall*85+50)/100 : 7, edge[8], wide, i;
     /* As a classic terminal's: a digit is about 0.8 as wide as tall. Strokes,
        two cells wide or one high, lose about a third. */
     cut_cells(narrow,columns,edge);
     wide = edge[1];
     place_cells(n,edge[7],gap*3/2,wide < 3 ? 1 : (wide+1)/3,edge,t.x);
+    for (i = 0; i < 2; ++i) place_one(t.x[i],t.one[i]);
     /* Hours and minutes stand apart by what a square digit would have more. */
     cut_cells(tall,rows,edge);
     place_cells(n,edge[7],gap+(size-tall)/2,wide/3,edge,t.y);
@@ -645,9 +658,10 @@ static Terminal place_terminal(const DockSettings *s, int n)
     if (full == rest) return t;
     end = whole_terminal(s,full);
     for (i = 0; i < 28; ++i) {
-        int *x = &t.x[i/14][i%14], *y = &t.y[i/14][i%14];
+        int *x = &t.x[i/14][i%14], *y = &t.y[i/14][i%14], *one = &t.one[i/14][i%14];
         *x += (end.x[i/14][i%14]-*x)*(n-rest)/(full-rest);
         *y += (end.y[i/14][i%14]-*y)*(n-rest)/(full-rest);
+        *one += (end.one[i/14][i%14]-*one)*(n-rest)/(full-rest);
     }
     return t;
 }
@@ -688,8 +702,9 @@ static int lit(const unsigned char *cells, int x, int y)
 /* The centre of cell i's stroke; i runs from -2 to 8, outside too. */
 static int cell_centre(const int at[14], int i)
 {
-    int in = dock_clamp(i,0,6);
-    return (at[2*in]+at[2*in+1])/2+(i-in)*(at[2]-at[0]);
+    int in = dock_clamp(i,0,6), wide = at[2]-at[0];
+    if (wide < 64) wide = (at[13]-at[0])/7; /* a small 1 */
+    return (at[2*in]+at[2*in+1])/2+(i-in)*wide;
 }
 
 /* How much of column or row i is inside the frame, 0..256. */
@@ -757,7 +772,7 @@ static void paint_terminal(const Dial *d, const DockClockFace *face, const DockS
     digit[0] = hour/10; digit[1] = hour%10; digit[2] = minute/10; digit[3] = minute%10;
     /* All glow first: none falls on a digit. */
     for (pass = 0; pass < 2; ++pass) for (i = 0; i < 4; ++i)
-        (pass ? paint_digit : paint_glow)(d,terminal_digit[digit[i]],t.x[i%2],t.y[i/2],i < 2 ? face->mark : face->hand);
+        (pass ? paint_digit : paint_glow)(d,terminal_digit[digit[i]],digit[i] == 1 ? t.one[i%2] : t.x[i%2],t.y[i/2],i < 2 ? face->mark : face->hand);
     paint_scanlines(d,s,detail(d,23));
 }
 
@@ -1354,7 +1369,7 @@ const DockClockFace dock_clock_faces[] = {
         {0,0,0},{214,218,226},{222,186,48},0,DOCK_CLOCK_NONE,84,
         DOCK_CLOCK_ROUND,DOCK_CLOCK_BALL,{255,240,190}},
     {"terminal","Terminal",{{0,196,18},{0,44,4}},{{0,16,2},{0,16,2}},
-        {0,132,12},{0,210,20},{0,0,0},20,DOCK_CLOCK_TERMINAL,0,
+        {0,210,20},{0,132,12},{0,0,0},20,DOCK_CLOCK_TERMINAL,0,
         DOCK_CLOCK_SQUARE,DOCK_CLOCK_GLASS,{0,0,0}},
     {"midnight","Midnight",{{250,222,150},{98,70,34}},{{10,14,44},{96,86,150}},
         {255,224,150},{255,236,190},{255,190,80},22,DOCK_CLOCK_LINES,40,

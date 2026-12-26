@@ -1031,3 +1031,16 @@ sketches: a ring near the tip, through which the dial shows, a short point and a
 round counterweight; same reach, slimmer, no light rim. The ring opens as the
 dial grows, from a plain pointed hand at rest (test T26). Its second hand has a
 counterweight too, and the hub is gold.
+
+F23, 2026-12-26: Terminal's hours are the brighter row, its corners rounder
+(0.30 of half the side, before 0.20), and its digits have one width: the 1 got a
+foot from edge to edge and its stem in the middle, so both rows keep the same
+columns in the middle of the panel at any time (test T27).
+
+The seven-clock test dock's second hands went out from about 14 to 17 s of each
+minute. Its own fault, not the product's: it changes the face for each pin, and
+`read_time` leaves the seconds out for Terminal. The idle work that readies the
+other levels, one per 0.1 s, reaches Terminal, the fifth pin, at that time; the
+next tick then read a time without seconds for all. Logged on the Amiga, 90 s
+each: 21 of 123 ticks without seconds, none of 88 after the fix, none of 95 in
+the product with one clock.
