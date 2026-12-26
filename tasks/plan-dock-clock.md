@@ -1055,8 +1055,8 @@ Night Panel's second hand is green (30,200,72) with a core in the numerals' gree
 (54,228,88; a light core made it look pale), from tip to tail and over the hub, at the owner's wish; shape and
 halo as before (T25).
 
-Night Panel's hours shrink with the hour hand's distance as they fade: 100, 86
-and 72 % at 0, 1 and 2 hours, centred at 0.66, 0.70 and 0.74 of the radius, their
+Night Panel's hours shrink with the hour hand's distance as they fade: 100, 84
+and 63 % (first 86 and 72) at 0, 1 and 2 hours, centred at 0.66, 0.70 and 0.74 of the radius, their
 ticks likewise, all ending on one circle (T28, every minute of 12 hours). A
 numeral keeps clear of the hour hand's tip and of its tick; below about 68 px all
 are a little smaller for that, and an orange five-minute tick is as short as an

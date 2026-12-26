@@ -627,8 +627,8 @@ static int panel_light(const DockImage *im, int angle, int distance, int near, i
     return most;
 }
 
-/* T28: an hour's numeral shrinks with the hour hand's distance, 100, 86 and
-   72 % at 0, 1 and 2 hours, and the smaller is nearer the edge: 0.66, 0.70 and
+/* T28: an hour's numeral shrinks with the hour hand's distance, 100, 84 and
+   63 % at 0, 1 and 2 hours, and the smaller is nearer the edge: 0.66, 0.70 and
    0.74 of the radius. Evenly from minute to minute round the dial, with dark
    between numeral and tick; and a level that has shown other minutes looks as
    one that has not. */
@@ -641,10 +641,11 @@ static void test_panel_taper(void)
     for (pass = 0; pass < 2; ++pass) for (time = 0; time < 720; ++time) {
         DockImage im = draw(face,192,time/60,time%60,-1);
         for (i = 0; i < 12; ++i) {
-            int away = abs((i*60-time+1080)%720-360), size = away <= 20 ? 1000 : 1000-(away-20)*140/40;
+            int away = abs((i*60-time+1080)%720-360), size = away <= 20 ? 1000 : away <= 60 ? 1000-(away-20)*4 : 840-(away-60)*210/60;
+            int place = away <= 20 ? 660 : away <= 60 ? 640+away : 700+(away-60)*40/60;
             int sine = dock_clock_sin(i*60), cosine = dock_clock_sin(i*60+180), box[4] = {192,0,192,0}, most = 0, turn, off, gap = 255;
             /* The minute hand and its light are not measured. */
-            if (away > 60 || abs((i*60-time%60*12+1080)%720-360) < 100) continue;
+            if (away > 120 || abs((i*60-time%60*12+1080)%720-360) < 100) continue;
             for (turn = 0; turn < 2; ++turn) for (y = 0; y < 192; ++y) for (x = 0; x < 192; ++x) {
                 int px = x*2-191, py = y*2-191, along = (px*sine-py*cosine)/16384, beside = abs(px*cosine+py*sine)/16384;
                 const unsigned char *p = at(&im,x,y);
@@ -660,7 +661,7 @@ static void test_panel_taper(void)
             if (!pass) { if (away <= 20) full[i] = box[3]-box[2]+1; continue; }
             /* 1/10 px, over 86 px of radius. */
             x = (box[0]+box[1]-191)*5; y = (box[2]+box[3]-191)*5;
-            off = (x*(sine/16)-y*(cosine/16))/1024-(660+(1000-size)*80/280)*86/100;
+            off = (x*(sine/16)-y*(cosine/16))/1024-place*86/100;
             turn = (box[3]-box[2]+1)*1000-full[i]*size;
             /* Between the numeral and its tick. */
             for (y = 134; y <= 146; ++y) {

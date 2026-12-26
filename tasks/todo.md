@@ -6320,5 +6320,6 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
 - [x] Night Panel's second hand green (T25).
 - [x] A deeper green, its core no paler than the numerals (T25).
 - [x] Night Panel's hours shrink with the distance from the hour hand (T28).
-- [x] Build 648 installed; the test dock with all seven runs from RAM:.
+- [x] The outer ones a little smaller still, 84 and 63 % (T28).
+- [x] Build 649 installed; the test dock with all seven runs from RAM:.
 - [ ] The owner looks at sizes and digits on the monitor.

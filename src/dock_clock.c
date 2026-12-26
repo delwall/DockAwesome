@@ -1153,10 +1153,10 @@ static int hour_light(int away)
     return away <= 20 ? 256 : away <= 60 ? 256-(away-20)*141/40 : 115-(away-60)*84/60 > 8 ? 115-(away-60)*84/60 : 8;
 }
 
-/* How large they are, by the same steps: 100, 86 and 72 %. */
+/* How large they are, by the same steps: 100, 84 and 63 %. */
 static int hour_size(int away)
 {
-    return away <= 20 ? 256 : away <= 60 ? 256-(away-20)*36/40 : away < 120 ? 220-(away-60)*36/60 : 184;
+    return away <= 20 ? 256 : away <= 60 ? 256-(away-20)*41/40 : away < 120 ? 215-(away-60)*54/60 : 161;
 }
 
 /* An hour's tick: a smaller one is shorter and thinner, and ends on the same
@@ -1186,7 +1186,7 @@ static int numeral_away(const Dial *d, const Segment *s, int count, int angle, i
     }
     /* The needle's tip and the tick's inner end, each with its half-width. */
     low = r/2+12-(in-s->half)/2; high = r*223/256-14-(out+s->half)/2;
-    i = r*(660+(256-size)*80/72)/1000;
+    i = r*(660+(size >= 215 ? (256-size)*40/41 : 40+(215-size)*40/54))/1000;
     return low > high ? (low+high)/2 : dock_clamp(i,low,high);
 }
 
