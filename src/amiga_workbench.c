@@ -77,8 +77,8 @@ static int acquire_workbench(App *app)
     prefs = current_ui_prefs(app);
     fit = ui_fit(app,&prefs);
     if (fit < app->settings.base_size) {
-        prefs.size = fit;
-        ok = apply_preferences(app,&prefs);
+        prefs.size = fit < DOCK_MIN_ICON_SIZE ? DOCK_MIN_ICON_SIZE : fit;
+        ok = apply_preferences(app,&prefs,1);
     } else ok = open_surface(app);
     /* Like install_input: attach once the backend is final. A failure
        leaves the handler detached while the caller unlocks the screen. */

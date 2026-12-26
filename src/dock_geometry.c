@@ -563,3 +563,25 @@ int dock_menu_covers(DockRect dock, int pointer_x, int pointer_y, const DockRect
     dy = pointer_y < dock.top ? dock.top-pointer_y : pointer_y >= dock.bottom ? pointer_y-dock.bottom+1 : 0;
     return dock.top < DOCK_MENU_REACH || (dx < DOCK_MENU_REACH && dy < DOCK_MENU_REACH);
 }
+
+int dock_dialog_rows(int line, int room, int clock_fits, DockDialogRows *out)
+{
+    int row = line+8 > 18 ? line+8 : 18;
+    DockDialogRows tries[] = {{row,6,12,1,0}, {line+4 > 12 ? line+4 : 12,2,4,1,0}, {row,6,12,0,0}};
+    int i;
+    for (i = clock_fits ? 0 : 2; i < 3; ++i) {
+        /* Size, Scale, Position, the clock's two and the buttons. */
+        int rows = tries[i].clock ? 6 : 4;
+        tries[i].height = rows*tries[i].row+(rows-2)*tries[i].gap+3*tries[i].margin;
+        if (tries[i].height <= room) { *out = tries[i]; return 1; }
+    }
+    return 0;
+}
+
+int dock_clock_draft_size(int on, int size, int asked, int fit)
+{
+    if (on && fit < DOCK_MIN_ICON_SIZE) return 0;
+    if (!on && asked > size) size = asked;
+    if (size > fit) size = fit;
+    return size < DOCK_MIN_ICON_SIZE ? DOCK_MIN_ICON_SIZE : size;
+}

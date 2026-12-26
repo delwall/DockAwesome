@@ -726,7 +726,7 @@ void ui_blocking(void *context, int blocking);
 int ui_fit(void *context, const DockUIPrefs *draft);
 void menu_under(void *context, DockImage *capture, int left, int top);
 DockUIPrefs current_ui_prefs(const App *app);
-int apply_preferences(App *app, const DockUIPrefs *prefs);
+int apply_preferences(App *app, const DockUIPrefs *prefs, int save);
 
 /* amiga_clock.c: the clock pin (PIN_CLOCK), a pin like any other whose
    cache holds the dial (dock_clock.h). The clock is on while it exists. */

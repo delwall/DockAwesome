@@ -205,12 +205,13 @@ typedef struct {
 
 typedef struct {
     struct Gadget *slider[SLIDER_COUNT], *readout[SLIDER_COUNT], *position;
-    struct Gadget *clock, *seconds; /* check boxes */
+    struct Gadget *clock, *seconds; /* check boxes; NULL with face where they have no room */
     struct Gadget *face;            /* the clock's dial */
     const char *faces[FACE_MAX+1];  /* its labels, NULL last */
     struct Gadget *cancel, *save;
     int limit[SLIDER_COUNT]; /* What fits now. */
     int cap[SLIDER_COUNT];   /* Slider range, raised for larger saved values. */
+    int asked;               /* The Size opened with or chosen; the draft's may be lowered to fit. */
     int zoom_cap;            /* ZOOM_CEILING, raised for a larger saved zoom. */
     int shown_max[SLIDER_COUNT]; /* GTSL_Max the sliders were given. */
     int moving, moving_level;    /* Slider reporting its knob level now, or -1. */
@@ -2909,8 +2910,9 @@ int dock_ui_open_settings(DockUI *ui, const DockUIPrefs *initial)
     struct Window *w;
     struct RastPort measure;
     struct Gadget *g;
-    int width, height, line, row, left, right, x, y, readout, save, cancel, faces, i;
-    enum { MARGIN = 12, GAP = 6, BOX_WIDTH = 26, BOX_HEIGHT = 11 }; /* GadTools' own check box */
+    DockDialogRows rows;
+    int width, line, row, left, right, x, y, label, readout, save, cancel, faces, i;
+    enum { MARGIN = 12, GAP = 6, /* across */ BOX_WIDTH = 26, BOX_HEIGHT = 11 }; /* GadTools' own check box */
 
     if (!ui || !initial || !ready(ui)) return 0;
     if (ui->dialog) { WindowToFront(ui->dialog); ActivateWindow(ui->dialog); return 1; }
@@ -2925,28 +2927,32 @@ int dock_ui_open_settings(DockUI *ui, const DockUIPrefs *initial)
     s->cap[SCALE_SLIDER] = ui->draft.scale_percent > SCALE_SLIDER_MAX ? ui->draft.scale_percent : SCALE_SLIDER_MAX;
     s->zoom_cap = dock_scaled_size(ui->draft.size,ui->draft.scale_percent);
     if (s->zoom_cap < ZOOM_CEILING) s->zoom_cap = ZOOM_CEILING;
+    s->asked = ui->draft.size;
     s->fit_valid = 0;
     s->moving = -1;
+    s->clock = s->seconds = s->face = NULL;
     update_limits(ui,0);
 
     line = ui->font_height > ui->font.ta_YSize ? ui->font_height : ui->font.ta_YSize;
-    row = line+8;
-    if (row < 18) row = 18;
     width = (ui->screen->Width < 366 ? ui->screen->Width-12 : 354)-
         ui->screen->WBorLeft-ui->screen->WBorRight;
-    height = 6*row+3*MARGIN+4*GAP;
     if (width < 300) return 0;
+    InitRastPort(&measure);
+    SetFont(&measure,ui->draw->dri_Font);
+    label = text_length32(&measure,"Position")+MARGIN;
+    /* The same room as open_dialog has. */
+    if (!dock_dialog_rows(line,ui->screen->Height-ui->screen->BarHeight-2-ui->screen->WBorTop-ui->font_height-2,
+        label+2*BOX_WIDTH+2*MARGIN+8+text_length32(&measure,"Second hand") <= width-2*MARGIN,&rows)) return 0;
+    row = rows.row;
     strcpy(ui->dialog_title,"Dock Settings");
-    ui->dialog = w = open_dialog(ui,ui->dialog_title,width,height,
+    ui->dialog = w = open_dialog(ui,ui->dialog_title,width,rows.height,
         BUTTONIDCMP|CYCLEIDCMP|SLIDERIDCMP|CHECKBOXIDCMP|IDCMP_VANILLAKEY);
     if (!w) return 0;
 
-    InitRastPort(&measure);
-    SetFont(&measure,ui->draw->dri_Font);
     left = w->BorderLeft+MARGIN;
     right = w->Width-w->BorderRight-MARGIN;
-    x = left+text_length32(&measure,"Position")+MARGIN;
-    y = w->BorderTop+MARGIN;
+    x = left+label;
+    y = w->BorderTop+rows.margin;
     format_slider(s->value[SIZE_SLIDER],SIZE_SLIDER,s->cap[SIZE_SLIDER]);
     format_slider(s->value[SCALE_SLIDER],SCALE_SLIDER,s->cap[SCALE_SLIDER]);
     readout = text_length32(&measure,s->value[SIZE_SLIDER]);
@@ -2963,8 +2969,7 @@ int dock_ui_open_settings(DockUI *ui, const DockUIPrefs *initial)
     faces = dock_clamp(faces+48,0,right-x);
     save = text_length32(&measure,"Save")+24;
     cancel = text_length32(&measure,"Cancel")+24;
-    if (right-x-readout < 64 || right-left-save-cancel < GAP ||
-        x+2*BOX_WIDTH+2*MARGIN+8+text_length32(&measure,"Second hand") > right) goto fail;
+    if (right-x-readout < 64 || right-left-save-cancel < GAP) goto fail;
 
     g = CreateContext(&ui->gadgets);
     for (i = 0; i < SLIDER_COUNT; ++i) {
@@ -2982,7 +2987,7 @@ int dock_ui_open_settings(DockUI *ui, const DockUIPrefs *initial)
         format_slider(s->value[i],i,value);
         g = s->readout[i] = gadget(ui,g,TEXT_KIND,0,NULL,right-readout,
             y+(row-line)/2,readout,line,0,readout_tags);
-        y += row+GAP;
+        y += row+rows.gap;
     }
     {
         const struct TagItem position_tags[] = {
@@ -2993,8 +2998,8 @@ int dock_ui_open_settings(DockUI *ui, const DockUIPrefs *initial)
         g = s->position = gadget(ui,g,CYCLE_KIND,GID_POSITION,"_Position",x,y,
             text_length32(&measure,"Bottom")+48,row,PLACETEXT_LEFT,position_tags);
     }
-    y += row+GAP;
-    {
+    if (rows.clock) {
+        y += row+rows.gap;
         const struct TagItem clock_tags[] = {
             {GTCB_Checked,ui->draft.clock}, {GT_Underscore,'_'}, {TAG_DONE,0}
         };
@@ -3007,15 +3012,15 @@ int dock_ui_open_settings(DockUI *ui, const DockUIPrefs *initial)
         g = s->seconds = gadget(ui,g,CHECKBOX_KIND,GID_SECONDS,"Second _hand",
             x+BOX_WIDTH+2*MARGIN,y+(row-BOX_HEIGHT)/2,BOX_WIDTH,BOX_HEIGHT,PLACETEXT_RIGHT,seconds_tags);
     }
-    y += row+GAP;
-    {
+    if (rows.clock) {
+        y += row+rows.gap;
         const struct TagItem face_tags[] = {
             {GTCY_Labels,(ULONG)s->faces}, {GTCY_Active,ui->draft.clock_face},
             {GA_Disabled,!ui->draft.clock}, {GT_Underscore,'_'}, {TAG_DONE,0}
         };
         g = s->face = gadget(ui,g,CYCLE_KIND,GID_FACE,"_Face",x,y,faces,row,PLACETEXT_LEFT,face_tags);
     }
-    y += row+MARGIN;
+    y += row+rows.margin;
     g = s->cancel = gadget(ui,g,BUTTON_KIND,GID_CANCEL,"Cancel",right-save-cancel-GAP,y,cancel,row,PLACETEXT_IN,NULL);
     g = s->save = gadget(ui,g,BUTTON_KIND,GID_SAVE,"Save",right-save,y,save,row,PLACETEXT_IN,NULL);
     if (!g) goto fail;
@@ -3361,6 +3366,7 @@ static void update_slider(DockUI *ui, int slider, int value)
     value = dock_clamp(value,slider_min[slider],s->limit[slider]);
     if (value == *setting) return;
     *setting = value;
+    if (slider == SIZE_SLIDER) s->asked = value;
     format_slider(s->value[slider],slider,value);
     GT_SetGadgetAttrs(s->readout[slider],ui->dialog,NULL,GTTX_Text,(ULONG)s->value[slider],TAG_DONE);
     update_limits(ui,1);
@@ -3376,15 +3382,26 @@ static void slider_moved(DockUI *ui, int slider, int level)
     s->moving = -1;
 }
 
-/* Clock makes the row one pin longer or not: other sizes may fit. */
-static void clock_changed(DockUI *ui, int on)
+/* Clock makes the row one pin longer or not: other sizes may fit. Without
+   room for it the box is cleared again, and the caller says why. */
+static int clock_changed(DockUI *ui, int on)
 {
     SettingsView *s = &ui->settings;
+    DockUIPrefs probe = ui->draft;
+    int size;
+    probe.clock = on;
+    size = dock_clock_draft_size(on,probe.size,s->asked,ui->fit ? ui->fit(ui->fit_context,&probe) : DOCK_MAX_ICON_SIZE);
+    if (!size) {
+        GT_SetGadgetAttrs(s->clock,ui->dialog,NULL,GTCB_Checked,FALSE,TAG_DONE);
+        return DOCK_UI_NO_CLOCK;
+    }
     ui->draft.clock = on;
+    ui->draft.size = size;
     GT_SetGadgetAttrs(s->seconds,ui->dialog,NULL,GA_Disabled,!on,TAG_DONE);
     GT_SetGadgetAttrs(s->face,ui->dialog,NULL,GA_Disabled,!on,TAG_DONE);
     s->fit_valid = 0;
     update_limits(ui,1);
+    return DOCK_UI_NONE;
 }
 
 static int settings_key(DockUI *ui, UWORD code)
@@ -3409,17 +3426,17 @@ static int settings_key(DockUI *ui, UWORD code)
             break;
         }
         case 'c': case 'C':
+            if (!s->clock) break;
             GT_SetGadgetAttrs(s->clock,ui->dialog,NULL,GTCB_Checked,!ui->draft.clock,TAG_DONE);
-            clock_changed(ui,!ui->draft.clock);
-            break;
+            return clock_changed(ui,!ui->draft.clock);
         case 'h': case 'H':
-            if (!ui->draft.clock) break;
+            if (!s->seconds || !ui->draft.clock) break;
             ui->draft.clock_seconds = !ui->draft.clock_seconds;
             GT_SetGadgetAttrs(s->seconds,ui->dialog,NULL,GTCB_Checked,ui->draft.clock_seconds,TAG_DONE);
             break;
         case 'f': case 'F': {
             int count = dock_clock_face_count < FACE_MAX ? dock_clock_face_count : FACE_MAX;
-            if (!ui->draft.clock) break;
+            if (!s->face || !ui->draft.clock) break;
             ui->draft.clock_face = (ui->draft.clock_face+(code == 'f' ? 1 : count-1))%count;
             GT_SetGadgetAttrs(s->face,ui->dialog,NULL,GTCY_Active,ui->draft.clock_face,TAG_DONE);
             break;
@@ -3463,7 +3480,7 @@ static int dialog_poll(DockUI *ui)
                 else if (id == GID_POSITION && code < sizeof(settings_edges)/sizeof(settings_edges[0])) {
                     ui->draft.edge = settings_edges[code];
                     update_limits(ui,1);
-                } else if (id == GID_CLOCK) clock_changed(ui,(g->Flags & GFLG_SELECTED) != 0);
+                } else if (id == GID_CLOCK) action = clock_changed(ui,(g->Flags & GFLG_SELECTED) != 0);
                 else if (id == GID_SECONDS) ui->draft.clock_seconds = (g->Flags & GFLG_SELECTED) != 0;
                 else if (id == GID_FACE && code < dock_clock_face_count) ui->draft.clock_face = code;
                 else if (id == GID_SAVE) action = DOCK_UI_SAVE;

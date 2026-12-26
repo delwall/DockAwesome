@@ -1204,15 +1204,16 @@ static int draft_fits(const App *app, const DockUIPrefs *draft, const DockSettin
         dock_items_fit(s,count,viewport_limit(app,(DockEdge)draft->edge));
 }
 
-/* The largest Size that Save accepts for the draft's Scale and edge. */
+/* The largest Size that Save accepts for the draft's Scale and edge; 0 when
+   not even the least fits. */
 int ui_fit(void *context, const DockUIPrefs *draft)
 {
     const App *app = (const App *)context;
     DockSettings s;
     int size;
-    for (size = DOCK_MAX_ICON_SIZE; size > DOCK_MIN_ICON_SIZE; --size)
+    for (size = DOCK_MAX_ICON_SIZE; size >= DOCK_MIN_ICON_SIZE; --size)
         if (draft_settings(app,draft,size,&s,NULL) && draft_fits(app,draft,&s)) return size;
-    return DOCK_MIN_ICON_SIZE;
+    return 0;
 }
 
 /* The saved preferences as Settings shows them. */
@@ -2613,7 +2614,15 @@ static int displayed_scale(const App *app)
         (app->settings.max_size*DOCK_SCALE_ONE+app->settings.base_size/2)/app->settings.base_size;
 }
 
-int apply_preferences(App *app, const DockUIPrefs *prefs)
+static const char *no_clock_room(const App *app)
+{
+    return app->count >= DOCK_MAX_ITEMS ? "The dock is full.\nRemove a pin to make room for the clock." :
+        "The dock has no room for the clock.\nRemove a pin, or lower Size or Scale.";
+}
+
+/* All but the clock's own choices. save: write the preferences, and undo
+   everything if that fails; 0: the caller has more to change first. */
+int apply_preferences(App *app, const DockUIPrefs *prefs, int save)
 {
     DockSettings previous = app->settings, next;
     DockEdge previous_edge = app->edge;
@@ -2626,13 +2635,16 @@ int apply_preferences(App *app, const DockUIPrefs *prefs)
         return 0;
     }
     if (!draft_fits(app,prefs,&next)) {
-        message("The icons do not fit the screen or cache. Lower Size or Scale.");
+        DockUIPrefs without = *prefs;
+        without.clock = 0;
+        message(draft_fits(app,&without,&next) ? no_clock_room(app) :
+            "The icons do not fit the screen or cache. Lower Size or Scale.");
         return 0;
     }
     changed_sizes = next.base_size != previous.base_size || next.max_size != previous.max_size;
     if (!changed_sizes && prefs->edge == (int)app->edge) {
         app->scale_percent = scale;
-        ok = save_config(app);
+        ok = !save || save_config(app);
         if (!ok) app->scale_percent = previous_scale;
         return ok;
     }
@@ -2669,7 +2681,7 @@ int apply_preferences(App *app, const DockUIPrefs *prefs)
     app->settings = next; app->edge = (DockEdge)prefs->edge;
     app->scale_percent = scale;
     ok = open_surface(app);
-    if (ok && !save_config(app)) ok = 0;
+    if (ok && save && !save_config(app)) ok = 0;
     if (!ok) {
         close_surface(app);
         if (swap) for (i = 0; i < app->count; ++i) {
@@ -2690,32 +2702,34 @@ int apply_preferences(App *app, const DockUIPrefs *prefs)
     return ok;
 }
 
-/* Save's clock choices, once its other settings are applied: the pin is
-   added last in the row or removed. 1 when the preferences changed. */
-static int apply_clock(App *app, const DockUIPrefs *prefs, int *recreate)
+static int clock_differs(const App *app, const DockUIPrefs *prefs)
 {
-    int index = clock_index(app), changed = 0, face;
+    return (prefs->clock != 0) != (clock_index(app) >= 0) || (prefs->clock_seconds != 0) != clock_seconds() ||
+        prefs->clock_face != clock_face();
+}
+
+/* Save's clock choices, once its other settings are applied: the pin is
+   added last in the row or removed. */
+static void apply_clock(App *app, const DockUIPrefs *prefs, int *recreate)
+{
+    int index = clock_index(app);
     if (!prefs->clock && index >= 0 && remove_pin(app,app->items[index].pin_id)) {
         *recreate = !rest_after_pin_change(app,app->count+1);
-        changed = 1;
     }
     /* After a removal, before an addition: one cache built at most. It takes
        0.7 s at the default size, seconds at large ones. */
     if (prefs->clock && (index < 0 || prefs->clock_face != clock_face()))
         dock_ui_set_busy(app->ui,"Drawing the clock...");
-    face = clock_set_face(app,prefs->clock_face);
-    if (face < 0) message("Not enough memory for the clock's face.");
-    if (face > 0) changed = 1;
+    if (clock_set_face(app,prefs->clock_face) < 0) message("Not enough memory for the clock's face.");
     if (prefs->clock && index < 0) {
         int before = app->count;
         if (clock_add(app) > 0) {
             *recreate = !rest_after_pin_change(app,before);
             if (!*recreate) app->placement[app->count-1] = app->target[app->count-1];
-            changed = 1;
         } else message("Not enough memory for the clock.");
     }
     dock_ui_set_busy(app->ui,NULL);
-    return clock_set_seconds(prefs->clock_seconds) || changed;
+    clock_set_seconds(prefs->clock_seconds);
 }
 
 /* Retarget and draw everything; 0 when the dock has failed. */
@@ -2853,11 +2867,15 @@ static __attribute__((noinline)) void event_loop(App *app)
             else if (action.type == DOCK_UI_CLICK_STACK || action.type == DOCK_UI_CLICK_FOLDER)
                 click_menu_item(app,(DockClick)(action.type-DOCK_UI_CLICK_STACK));
             else if (action.type == DOCK_UI_KEEP_ITEM) keep_menu_item(app);
+            else if (action.type == DOCK_UI_NO_CLOCK) message(no_clock_room(app));
             else if (action.type >= DOCK_UI_NEW_SHELL && action.type <= DOCK_UI_QUIT_SHELL)
                 shell_menu_action(app,action.type);
             else if (action.type == DOCK_UI_SAVE) {
-                if (apply_preferences(app,&action.prefs)) {
-                    if (apply_clock(app,&action.prefs,&recreate)) save = 1;
+                /* One save with everything in it: .bak then holds the
+                   preferences as they were before. */
+                int clock = clock_differs(app,&action.prefs);
+                if (apply_preferences(app,&action.prefs,!clock)) {
+                    if (clock) { apply_clock(app,&action.prefs,&recreate); save_config(app); }
                     dock_ui_close_dialog(app->ui);
                 }
                 if (app->failed) running = 0;
