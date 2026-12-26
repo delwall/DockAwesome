@@ -1035,9 +1035,9 @@ counterweight too, and the hub is gold.
 F23, 2026-12-26: Terminal's hours are the brighter row, its corners rounder
 (0.44 of half the side, as Midnight's, in two steps from 0.20), and its digits have one width: the 1 got a
 foot from edge to edge and its stem in the middle, so both rows keep the same
-columns in the middle of the panel at any time (test T27). At rest the digits
-are 1 px left of the exact middle, the owner's eye against equal margins (6 and 6
-px at 36, 12 and 12 at 68); the shift fades evenly to none at full zoom.
+columns in the middle of the panel at any time (test T27). The margins
+are equal (6 and 6 px at 36, 12 and 12 at 68). Build 643 had the digits 1 px to
+the left at rest, at the owner's wish; it was too much, and they are back.
 
 The seven-clock test dock's second hands went out from about 14 to 17 s of each
 minute. Its own fault, not the product's: it changes the face for each pin, and

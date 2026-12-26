@@ -6315,6 +6315,6 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
 - [x] Blinking second hands: the test dock's own fault, logged and fixed there.
 - [x] F23: Terminal's bright hours, equal digits, corners; T27 fails on 640.
 - [x] Terminal's case as round as Midnight's; its digits clear the corners (T27).
-- [x] Its digits 1 px left at rest, evenly to none at full zoom (T17, T27).
-- [x] Build 643 installed; the test dock with all seven runs from RAM:.
+- [x] Its digits 1 px left at rest: tried in 643, too much, back in the middle.
+- [x] Build 644 installed; the test dock with all seven runs from RAM:.
 - [ ] The owner looks at sizes and digits on the monitor.

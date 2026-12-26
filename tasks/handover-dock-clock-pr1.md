@@ -93,7 +93,7 @@ only the owner can see PiP.
 
 ## On the Amiga (ApolloOS)
 
-Build 643 is installed; the owner's preferences have the clock on, Terminal,
+Build 644 is installed; the owner's preferences have the clock on, Terminal,
 no second hand. A throwaway dock with all faces may be running from RAM:
 instead: quit it and start SYS:WBStartup/DockAwesome. After the next boot delete the files
 `SYS:WBStartup/Disabled/DockAwesome-locked-delete*` (older builds, up to 624).

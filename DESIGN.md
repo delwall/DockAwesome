@@ -98,8 +98,7 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   patches and a few small craters, a little deeper than the sketch because the
   owner's monitor lifts light tones.
 - **Terminal** is a dark square with digits on whole pixels at rest and at
-  full zoom, growing evenly between the two, at rest 1 px left of the
-  exact middle, for the eye, hours over
+  full zoom, growing evenly between the two, in the exact middle, hours over
   minutes, 24 hours, no seconds, digits about 0.8 as wide as tall, as a classic
   terminal's, each as wide as the others (the 1 has a foot from edge to edge),
   a slashed zero, a soft glow, and a green

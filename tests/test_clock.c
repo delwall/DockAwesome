@@ -379,13 +379,6 @@ static void digit_box(const DockImage *im, const DockSettings *s, int hours, int
     }
 }
 
-/* The digits' middle, 1/256 px from the panel's: at rest 1 px of 36 to the left,
-   for the eye, and evenly less until full zoom, where it is the same. */
-static int digits_middle(const DockSettings *s, int n)
-{
-    return -(s->base_size+18)/36*256*(s->max_size-n)/(s->max_size-s->base_size);
-}
-
 /* T17: the terminal's digits grow evenly in a zoom: from level to level no
    edge strays half a pixel from the straight line between its places at rest
    and at full zoom, none turns back, and they stay in the middle.
@@ -422,7 +415,7 @@ static void test_zoom(void)
                 }
                 before[k] = box[k];
             }
-            if (pass) assert(abs(box[0]+box[1]-2*digits_middle(&s,n)) <= 64);
+            if (pass) assert(abs(box[0]+box[1]) <= 64);
             /* A digit is about 0.8 as wide as tall, so two with their gap twice. */
             {
                 int wide = box[1]-box[0], tall = box[3]-box[2];
@@ -434,7 +427,7 @@ static void test_zoom(void)
 }
 
 /* T27: every digit is drawn as wide as the others, so at every level both rows
-   have the same columns whatever the time, in their place in the panel; the
+   have the same columns whatever the time, in the middle of the panel; the
    hours are the brighter row. Exact at rest and at full zoom, within 0.7 px
    between, where thin bars and scanlines mislead digit_box; T17 follows the
    0's solid sides more closely. */
@@ -459,7 +452,7 @@ static void test_columns(void)
         DockSettings s = dock_settings_default();
         s.base_size = sizes[i][0]; s.max_size = sizes[i][1];
         for (l = 0; l < s.levels; ++l) {
-            int n = dock_level_size(&s,l), all[4] = {0}, off = l && l < s.levels-1 ? 176 : 8, middle = digits_middle(&s,n);
+            int n = dock_level_size(&s,l), all[4] = {0}, off = l && l < s.levels-1 ? 176 : 8;
             DockImage im = {n,n,malloc((size_t)n*n*4)};
             assert(im.pixels);
             for (digit = 0; digit < 10; ++digit) {
@@ -476,9 +469,9 @@ static void test_columns(void)
                             n,s.base_size,digit,row,k,box[row][k],all[k]);
                         assert(abs(box[row][k]-all[k]) <= most);
                     }
-                    if (abs((box[row][0]+box[row][1])/2-middle) > off) fprintf(stderr,"terminal, %d of %d px: %d in row %d from %d to %d\n",
+                    if (abs((box[row][0]+box[row][1])/2) > off) fprintf(stderr,"terminal, %d of %d px: %d in row %d from %d to %d\n",
                         n,s.base_size,digit,row,box[row][0],box[row][1]);
-                    assert(abs((box[row][0]+box[row][1])/2-middle) <= off);
+                    assert(abs((box[row][0]+box[row][1])/2) <= off);
                     /* Clear of the panel's round corner, 0.44 of half its side,
                        by a pixel: past its centre both ways, how far out? */
                     {

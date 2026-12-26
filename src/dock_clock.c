@@ -655,11 +655,6 @@ static Terminal place_terminal(const DockSettings *s, int n)
 {
     int rest = dock_level_size(s,0), full = dock_level_size(s,s->levels-1), i;
     Terminal t = whole_terminal(s,rest), end;
-    /* In the exact middle a small panel's digits seem too far right: at rest
-       they are 1 px of 36 to the left, which is gone at full zoom. */
-    for (i = 0; i < 28; ++i) {
-        t.x[i/14][i%14] -= (rest+18)/36*256; t.one[i/14][i%14] -= (rest+18)/36*256;
-    }
     if (full == rest) return t;
     end = whole_terminal(s,full);
     for (i = 0; i < 28; ++i) {
