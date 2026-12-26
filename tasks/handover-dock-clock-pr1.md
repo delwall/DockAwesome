@@ -27,7 +27,7 @@ minute costs about 2 ms a level (Terminal 7), and 8 to 10 ms at 72-144 px
 ## Implemented
 
 D1-D15, the addendum E1-E9 (plan section 10: selectable faces, layers) and
-the addendum F1-F16 (section 11: faces as data, one painter). The
+the addendum F1-F17 (section 11: faces as data, one painter). The
 smoked glass dial of D4 is gone. D16 was not built, as planned.
 
 Faces: Chrome (default), Pocket Watch, Dark (key `sport`), Boing, Terminal, Midnight,
@@ -93,10 +93,10 @@ only the owner can see PiP.
 
 ## On the Amiga (ApolloOS)
 
-Build 624 is installed; the owner's preferences have the clock on, Terminal,
+Build 628 is installed; the owner's preferences have the clock on, Terminal,
 no second hand. A throwaway dock with all faces may be running from RAM:
 instead: quit it and start SYS:WBStartup/DockAwesome. After the next boot delete the files
-`SYS:WBStartup/Disabled/DockAwesome-locked-delete*` (older builds, up to 623).
+`SYS:WBStartup/Disabled/DockAwesome-locked-delete*` (older builds, up to 624).
 
 ## Delivery
 

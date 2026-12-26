@@ -117,7 +117,7 @@ static void test_colours(void)
     static const unsigned char want[][4][4] = {
         {{228,228,230,255},{109,113,122,255},{220,221,227,255},{233,233,235,255}},
         {{235,210,140,255},{147,112,52,255},{242,233,213,255},{248,242,228,255}},
-        {{130,135,148,255},{44,46,53,255},{20,20,26,255},{28,28,35,255}}
+        {{166,172,186,255},{90,93,106,255},{20,20,26,255},{28,28,35,255}}
     };
     static const unsigned char spot[4][2] = {{40,40},{151,151},{125,125},{100,62}};
     int f, i, c;
@@ -296,12 +296,44 @@ static void test_steps(void)
     }
 }
 
+/* T20: midnight has no marks at rest, all of them at full zoom; every mark
+   of the sunset is light. */
+static void test_square_marks(void)
+{
+    const DockClockFace *face = &dock_clock_faces[dock_clock_face_index("midnight")];
+    DockImage im = draw(face,36,-1,0,-1);
+    int x, y, i;
+    for (y = 20; y < 30; ++y) for (x = 7; x < 29; ++x) assert(at(&im,x,y)[0] < 110);
+    free(im.pixels);
+    im = draw(face,68,-1,0,-1);
+    /* Every hour and quarter stands close to the frame, corners too. */
+    for (i = 0; i < 12; ++i) {
+        int sine = dock_clock_sin(i*60), cosine = dock_clock_sin(i*60+180), k, most = 0;
+        /* 25 px out along the straight sides, more towards the corners. */
+        int far = 25*16384/(abs(sine) > abs(cosine) ? abs(sine) : abs(cosine));
+        for (k = far-3; k <= far; ++k) for (y = -1; y <= 0; ++y) for (x = -1; x <= 0; ++x) {
+            const unsigned char *p = at(&im,34+x+k*sine/16384,34+y-k*cosine/16384);
+            if (p[0] > most) most = p[0];
+        }
+        if (most <= 180) fprintf(stderr,"midnight: %d o'clock is %d\n",i,most);
+        assert(most > 180);
+    }
+    free(im.pixels);
+    face = &dock_clock_faces[dock_clock_face_index("blocks-sunset")];
+    im = draw(face,36,-1,0,-1);
+    for (i = 0; i < 4; ++i) {
+        const unsigned char *p = at(&im,18+11*dock_clock_sin(i*180)/16384,18-11*dock_clock_sin(i*180+180)/16384);
+        assert(p[0] > 180 && p[1] > 180 && p[2] > 160);
+    }
+    free(im.pixels);
+}
+
 /* T15: frames top and bottom, grounds high and low at 192 px, as in the
    sketch: midnight's sky and near mountains. */
 static void test_frames(void)
 {
     static const struct { const char *key; unsigned char line[2], want[4][3]; } frames[] = {
-        {"midnight",{21,171},{{215,184,125},{145,113,72},{43,60,95},{5,15,40}}}
+        {"midnight",{21,171},{{252,221,153},{102,71,40},{49,54,89},{18,20,46}}}
     };
     size_t i;
     int k, c;
@@ -363,7 +395,7 @@ static void test_numerals(void)
                     if (x > right) right = x;
                 }
             }
-            assert(right-left >= 6 && abs(left+right-191) <= 2);
+            assert(right-left >= 5 && abs(left+right-191) <= 2);
         }
         free(im.pixels);
     }
@@ -430,9 +462,33 @@ static void test_runs(void)
     }
 }
 
+/* Is a pixel of a large dial on a hand? 1: in its exact colour, or on the lit
+   side of a blade; 2: on a blade's shaded side. */
+static int on_hand(const unsigned char *p, const DockClockFace *face)
+{
+    int blade = face->picture == DOCK_CLOCK_NIGHT || face->picture == DOCK_CLOCK_SUNSET || face->picture == DOCK_CLOCK_TRACK;
+    int c, lit = 1, shaded = 2;
+    if (!blade) return !memcmp(p,face->hand,3);
+    for (c = 0; c < 3; ++c) {
+        if (abs(p[c]-(face->hand[c]+(255-face->hand[c])*110/256)) > 6) lit = 0;
+        if (abs(p[c]-face->hand[c]*136/256) > 6) shaded = 0;
+    }
+    return lit|shaded;
+}
+
+/* How far down from the middle a hand goes, from outside the cap and the
+   second hand's shadow to the first row without it. A mark may have its
+   colour too. */
+static int reach_down(const DockImage *im, const DockClockFace *face)
+{
+    int x, y, found = 1;
+    for (y = 118; found; ++y) for (x = 91, found = 0; x < 102; ++x) found |= on_hand(at(im,x,y),face);
+    return y-1-96;
+}
+
 /* T4: on every dial with hands the minute hand reaches nine tenths of the
    plate, the hour hand not, and both have their exact colour beside the line
-   along them and the cap. The rim parts them from the plate. */
+   along them and the cap, or a blade's two sides. The rim parts them from the plate. */
 static void test_hands(void)
 {
     int f;
@@ -441,17 +497,21 @@ static void test_hands(void)
         /* The plate in the hands' direction; on blocks, the circle of ticks. */
         int plate = face->picture == DOCK_CLOCK_SUNSET ? 58 : !face->shape ? (256-face->ring)*82/256 :
             68;
-        int light = face->hand[1] > 128, x, c, rim, inner = 0, outer = 0;
+        int light = face->hand[1] > 128, x, c, rim, inner = 0, outer = 0, sides = 0, least, hour, minute;
         DockImage im;
         if (face->marks == DOCK_CLOCK_TERMINAL) continue;
         im = draw(face,192,9,30,-1); /* the minute hand down */
         for (x = 91; x < 102; ++x) {
-            inner += !memcmp(at(&im,x,96+plate/2),face->hand,3);
-            outer += !memcmp(at(&im,x,96+plate*86/100),face->hand,3);
+            int in = on_hand(at(&im,x,96+plate/2),face), out = on_hand(at(&im,x,96+plate*86/100),face);
+            inner += in > 0; outer += out > 0; sides |= in;
         }
-        /* A line along the hand takes a pixel or two of a slim one. */
-        if (inner < 3 || outer < 3) fprintf(stderr,"%s: %d and %d px of the minute hand\n",face->key,inner,outer);
-        assert(inner >= 3 && outer >= 3);
+        /* A line along the hand takes a pixel or two of a slim one, and a
+           blade narrows towards its tip. */
+        least = sides > 1 ? 1 : 3;
+        if (inner < 3 || outer < least) fprintf(stderr,"%s: %d and %d px of the minute hand, sides %d\n",face->key,inner,outer,sides);
+        assert(inner >= 3 && outer >= least);
+        /* Midnight's hands have a lit and a shaded side. */
+        assert(sides == 3 || strcmp(face->key,"midnight"));
         /* The rim is left of the hand, closer to a slim one. */
         for (x = 88, rim = 0; x < 93; ++x) {
             const unsigned char *p = at(&im,x,96+plate/2);
@@ -460,7 +520,14 @@ static void test_hands(void)
         assert(rim);
         free(im.pixels);
         im = draw(face,192,6,0,15);
-        for (x = 91; x < 102; ++x) assert(memcmp(at(&im,x,96+plate*78/100),face->hand,3));
+        /* Straight down, from tip to tip: the hour hand is about 0.62 of the
+           minute hand. */
+        hour = reach_down(&im,face);
+        free(im.pixels);
+        im = draw(face,192,12,30,15);
+        minute = reach_down(&im,face);
+        if (hour*100 < minute*56 || hour*100 > minute*66) fprintf(stderr,"%s: hands of %d and %d px\n",face->key,hour,minute);
+        assert(hour*100 >= minute*56 && hour*100 <= minute*66);
         for (c = 0; c < 3; ++c) assert(abs(at(&im,96+plate*85/100,96)[c]-face->second[c]) < 40);
         free(im.pixels);
     }
@@ -632,6 +699,7 @@ int main(void)
     test_zoom();
     test_steps();
     test_frames();
+    test_square_marks();
     test_outlines();
     test_numerals();
     test_rest();

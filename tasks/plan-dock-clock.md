@@ -982,3 +982,15 @@ are smooth, and Boing's studs and Terminal's prompt are gone.
 F16 Change, 2026-12-26, the owner's wish: Sport becomes Dark. Graphite and
 gunmetal instead of red, grey marks, one soft blue accent. Colours and name
 only; the key stays `sport`.
+
+F17 Change, 2026-12-26, the owner's wishes. The hour hand is 0.62 of the
+minute hand from tip to tip (0.71 before), none is thicker (test T4).
+Midnight: a thinner frame lit from above, chosen from three sketches; no
+sparkles; no marks at rest, and zoomed in they follow the frame's inner edge
+(test T20); a realistic grey moon, bright with a
+halo, its seas dark enough to show on the owner's monitor.
+Its hands, too thick and plain, are thinner tapered blades with a lit and a
+shaded side under a raised cap; Dark and Blocks Sunset get them too, the
+others keep flat hands, which read better there. Dark: smaller numerals farther
+out, on a wider hour ring, and a lighter rim. Boing: a purer red, hardly
+paler at rest. Blocks Sunset: all marks light.

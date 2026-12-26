@@ -6242,3 +6242,28 @@ now one touch a pixel.
 - [x] Build 624 installed; Face shows Dark, the saved Terminal is kept. A
       throwaway dock with all seven runs from RAM:.
 - [ ] The owner looks at the faces on the monitor.
+
+## Hands, Midnight, Dark, Boing, Sunset tuned (branch dock-clock, 2026-12-26)
+
+- [x] Plan F17. Terminal is byte for byte the same (36, 68, 144 px).
+- [x] T4 (hour hand 0.62 of the minute hand) and T20 (Midnight's and Sunset's
+      marks) fail on build 624 and pass now.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round, no
+      sweep, as asked.
+- [x] Build 628 installed, not started as the normal dock: the throwaway
+      dock with all seven runs from RAM: for the owner.
+- [ ] The owner looks at the faces on the monitor.
+
+68080, ms to draw a face and us for a level's new minute, 33 levels (Dark,
+Midnight and Sunset from build 627, the others, whose drawing did not change
+after it, from 625):
+
+| | 32-64 px | minute | 72-144 px | minute |
+| --- | --- | --- | --- | --- |
+| Chrome | 907 | 1886 | 4744 | 9659 |
+| Pocket Watch | 1212 | 1886 | 4839 | 9666 |
+| Dark | 1125 | 1916 | 4884 | 9128 |
+| Boing | 861 | 1795 | 4409 | 9242 |
+| Terminal | 889 | 6946 | 4756 | 27060 |
+| Midnight | 1328 | 1810 | 7138 | 8568 |
+| Blocks Sunset | 985 | 1734 | 5243 | 7863 |

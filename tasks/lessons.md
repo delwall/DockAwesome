@@ -934,3 +934,14 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
 - Rule: judge rest size first and at 1:1. Give it the face's character with
   few, bold parts: twelve hours, numerals of 6 px, one colour. Texture must
   look clean at 68 px, the owner's full zoom, or it goes.
+
+## The monitor lifts light tones (2026-12-26)
+- On the owner's photo a cream moon with craters was a flat pale disc, and
+  gold dots beside the gold frame merged with it.
+- Rule: judge light details also through a lifted curve (v^0.6). Put detail
+  in dark against mid tones, not in light against lighter; but dimming the whole
+  thing makes it too subtle (the owner, next round): raise the contrast within
+  it and against its ground instead. Keep small
+  marks a clear gap from anything of their own colour.
+- While the owner is looking, do not leave the screen without a dock: build
+  first, then swap.

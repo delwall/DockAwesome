@@ -55,8 +55,10 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   contrast to their dial, and clearly on top. Light hands and rims are the
   soft control tone, never pure white. A rim, dark round
   light hands and light round dark ones, parts them from what is behind. The
-  minute hand reaches the plate's edge, the hour hand under three quarters
-  of that. The second hand and the cap are each dial's one accent.
+  minute hand reaches the plate's edge, the hour hand 0.62 of that from tip to
+  tip, so that they are told apart at once. No hand gets thicker. On Midnight, Dark
+  and Blocks Sunset they are tapered blades, one side of the ridge lit and the
+  other in shade, under a raised cap; elsewhere flat, for contrast. The second hand and the cap are each dial's one accent.
 - Detail grows with the icon and fades in, only where it can be seen. At
   rest: hands and bold marks; the round dials show all twelve hours, for four
   dashes alone look empty. From about 50 px: the other dials' hours, a stronger checker, the terminal's scanlines. From about 75 px: a line along
@@ -67,15 +69,20 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   plain. Boing and Terminal have this in their own form.
 - The round faces: **Chrome** (default; a darker ring for the hours),
   **Pocket Watch** (gold numerals, a warm middle in a gold line), **Dark**
-  (key `sport`; near black, a thin gunmetal rim with a fine light top edge,
+  (key `sport`; near black, a thin gunmetal rim, light enough all round not to look
+  smaller than Chrome on a dark dock,
   slim hands, grey marks, soft blue its one accent). Their
   plates are smooth: fine texture reads as scratches or dirt. **Boing** is a
-  bright red and white checkered ball, shaded from the top left, with slimmer
+  bright, saturated red and white checkered ball, shaded from the top left, with slimmer
   hands parted from it by their rim and no marks.
-- The squares with soft corners: **Midnight** (gold rim; a moon over two
-  ranges of mountains, a few calm stars when zoomed in) and **Blocks
-  Sunset** (four colours, softly domed, with an inlay of the accent in the
-  raised marks).
+- The squares with soft corners: **Midnight** (a thin gold frame, bright
+  along the top and dark along the bottom; a realistic
+  grey full moon with a halo over two ranges of mountains; no marks at rest;
+  zoomed in, a few calm stars, and marks that follow the frame all the way
+  round with a narrow gap, the minutes' a little wider) and **Blocks Sunset** (four colours, softly domed, with an inlay of the accent in the
+  raised marks, which are all light). The owner's monitor lifts light tones:
+  the moon is bright against the sky, but its seas and limb are much darker, or
+  it turns into a flat disc.
 - **Terminal** is a dark square with digits on whole pixels at rest and at
   full zoom, growing evenly between the two, hours over
   minutes, 24 hours, no seconds, a slashed zero, a soft glow, and a green
