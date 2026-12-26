@@ -1018,3 +1018,10 @@ Blocks Pop 2 % smaller; Terminal's panel keeps its size. The shadow of a disc
 fades faster towards the image's border, which is nearer now (test T23, every
 level of five docks). Terminal's digits are about 0.8 as wide as tall, as high
 as before, with thinner upright strokes and half as much gap again (T17).
+
+F21, 2026-12-26: Blocks Pop's hands are marginally clearer at rest, the owner's
+wish: a weaker light edge and a darker lit side, no thicker, and nothing
+changes from about 56 px up (test T24). Night Panel's second hand is a third
+needle, thin, hot inside, with one weak halo, in place of a pale bar with a
+dark rim (test T25, a whole revolution). A new second costs 0.71 ms a level at
+32-64 px, before 0.87; the other faces' take 0.98 to 1.18.

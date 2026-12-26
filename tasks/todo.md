@@ -6309,5 +6309,7 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
 
 - [x] Plan F20. T17 and the new T23 fail on build 636.
 - [x] make host-test, host-sanitize, amiga (no warnings). No review round.
-- [x] Build 637 installed; the test dock with all seven runs from RAM:.
+- [x] F21: Blocks Pop's hands marginally clearer at rest; T24 fails on 637.
+- [x] Night Panel's second hand is a needle; T25 fails on 637, cost measured.
+- [x] Build 639 installed; the test dock with all seven runs from RAM:.
 - [ ] The owner looks at sizes and digits on the monitor.

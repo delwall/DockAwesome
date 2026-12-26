@@ -1154,7 +1154,7 @@ void dock_clock_hands(const DockClockFace *face, DockImage *image, const DockSet
     Stroke hand[2] = {{-8,0,22,340}, {-8,0,16,260}}, rim[2];
     Dial d = make_dial(face,image,s);
     unsigned char lit[3], shaded[3];
-    int angle[2], narrow[2], n = d.image->width, plate, contrast, light, blades, i, c;
+    int angle[2], narrow[2], n = d.image->width, plate, contrast, light, blades, calm, i, c;
     if (face->marks == DOCK_CLOCK_TERMINAL) {
         paint_terminal(&d,face,s,hour,minute);
         return;
@@ -1179,8 +1179,11 @@ void dock_clock_hands(const DockClockFace *face, DockImage *image, const DockSet
     /* A small blade has weaker facets and a blunter tip: it has to stay one
        hand. A flat hand has no facets but, large, a line that makes it round. */
     contrast = 100+detail(&d,17)*156/256;
+    /* On blocks, small dark blades drown in their light edge: at rest it is
+       weaker and the lit side darker, which goes away as they grow. */
+    calm = has_blocks(face) ? 256-detail(&d,17) : 0;
     for (c = 0; c < 3; ++c) {
-        lit[c] = (unsigned char)mix(face->hand[c],255,blades ? (light ? 110 : 44)*contrast/256 : 90);
+        lit[c] = (unsigned char)mix(face->hand[c],255,blades ? (light ? 110 : 44)*contrast/256*(256-calm)/256 : 90);
         shaded[c] = (unsigned char)mix(face->hand[c],0,blades ? 120*contrast/256 : 70);
     }
     for (i = 0; i < 2; ++i) {
@@ -1191,7 +1194,7 @@ void dock_clock_hands(const DockClockFace *face, DockImage *image, const DockSet
     /* One rim round both. */
     for (i = 0; i < 2; ++i)
         paint_blade(&d,&rim[i],angle[i],n*16*36*6/10000,n*16*36/1000,black,NULL,narrow[i],KNEE,150*256/255,shadow_soft(&d));
-    for (i = 0; i < 2; ++i) paint_blade(&d,&rim[i],angle[i],0,0,rim_colour(face),NULL,narrow[i],KNEE,256,128);
+    for (i = 0; i < 2; ++i) paint_blade(&d,&rim[i],angle[i],0,0,rim_colour(face),NULL,narrow[i],KNEE,256-calm*72/256,128);
     for (i = 0; i < 2 && blades; ++i) {
         /* The light comes from up left: which side of the ridge faces it? */
         int right = dock_clock_sin(angle[i])+dock_clock_sin(angle[i]+180) < 0;
@@ -1215,21 +1218,25 @@ void dock_clock_second(const DockClockFace *face, DockImage *image, const DockSe
     static const Stroke cap = {0,0,25,390}, eye = {0,0,12,200};
     const unsigned char *edge;
     Dial d = make_dial(face,image,s);
-    int panel;
     if (face->marks == DOCK_CLOCK_TERMINAL) return;
-    panel = face->marks == DOCK_CLOCK_PANEL;
+    if (face->marks == DOCK_CLOCK_PANEL) {
+        /* One of its needles, the thinnest: a single, weaker halo, and no cap. */
+        static const Stroke needle = {-22,218,7,180};
+        if (second < 0) return;
+        bloom(&d,&needle,second*12,face->second,28,100);
+        paint_needle(&d,face,&needle,second*12);
+        return;
+    }
     /* A light second hand has a dark rim even beside dark hands. */
-    edge = panel || is_light(face->second,768) ? rim_dark : rim_colour(face);
+    edge = is_light(face->second,768) ? rim_dark : rim_colour(face);
     if (second >= 0) {
         Stroke hand = {0,0,6,190}, rim;
-        if (panel) hand.from = -40;
         hand.to = (short)(has_blocks(face) ? 189 : 256-face->ring-HAND_RIM-hand.half);
         rim = rim_of(&hand);
         shadow(&d,&rim,second*12,42,120);
         paint(&d,&rim,second*12,0,0,edge,256,128);
         paint(&d,&hand,second*12,0,0,face->second,256,128);
     }
-    if (panel) return; /* its needles meet without one */
     /* Over blades a raised cap: its shadow, a lit edge up left and a shaded one. */
     if (has_blades(face)) shadow(&d,&cap,0,22,150*detail(&d,17)/256);
     paint(&d,&cap,0,0,0,face->second,256,128);
@@ -1259,7 +1266,7 @@ const DockClockFace dock_clock_faces[] = {
         {112,68,8},{28,44,100},{175,40,40},42,DOCK_CLOCK_ROMAN,50,
         DOCK_CLOCK_ROUND,DOCK_CLOCK_ENAMEL,{255,232,160}},
     {"sport","Night Panel",{{46,48,52},{20,21,23}},{{7,8,8},{3,4,4}},
-        {54,228,88},{255,106,0},{255,200,96},9,DOCK_CLOCK_PANEL,0,
+        {54,228,88},{255,106,0},{255,106,0},9,DOCK_CLOCK_PANEL,0,
         DOCK_CLOCK_ROUND,DOCK_CLOCK_PLAIN,{255,208,64}},
     {"boing","Boing",{{0,0,0},{0,0,0}},{{232,6,16},{248,246,242}},
         {0,0,0},{214,218,226},{222,186,48},0,DOCK_CLOCK_NONE,84,

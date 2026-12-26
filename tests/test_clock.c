@@ -149,6 +149,66 @@ static void test_balance(void)
     }
 }
 
+/* T24: at rest Blocks Pop's hands darken the dial far more than their light
+   edge lightens it, for a dark hand to be read at every angle. */
+static void test_dark_hands(void)
+{
+    const DockClockFace *face = &dock_clock_faces[dock_clock_face_index("blocks-sunset")];
+    DockImage bare = draw(face,32,-1,0,-1);
+    int minute, i, dark = 0, light = 0;
+    for (minute = 0; minute < 720; minute += 7) {
+        DockImage im = draw(face,32,minute/60,minute%60,-1);
+        for (i = 0; i < 32*32; ++i) {
+            const unsigned char *p = im.pixels+i*4, *q = bare.pixels+i*4;
+            int more = p[0]+p[1]*2+p[2]-q[0]-q[1]*2-q[2];
+            if (more > 0) light += more/4; else dark -= more/4;
+        }
+        free(im.pixels);
+    }
+    if (light*100 >= dark*30) fprintf(stderr,"hands on blocks: %d darker, %d lighter\n",dark,light);
+    assert(light*100 < dark*30);
+    free(bare.pixels);
+}
+
+/* T25: Night Panel's second hand is light, as its needles: in a revolution it
+   darkens nothing under it, stays in its own direction, and what it leaves
+   comes back exactly. */
+static void test_panel_second(void)
+{
+    const DockClockFace *face = &dock_clock_faces[dock_clock_face_index("sport")];
+    DockSettings s = dock_settings_default();
+    DockCache cache;
+    int level, second, i;
+    assert(dock_clock_cache_build(&cache,face,&s));
+    for (level = 0; level < s.levels; level += s.levels > 8 ? 8 : 1) {
+        int n = dock_level_size(&s,level);
+        size_t size = (size_t)n*n*4;
+        unsigned char *before = malloc(size);
+        assert(before);
+        assert(dock_clock_cache_hands(&cache,face,&s,level,10,9) && dock_clock_cache_show(&cache,face,&s,level,-1));
+        memcpy(before,cache.image[level].pixels,size);
+        for (second = 0; second < 60; ++second) {
+            int sine = dock_clock_sin(second*12), cosine = dock_clock_sin(second*12+180), lit = 0;
+            const unsigned char *p = cache.image[level].pixels, *q = before;
+            assert(dock_clock_cache_show(&cache,face,&s,level,second));
+            for (i = 0; i < n*n; ++i, p += 4, q += 4) {
+                /* From the centre in half pixels: along the hand and beside it. */
+                int x = i%n*2+1-n, y = i/n*2+1-n, along = (x*sine-y*cosine)/16384, beside = abs(x*cosine+y*sine)/16384;
+                assert(p[3] == q[3] && p[0]+4 >= q[0]);
+                if (memcmp(p,q,4)) assert(beside <= 4+n/8 && along >= -n/4);
+                /* Orange, but for its halo on a green numeral. */
+                if (p[0] > q[0]+60) { ++lit; assert(q[1] > q[0]+16 || (p[0] > p[1]+20 && p[1] >= p[2])); }
+            }
+            /* Over another needle, at 9 and 51, there is less to light. */
+            assert(lit >= n/6 || abs(second-9) < 3 || abs(second-51) < 3);
+        }
+        assert(dock_clock_cache_show(&cache,face,&s,level,-1));
+        assert(!memcmp(before,cache.image[level].pixels,size));
+        free(before);
+    }
+    dock_cache_free(&cache);
+}
+
 /* T10: ring up left and down right, face low and high, at 192 px as the
    sketches have them; alpha 255 where theirs is 235 or more. */
 static void test_colours(void)
@@ -866,6 +926,8 @@ int main(void)
     test_geometry();
     test_dial();
     test_balance();
+    test_dark_hands();
+    test_panel_second();
     test_colours();
     test_ball();
     test_terminal();

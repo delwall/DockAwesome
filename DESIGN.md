@@ -81,7 +81,8 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   their ticks, and dots between, round the hour hand; orange minute ticks round
   the minute hand. The hours fade steeply, 100, 45 and 12 %: the outermost are
   barely visible, the owner's wish; judged as drawn, not as the monitor lifts it. Orange tapered needles,
-  hot inside, bloom the most; the hub is a dark hole in a warm ring. Halos lie
+  hot inside, bloom the most; the second hand is one of them, the thinnest and
+  with less bloom; the hub is a dark hole in a warm ring. Halos lie
   under crisp edges. At rest: needles and ticks only. What moves with the time
   is drawn with the hands, so the dial is built once.
 - The squares with soft corners: **Midnight** (a thin gold frame, bright along
@@ -89,7 +90,7 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   ranges of mountains; no marks at rest; zoomed in, a few calm stars, and marks
   that follow the frame all the way round with a narrow gap, the minutes' a
   little wider) and **Blocks Pop** (turquoise, pink, yellow and blue, softly domed, in a glossy near-white
-  frame; dark hands with a light edge; every hour mark white with a dark
+  frame; dark hands with a light edge, weaker at rest; every hour mark white with a dark
   outline, which reads on all four; minutes are dark dots). The moon is the owner's
   choice from sketches: pale yellow, in shade towards the lower right, soft tan
   patches and a few small craters, a little deeper than the sketch because the
