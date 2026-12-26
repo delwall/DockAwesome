@@ -81,7 +81,9 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
 - **Night Panel** (key `sport`): an instrument at night. Near-black, hardly
   any bezel; only what the hands point at is lit. Five thin green numerals with
   their ticks, and dots between, round the hour hand; orange minute ticks round
-  the minute hand. The hours fade steeply, 100, 45 and 12 %: the outermost are
+  the minute hand. The hours fade steeply, 100, 45 and 12 %, and shrink, 100, 86 and 72 %, the
+  smaller nearer the edge (0.66, 0.70 and 0.74 of the radius), evenly from minute to minute; their ticks
+  shrink too and end on one circle. The outermost are
   barely visible, the owner's wish; judged as drawn, not as the monitor lifts it. Orange tapered needles,
   hot inside, bloom the most; the second hand is the thinnest needle, in
   a deeper green (30,200,72) with a core in the numerals' and less bloom; the hub is a dark hole in a warm ring. Halos lie

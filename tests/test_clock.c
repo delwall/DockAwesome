@@ -627,6 +627,60 @@ static int panel_light(const DockImage *im, int angle, int distance, int near, i
     return most;
 }
 
+/* T28: an hour's numeral shrinks with the hour hand's distance, 100, 86 and
+   72 % at 0, 1 and 2 hours, and the smaller is nearer the edge: 0.66, 0.70 and
+   0.74 of the radius. Evenly from minute to minute round the dial, with dark
+   between numeral and tick; and a level that has shown other minutes looks as
+   one that has not. */
+static void test_panel_taper(void)
+{
+    const DockClockFace *face = &dock_clock_faces[dock_clock_face_index("sport")];
+    DockSettings s = dock_settings_default();
+    DockCache walked, fresh;
+    int full[12] = {0}, pass, time, i, x, y, level;
+    for (pass = 0; pass < 2; ++pass) for (time = 0; time < 720; ++time) {
+        DockImage im = draw(face,192,time/60,time%60,-1);
+        for (i = 0; i < 12; ++i) {
+            int away = abs((i*60-time+1080)%720-360), size = away <= 20 ? 1000 : 1000-(away-20)*140/40;
+            int sine = dock_clock_sin(i*60), cosine = dock_clock_sin(i*60+180), box[4] = {192,0,192,0}, most = 0, turn, off, gap = 255;
+            /* The minute hand and its light are not measured. */
+            if (away > 60 || abs((i*60-time%60*12+1080)%720-360) < 100) continue;
+            for (turn = 0; turn < 2; ++turn) for (y = 0; y < 192; ++y) for (x = 0; x < 192; ++x) {
+                int px = x*2-191, py = y*2-191, along = (px*sine-py*cosine)/16384, beside = abs(px*cosine+py*sine)/16384;
+                const unsigned char *p = at(&im,x,y);
+                int light = p[1]-p[0];
+                if (along < 88 || along > 143 || beside > 32) continue;
+                if (!turn) { if (light > most) most = light; continue; }
+                if (light*2 < most) continue;
+                if (x < box[0]) box[0] = x;
+                if (x > box[1]) box[1] = x;
+                if (y < box[2]) box[2] = y;
+                if (y > box[3]) box[3] = y;
+            }
+            if (!pass) { if (away <= 20) full[i] = box[3]-box[2]+1; continue; }
+            /* 1/10 px, over 86 px of radius. */
+            x = (box[0]+box[1]-191)*5; y = (box[2]+box[3]-191)*5;
+            off = (x*(sine/16)-y*(cosine/16))/1024-(660+(1000-size)*80/280)*86/100;
+            turn = (box[3]-box[2]+1)*1000-full[i]*size;
+            /* Between the numeral and its tick. */
+            for (y = 134; y <= 146; ++y) {
+                const unsigned char *p = at(&im,(191+y*sine/16384)/2,(191-y*cosine/16384)/2);
+                if (p[1]-p[0] < gap) gap = p[1]-p[0];
+            }
+            if (abs(off) > 15 || abs(turn) > 1500 || gap*2 > most)
+                fprintf(stderr,"%d:%02d: the %d is %d/10 px off, %d/1000 px too tall, %d of %d at its tick\n",time/60,time%60,i,off,turn,gap,most);
+            assert(full[i] && abs(off) <= 15 && abs(turn) <= 1500 && gap*2 <= most);
+        }
+        free(im.pixels);
+    }
+    assert(dock_clock_cache_build(&walked,face,&s) && dock_clock_cache_build(&fresh,face,&s));
+    level = s.levels-1; i = dock_level_size(&s,level);
+    for (time = 0; time < 720; time += 7) assert(dock_clock_cache_hands(&walked,face,&s,level,time/60,time%60));
+    assert(dock_clock_cache_hands(&walked,face,&s,level,16,46) && dock_clock_cache_hands(&fresh,face,&s,level,16,46));
+    assert(!memcmp(walked.image[level].pixels,fresh.image[level].pixels,(size_t)i*i*4));
+    dock_cache_free(&walked); dock_cache_free(&fresh);
+}
+
 /* T15: the night panel lights five hours, those nearest the hour hand, and the
    minutes within seven of the minute hand. The hours fade steeply: the
    outermost are barely visible.
@@ -654,10 +708,10 @@ static void test_panel(void)
         int hand = times[t][0]%12*60+times[t][1];
         im = draw(face,192,times[t][0],times[t][1],-1);
         for (i = 0; i < 12; ++i) {
-            int away = abs((i*60-hand+1080)%720-360), light = panel_light(&im,i*60,67,5,0);
+            int away = abs((i*60-hand+1080)%720-360), light = panel_light(&im,i*60,away <= 20 ? 68 : away < 120 ? 68+(away-20)*8/100 : 76,5,0);
             /* Bright, clearly dimmer, barely visible, dark. */
             int least = away <= 20 ? 140 : away <= 70 ? 55 : away <= 130 ? 10 : 0;
-            int most = away <= 20 ? 255 : away < 50 ? 190 : away <= 70 ? 125 : away < 110 ? 90 : away <= 150 ? 42 : 6;
+            int most = away <= 20 ? 255 : away < 50 ? 190 : away <= 70 ? 125 : away < 110 ? 90 : away <= 150 ? 46 : 6;
             /* The minute hand may be over it. */
             if (abs((i*60-times[t][1]*12+1080)%720-360) <= 40) continue;
             if (light < least || light > most) fprintf(stderr,"%d:%02d: %d, %d away, is %d\n",times[t][0],times[t][1],i,away,light);
@@ -1071,6 +1125,7 @@ int main(void)
     test_steps();
     test_frames();
     test_panel();
+    test_panel_taper();
     test_midnight_marks();
     test_block_marks();
     test_outlines();

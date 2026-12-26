@@ -1153,23 +1153,64 @@ static int hour_light(int away)
     return away <= 20 ? 256 : away <= 60 ? 256-(away-20)*141/40 : 115-(away-60)*84/60 > 8 ? 115-(away-60)*84/60 : 8;
 }
 
+/* How large they are, by the same steps: 100, 86 and 72 %. */
+static int hour_size(int away)
+{
+    return away <= 20 ? 256 : away <= 60 ? 256-(away-20)*36/40 : away < 120 ? 220-(away-60)*36/60 : 184;
+}
+
+/* An hour's tick: a smaller one is shorter and thinner, and ends on the same
+   circle. */
+static Stroke hour_tick(const Dial *d, int size)
+{
+    Stroke tick = {0,0,0,0};
+    int half = 6*d->radius/16;
+    if (half < 190) half = 190;
+    tick.least = (short)(half*size/256);
+    tick.to = (short)(236+(half-tick.least)*16/d->radius); /* its round end reaches as far */
+    tick.from = (short)(tick.to-(13*size+128)/256);
+    return tick;
+}
+
+/* How far out a numeral's centre is, 1/16 px: 0.66, 0.70 and 0.74 of the
+   radius by its size, but clear of the hour hand's tip and of its tick. */
+static int numeral_away(const Dial *d, const Segment *s, int count, int angle, int size)
+{
+    int sine = dock_clock_sin(angle), cosine = dock_clock_sin(angle+180), in = 0, out = 0, r = d->radius, low, high, i;
+    for (i = 0; i < count; ++i) {
+        int from = (s[i].x*sine-s[i].y*cosine)/16384, to = from+(s[i].dx*sine-s[i].dy*cosine)/16384;
+        if (from < in) in = from;
+        if (to < in) in = to;
+        if (from > out) out = from;
+        if (to > out) out = to;
+    }
+    /* The needle's tip and the tick's inner end, each with its half-width. */
+    low = r/2+12-(in-s->half)/2; high = r*223/256-14-(out+s->half)/2;
+    i = r*(660+(256-size)*80/72)/1000;
+    return low > high ? (low+high)/2 : dock_clamp(i,low,high);
+}
+
 /* An instrument at night: only what the hands point at is lit. The hours
-   nearest the hour hand and the minutes round the minute hand fade outwards.
+   nearest the hour hand and the minutes round the minute hand fade outwards;
+   the hours shrink too, and the smaller ones are nearer the edge.
    All of it moves with the time, so it is drawn with the hands. */
 static void paint_panel(const Dial *d, const DockClockFace *face, int hour, int minute)
 {
     static const char *const text[12] = {"12","1","2","3","4","5","6","7","8","9","10","11"};
     static const Stroke needle[2] = {{-22,128,16,280}, {-22,205,12,230}}, edge = {0,128,15,300};
-    static const Stroke hour_tick = {223,236,6,190}, dot = {230,230,5,170}, five = {216,236,4,160}, one = {225,238,2,100};
+    static const Stroke dot = {230,230,5,170}, five = {216,236,4,160}, one = {225,238,2,100};
     static const Stroke ring = {0,0,48,400}, hole = {0,0,41,300};
     static const unsigned char warm[3] = {176,84,44}, dark[3] = {12,5,4};
-    int angle[2], cap = dock_clamp(150+d->radius*18/100,192,1024), numerals = detail(d,19), ones = detail(d,20);
-    int soft = d->image->width*256*13/1000, hour_lit[12], tick[12], pass, i;
+    int angle[2], cap = dock_clamp(150+d->radius*18/100,160,1024), numerals = detail(d,19), ones = detail(d,20);
+    int soft = d->image->width*256*13/1000, hour_lit[12], hour_large[12], tick[12], pass, i;
+    /* Small dials have less room between the hour hand and the ticks. */
+    if (cap > d->radius*47/100) cap = d->radius*47/100;
     angle[0] = (hour%12)*60+minute; angle[1] = minute*12;
     for (i = 0; i < 12; ++i) {
         /* Half-degrees from the hour hand: five are within 75 degrees. */
         int turn = (i*60-angle[0]+1080)%720-360, minutes = abs((i*5-minute+90)%60-30);
         hour_lit[i] = turn > -150 && turn <= 150 ? hour_light(abs(turn)) : 0;
+        hour_large[i] = hour_size(abs(turn));
         /* The two scales share this tick: the brighter one has it. */
         tick[i] = minutes < 8 && 256-minutes*22 > hour_lit[i] ? 0 : hour_lit[i];
     }
@@ -1180,24 +1221,30 @@ static void paint_panel(const Dial *d, const DockClockFace *face, int hour, int 
     /* All halos first: none dulls an edge. */
     for (pass = 0; pass < 2; ++pass) {
         for (i = 0; i < 12; ++i) {
+            Stroke mark;
             if (!tick[i]) continue;
-            if (pass) paint(d,&hour_tick,i*60,0,0,face->mark,tick[i],128);
-            else bloom(d,&hour_tick,i*60,face->mark,36,tick[i]*105/256);
+            mark = hour_tick(d,hour_large[i]);
+            if (pass) paint(d,&mark,i*60,0,0,face->mark,tick[i],128);
+            else bloom(d,&mark,i*60,face->mark,36,tick[i]*105/256);
         }
         for (i = -7; i <= 7; ++i) {
             int at = minute+i+60, fades = 256-abs(i)*22;
             if (at%5) {
                 if (pass && ones) paint(d,&one,at*12,0,0,face->hand,fades*ones/256,128);
             } else if (!tick[at%60/5]) {
-                if (pass) paint(d,&five,at*12,0,0,face->hand,fades,128);
-                else bloom(d,&five,at*12,face->hand,36,fades*115/256);
+                /* Shorter beside a numeral. */
+                Stroke mark = five;
+                mark.from += (short)(9*dock_clamp(170-abs((at*12-angle[0]+1080)%720-360),0,20)/20);
+                if (pass) paint(d,&mark,at*12,0,0,face->hand,fades,128);
+                else bloom(d,&mark,at*12,face->hand,36,fades*115/256);
             }
         }
         for (i = 0; i < 12 && !pass && numerals; ++i) {
             Segment segments[SEGMENT_MAX];
-            int away = d->radius*67/100, count;
+            int away, count;
             if (!hour_lit[i]) continue;
-            count = numeral_segments(segments,text[i],cap,76);
+            count = numeral_segments(segments,text[i],cap*hour_large[i]/256,76);
+            away = numeral_away(d,segments,count,i*60,hour_large[i]);
             paint_lit_numeral(d,segments,count,away*dock_clock_sin(i*60)/16384,-away*dock_clock_sin(i*60+180)/16384,
                 face->mark,hour_lit[i]*numerals/256);
         }
