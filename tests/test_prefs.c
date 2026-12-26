@@ -534,6 +534,8 @@ static void test_clock(void)
         "  \"paths\": [\n    \"SYS:A\",\n    \"SYS:B\",\n    \"Work:\"\n  ],\n"
         "  \"sorts\": {\n    \"SYS:B\": \"date\"\n  },\n"
         "  \"clicks\": {\n    \"SYS:A\": \"folder\",\n    \"Work:\": \"stack\"\n  }\n}\n";
+    static const char *const faces[] = {"\"chrome\"","\"a face of tomorrow\"","\"\"","7","null",
+        "{\"a\":[1]}","\"a name longer than any face of this build will ever have, by a good margin\""};
     static const char *const names[3] = {"SYS:A","SYS:B","Work:"};
     static const DockSort sorts[3] = {DOCK_SORT_NAME,DOCK_SORT_DATE,DOCK_SORT_NAME};
     static const DockClick clicks[3] = {DOCK_CLICK_FOLDER,DOCK_CLICK_STACK,DOCK_CLICK_STACK};
@@ -555,7 +557,10 @@ static void test_clock(void)
         /* 1.0's text, then the new keys before the closing brace. */
         strcpy(want,plain);
         want[strlen(want)-3] = 0;
-        if (place >= 0) { snprintf(line,sizeof(line),",\n  \"clock\": %d",place); strcat(want,line); }
+        if (place >= 0) {
+            snprintf(line,sizeof(line),",\n  \"clock\": %d",place); strcat(want,line);
+            strcat(want,",\n  \"clock_face\": \"chrome\"");
+        }
         if (seconds) strcat(want,",\n  \"clock_seconds\": true");
         strcat(want,"\n}\n");
         assert(!strcmp(json,want));
@@ -573,9 +578,18 @@ static void test_clock(void)
     assert(prefs.count == 3 && !strcmp(prefs.paths[2],DOCK_CLOCK_PATH));
     assert(read_text("{\"version\":1,\"clock\":0}",&prefs));
     assert(prefs.count == 1 && !strcmp(prefs.paths[0],DOCK_CLOCK_PATH));
+    assert(!prefs.clock_face);
+    /* The face: a missing key (above), a name of a newer build and a value
+       that is no string are the default, and cost no pin. */
+    for (k = 0; k < sizeof(faces)/sizeof(*faces); ++k) {
+        snprintf(json,sizeof(json),"{\"version\":1,\"clock_face\":%s,\"clock\":0,\"paths\":[\"SYS:A\"]}",faces[k]);
+        assert(read_text(json,&prefs));
+        assert(!prefs.clock_face && prefs.count == 2 && !strcmp(prefs.paths[1],"SYS:A"));
+    }
+    assert(read_text("{\"version\":1,\"clock\":0}",&prefs));
     /* The clock alone: an empty "paths". */
     written_json(&prefs,json,sizeof(json));
-    assert(strstr(json,"\"paths\": [],\n  \"clock\": 0\n}\n"));
+    assert(strstr(json,"\"paths\": [],\n  \"clock\": 0,\n  \"clock_face\": \"chrome\"\n}\n"));
     for (k = 0; k < sizeof(bad)/sizeof(*bad); ++k) assert(!read_text(bad[k],&prefs));
     /* 31 pins leave room for the clock, 32 do not. */
     for (j = DOCK_MAX_ITEMS-1; j <= DOCK_MAX_ITEMS; ++j) {

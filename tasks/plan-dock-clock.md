@@ -774,3 +774,93 @@ plan text:
   draft (the handover is committed before the push, so the PR URL itself
   goes in the PR and the session's final report)
 - "FINAL PR - no further kickoff"
+
+## 10. Addendum: selectable faces, "7 Kromring" first (2026-12-26)
+
+The owner, after seeing the first dial: "Vi provar med 7, men gör så att man
+kan välja urtavla och att vi kan lägga in flera. Men för testet räcker det
+med en." Design 7 is a sketch rendered in Python (chrome bevel ring,
+recessed near-white face, black ticks and hands with a highlight, red second
+hand, centre ball, drop shadow, soft reflection).
+
+This supersedes D4 (the look), D5's "redrawn from scratch, no face cache",
+D2's drawing and cache functions, D9's number, A1, A2 and T3-T7. The smoked
+glass dial is removed (it is in the history). Everything else stands.
+
+E1 Registry (`include/dock_clock.h`, `src/dock_clock.c`): `dock_clock_faces[]`
+of `DockClockFace { key, name, dial, hands, second, glass }`. `key` is what the
+preferences hold and never changes; `name` is what Settings shows. The first
+entry is the default. A new face is one entry and its drawing functions:
+Settings, preferences, caches and tests go through the table.
+- `dial(image, art)` draws everything that stands still, every pixel.
+- `hands(image, art, hour, minute)` draws over it.
+- `second(image, art, second)` draws the second hand (none at -1) and what
+  lies above all hands (the ball), over that.
+- `glass`: the hands raise alpha under them, so the runs are rebuilt with
+  each redraw. 0 when the dial is opaque under its hands.
+
+E2 The alpha invariant: `dial` alone decides which pixels have alpha 0. The
+drop shadow lies outside the disc, so the support covers it. Drawing hands
+never makes an alpha 0 pixel visible or lowers an alpha.
+
+E3 Three layers per level, in one allocation: `image[l].pixels` is the shown
+image, followed by the still dial and by the dial with its hour and minute
+hands. `dock_cache_free` and every cache swap or rollback carry all three
+without knowing. The dial is drawn once, when the cache is built. A new
+minute copies the dial and draws two hands; a new second copies that and
+draws the second hand and the ball. No new fields in `App`, `Item` or
+`DockCache`. `DockCache.bytes` still counts the shown images.
+
+E4 While the dock idles, the hour and minute layers are brought to the
+current minute, one level per live tick, now also with the second hand on
+(it is drawn over them). Nothing on screen changes, so nothing is restamped.
+
+E5 Chrome, after the sketch, with N the box side and R the disc radius
+(0.983 of half the artwork extent: the sketch's 0.43 N), centred exactly on
+the box:
+
+| Part | Geometry | Colour |
+| --- | --- | --- |
+| Drop shadow | the disc moved (0.012, 0.04) N, soft 0.056 N, faded to 0 at the box edge | black, alpha 135 |
+| Ring | 0.85 R to R; bevel turns at 0.9175 R | 255,255,255 to 80,85,95 along 45 degrees; inner half reversed |
+| Face | 0 to 0.85 R | 255,255,252 to 196,200,208 along 20 degrees from vertical |
+| Inner shadow | the face less itself moved (0.012, 0.035) N, soft 0.04 N | black, 140 |
+| Quarter ticks | 0.62 to 0.74 R, half-width 0.04 R | 30,32,38 |
+| Other ticks | 0.68 to 0.74 R, half-width 0.022 R | 30,32,38 |
+| Hour, minute hand | 0 to 0.46 R, 0.66 R; half 0.058, 0.042 R | 30,32,38; highlight +70 at 0.4 of the half-width |
+| Second hand | -0.16 to 0.72 R, half 0.018 R | 215,45,40; highlight +70 |
+| Ball | 0.085 R | 255 to 90,90,95 along 45 degrees |
+| Hand shadows | moved 0.022, 0.030, 0.042, ball 0.020 N down, 0.6 of it right | black, 120; ticks 0.008 N, 80 |
+| Reflection | the face above a circle of 1.25 face radii | white, 80 fading downwards |
+
+Least half-width 0.9 px. The reflection lies over the hands, as in the sketch.
+Departures from the sketch: the disc is opaque (the sketch's face had alpha
+235 to 240): the compositor copies opaque pixels and blends the others, and the
+runs then never change. The dial is dithered for the overlay's RGB565, which
+truncates: 8 steps of red and blue and 4 of green would show as bands.
+
+E6 Preferences: `DockPrefs` gains `int clock_face`, last; `pip_dump` gives up
+one more int, and D9's assertion keeps its sum. Key `"clock_face": "chrome"`,
+written with a clock pin, or without one when the face is not the default. A
+missing key, an unknown name and a value that is no string read as the
+default. 1.0 skips the key and keeps every pin.
+
+E7 Settings: one more row below Clock, a `CYCLE_KIND` gadget "_Face" with the
+registry's names, disabled while Clock is off; keys f and F step it. The
+rows above keep their places; the dialog is one row taller. Save swaps the
+clock's cache for one with the chosen face (built first; on failure the old
+face stays and a message says so).
+
+E8 Tests, written first: T3 the opaque disc equals its mirror images at every
+box from 32 to 192 px (exact centring at both parities), ring and face
+colours at known points; T4 hand, highlight and second hand colours at 192
+px; T5 the support and opaque sets equal the bare dial's for every time; T6
+layers leave no residue; T7 the cache, runs and a second, glass face local to
+the test through the same functions; T8 registry keys unique and found,
+unknown is the default; T9 dithering: after truncation to 565 no flat band
+of a face row is longer than without it, and the mean is within one step.
+Preferences: the key's round trip, unknown, missing and wrongly typed.
+
+E9 Hardware: 4.5 again on the new face, 4.6 with clock off, on, and on with
+the second hand; banding judged on a `--pip-dump` truncated to 565, as the
+dump itself is 24-bit.

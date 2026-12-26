@@ -77,7 +77,7 @@ $(HOST_TESTS) build/bench_core: build/%: $(HOST_CORE) $(HOST_HEADERS) tests/%.c 
 $(HOST_SANITIZE_TESTS): build/%_sanitize: $(HOST_CORE) $(HOST_HEADERS) tests/%.c Makefile
 	@mkdir -p build
 	$(HOST_CC) $(HOST_FLAGS) $(SANITIZE) $(filter %.c,$^) -o "$@"
-build/test_prefs build/test_prefs_sanitize: src/dock_prefs.c include/dock_prefs.h src/dock_sort.c include/dock_sort.h
+build/test_prefs build/test_prefs_sanitize: src/dock_prefs.c include/dock_prefs.h src/dock_sort.c include/dock_sort.h src/dock_clock.c include/dock_clock.h
 build/test_sort build/test_sort_sanitize: src/dock_sort.c include/dock_sort.h
 build/test_profile build/test_profile_sanitize: src/dock_profile.c include/dock_profile.h
 build/test_bob build/test_bob_sanitize: src/dock_bob.c include/dock_bob.h
