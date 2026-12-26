@@ -993,14 +993,15 @@ fairy-tale moon from four sketches: its patches are a 24 x 24 table taken from
 the sketch, a little deeper in colour for the owner's monitor. Blocks Sunset, dull and
 close to the others, becomes Blocks Pop (key kept): turquoise, pink, yellow
 and blue in a near-white frame, dark hands, white outlined hour marks.
-
-F18: Night Panel replaces Midnight, key kept, after the owner's photos of car
-instruments at night. Moon, mountains and gold are gone. Five green numerals
-round the hour hand and a fan of orange minute ticks round the minute hand move
-with the time: like Terminal's digits they are drawn with the hands, over a
-dial that is built once (test T15).
 Its hands, too thick and plain, are thinner tapered blades with a lit and a
 shaded side under a raised cap; Dark and Blocks Sunset get them too, the
 others keep flat hands, which read better there. Dark: smaller numerals farther
 out, on a wider hour ring, and a lighter rim. Boing: a purer red, hardly
 paler at rest. Blocks Sunset: all marks light.
+
+F18: Night Panel replaces Dark and takes its key, `sport`, after the owner's
+photos of car instruments at night. (A first version replaced Midnight, by a
+misunderstanding; Midnight is back, with the warm moon.) Five green numerals
+round the hour hand and a fan of orange minute ticks round the minute hand move
+with the time: like Terminal's digits they are drawn with the hands, over a
+dial that is built once (test T15).

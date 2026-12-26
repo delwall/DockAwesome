@@ -6270,19 +6270,22 @@ after it, from 625):
 
 ## Night Panel and Blocks Pop (branch dock-clock, 2026-12-26)
 
-- [x] Plan F18. A warm moon for Midnight was built and dropped the same day.
-- [x] The other five faces are byte for byte the same (36, 68, 144 px).
+- [x] Plan F18. Night Panel took Midnight's place first; it was meant for
+      Dark's. Midnight is back, with the warm moon.
+- [x] Every face is byte for byte what it was before the two were put together
+      (32-150 px, three times of day).
 - [x] T15 (five hours lit, minutes within seven, a dark dial, needle lengths)
-      and T20 (twelve white outlined hours) are new.
+      and T21 (twelve white outlined hours) are new; T20 and T22 watch Midnight.
 - [x] make host-test, host-sanitize, amiga (no warnings). No review round.
-- [x] Build 633 installed; the test dock with all seven runs from RAM:.
+- [x] Build 634 installed; the test dock with all seven runs from RAM:.
 - [ ] The owner looks at both on the monitor.
 
-68080, as above, build 632 (the final one, 633, only dims the outer hours):
+68080, as above, build 632 (later ones only dim the outer hours):
 
 | | 32-64 px | minute | 72-144 px | minute |
 | --- | --- | --- | --- | --- |
 | Night Panel | 620 | 7022 | 3309 | 30969 |
+| Midnight (build 631's code) | 1324 | 1803 | 7049 | 8424 |
 | Blocks Pop | 1000 | 1674 | 5306 | 7848 |
 
 The first Night Panel took 13.7 ms for a level's new minute at 32-64 px: its

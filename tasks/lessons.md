@@ -945,3 +945,10 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
   marks a clear gap from anything of their own colour.
 - While the owner is looking, do not leave the screen without a dock: build
   first, then swap.
+
+## Ask which one an unclear name means before replacing it (2026-12-26)
+- "Redo night" became "replace Midnight"; the owner meant the dark face, Dark.
+  A finished face was removed and pushed, and had to be put back.
+- Rule: when a request to replace or remove names a thing loosely and two could
+  be meant, have it confirmed by its exact name, with a picture, before
+  anything goes. Until then build the new one beside the old ones.

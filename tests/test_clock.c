@@ -117,14 +117,14 @@ static void test_colours(void)
     static const unsigned char want[][4][4] = {
         {{228,228,230,255},{109,113,122,255},{220,221,227,255},{233,233,235,255}},
         {{235,210,140,255},{147,112,52,255},{242,233,213,255},{248,242,228,255}},
-        {{166,172,186,255},{90,93,106,255},{20,20,26,255},{28,28,35,255}}
+        {{0}} /* the panel: T15 */
     };
     static const unsigned char spot[4][2] = {{40,40},{151,151},{125,125},{100,62}};
     int f, i, c;
     /* The ball and the squares, last, have their own tests below. */
     const int rings = (int)(sizeof(want)/sizeof(*want));
     assert(rings == dock_clock_face_index("boing") && dock_clock_faces[rings].picture == DOCK_CLOCK_BALL);
-    for (f = 0; f < rings; ++f) {
+    for (f = 0; f < rings && want[f][0][3]; ++f) {
         DockImage im = draw(&dock_clock_faces[f],192,-1,0,-1);
         for (i = 0; i < 4; ++i) {
             const unsigned char *p = at(&im,spot[i][0],spot[i][1]);
@@ -296,7 +296,31 @@ static void test_steps(void)
     }
 }
 
-/* T20: every mark of the blocks is light, on a dark outline. */
+/* T20: midnight has no marks at rest, all of them at full zoom. */
+static void test_midnight_marks(void)
+{
+    const DockClockFace *face = &dock_clock_faces[dock_clock_face_index("midnight")];
+    DockImage im = draw(face,36,-1,0,-1);
+    int x, y, i;
+    for (y = 20; y < 30; ++y) for (x = 7; x < 29; ++x) assert(at(&im,x,y)[0] < 110);
+    free(im.pixels);
+    im = draw(face,68,-1,0,-1);
+    /* Every hour and quarter stands close to the frame, corners too. */
+    for (i = 0; i < 12; ++i) {
+        int sine = dock_clock_sin(i*60), cosine = dock_clock_sin(i*60+180), k, most = 0;
+        /* 25 px out along the straight sides, more towards the corners. */
+        int far = 25*16384/(abs(sine) > abs(cosine) ? abs(sine) : abs(cosine));
+        for (k = far-3; k <= far; ++k) for (y = -1; y <= 0; ++y) for (x = -1; x <= 0; ++x) {
+            const unsigned char *p = at(&im,34+x+k*sine/16384,34+y-k*cosine/16384);
+            if (p[0] > most) most = p[0];
+        }
+        if (most <= 180) fprintf(stderr,"midnight: %d o'clock is %d\n",i,most);
+        assert(most > 180);
+    }
+    free(im.pixels);
+}
+
+/* T21: every mark of the blocks is light, on a dark outline. */
 static void test_block_marks(void)
 {
     const DockClockFace *face = &dock_clock_faces[dock_clock_face_index("blocks-sunset")];
@@ -327,6 +351,28 @@ static void test_block_marks(void)
     free(im.pixels);
 }
 
+/* T22: frames top and bottom, grounds high and low at 192 px, as in the
+   sketch: midnight's sky and near mountains. */
+static void test_frames(void)
+{
+    static const struct { const char *key; unsigned char line[2], want[4][3]; } frames[] = {
+        {"midnight",{21,171},{{252,221,153},{102,71,40},{49,54,89},{18,20,46}}}
+    };
+    size_t i;
+    int k, c;
+    for (i = 0; i < sizeof(frames)/sizeof(*frames); ++i) {
+        DockImage im = draw(&dock_clock_faces[dock_clock_face_index(frames[i].key)],192,-1,0,-1);
+        for (k = 0; k < 4; ++k) {
+            const unsigned char *p = k < 2 ? at(&im,96,frames[i].line[k]) : at(&im,80,k == 2 ? 50 : 160);
+            for (c = 0; c < 3; ++c) if (abs(p[c]-frames[i].want[k][c]) > 20) {
+                fprintf(stderr,"%s, spot %d: %d,%d,%d\n",frames[i].key,k,p[0],p[1],p[2]);
+                assert(0);
+            }
+        }
+        free(im.pixels);
+    }
+}
+
 /* The strongest green, or orange, close to a place on a night panel of 192 px:
    distance in 1/100 of the radius. */
 static int panel_light(const DockImage *im, int angle, int distance, int near, int orange)
@@ -347,7 +393,7 @@ static int panel_light(const DockImage *im, int angle, int distance, int near, i
 static void test_panel(void)
 {
     static const int times[][2] = {{10,9},{16,23},{0,0},{23,45},{6,30},{12,59}};
-    const DockClockFace *face = &dock_clock_faces[dock_clock_face_index("midnight")];
+    const DockClockFace *face = &dock_clock_faces[dock_clock_face_index("sport")];
     DockImage im = draw(face,192,-1,0,-1);
     int t, i, reach[2];
     for (i = 0; i < 192*192; ++i) {
@@ -397,7 +443,7 @@ static void test_outlines(void)
 {
     static const struct { const char *key; unsigned char shape, corner[4], top, right; } outlines[] = {
         {"chrome",DOCK_CLOCK_ROUND,{0,0,0,0},14,177}, {"terminal",DOCK_CLOCK_SQUARE,{1,1,1,1},14,178},
-        {"midnight",DOCK_CLOCK_ROUND,{0,0,0,0},14,177}
+        {"sport",DOCK_CLOCK_ROUND,{0,0,0,0},14,177}, {"midnight",DOCK_CLOCK_TILE,{0,0,0,0},18,174}
     };
     static const unsigned char spot[4][2] = {{25,25},{166,25},{25,166},{166,166}};
     size_t i;
@@ -423,7 +469,7 @@ static void test_numerals(void)
     for (f = 0; f < dock_clock_face_count; ++f) {
         const DockClockFace *face = &dock_clock_faces[f];
         DockImage im;
-        if (face->marks != DOCK_CLOCK_DIGITS && face->marks != DOCK_CLOCK_ROMAN) continue;
+        if (face->marks != DOCK_CLOCK_ROMAN) continue;
         im = draw(face,192,-1,0,-1);
         for (place = 0; place < 2; ++place) {
             int left = 192, right = -1, x, y, first = place ? 130 : 30;
@@ -449,7 +495,9 @@ static void test_rest(void)
     for (f = 0; f < dock_clock_face_index("boing"); ++f) {
         const DockClockFace *face = &dock_clock_faces[f];
         int plate = (face->plate[0][1]+face->plate[1][1])/2;
-        DockImage im = draw(face,36,-1,0,-1);
+        DockImage im;
+        if (face->marks == DOCK_CLOCK_PANEL) continue; /* lights only five, with the hands */
+        im = draw(face,36,-1,0,-1);
         for (hour = 0; hour < 12; ++hour) {
             int most = 0;
             for (k = 10; k <= 12; ++k) for (y = -1; y <= 1; ++y) for (x = -1; x <= 1; ++x) {
@@ -506,7 +554,7 @@ static void test_runs(void)
    side of a blade; 2: on a blade's shaded side. */
 static int on_hand(const unsigned char *p, const DockClockFace *face)
 {
-    int blade = face->picture == DOCK_CLOCK_BLOCKS || face->picture == DOCK_CLOCK_TRACK;
+    int blade = face->picture == DOCK_CLOCK_NIGHT || face->picture == DOCK_CLOCK_BLOCKS;
     int c, lit = 1, shaded = 2, lift = face->hand[1] > 128 ? 110 : 44;
     if (!blade) return !memcmp(p,face->hand,3);
     for (c = 0; c < 3; ++c) {
@@ -550,8 +598,8 @@ static void test_hands(void)
         least = sides > 1 ? 1 : 3;
         if (inner < 3 || outer < least) fprintf(stderr,"%s: %d and %d px of the minute hand, sides %d\n",face->key,inner,outer,sides);
         assert(inner >= 3 && outer >= least);
-        /* Dark's hands have a lit and a shaded side. */
-        assert(sides == 3 || strcmp(face->key,"sport"));
+        /* Midnight's hands have a lit and a shaded side. */
+        assert(sides == 3 || strcmp(face->key,"midnight"));
         /* The rim is left of the hand, closer to a slim one. */
         for (x = 88, rim = 0; x < 93; ++x) {
             const unsigned char *p = at(&im,x,96+plate/2);
@@ -662,8 +710,11 @@ static void test_cache(void)
 static void test_registry(void)
 {
     int i, j;
-    /* Dark was Sport: its key stays, for saved preferences. */
-    assert(!strcmp(dock_clock_faces[dock_clock_face_index("sport")].name,"Dark"));
+    /* Keys outlive names, for saved preferences: Sport, then Dark, is now the
+       night panel. */
+    assert(!strcmp(dock_clock_faces[dock_clock_face_index("sport")].name,"Night Panel"));
+    assert(!strcmp(dock_clock_faces[dock_clock_face_index("midnight")].name,"Midnight"));
+    assert(!strcmp(dock_clock_faces[dock_clock_face_index("blocks-sunset")].name,"Blocks Pop"));
     assert(dock_clock_face_count >= 1 && !strcmp(dock_clock_faces[0].key,"chrome"));
     for (i = 0; i < dock_clock_face_count; ++i) {
         const DockClockFace *f = &dock_clock_faces[i];
@@ -738,7 +789,9 @@ int main(void)
     test_terminal();
     test_zoom();
     test_steps();
+    test_frames();
     test_panel();
+    test_midnight_marks();
     test_block_marks();
     test_outlines();
     test_numerals();
