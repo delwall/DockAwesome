@@ -958,3 +958,11 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
   gone and its numerals had not come. The dump showed it after the push.
 - Rule: when one part replaces another in a zoom, crossfade them, render every
   few sizes between, and look at the dump before committing.
+
+## A test build is code the owner judges: watch it for a whole minute (2026-12-26)
+- The seven-clock test dock lost all its second hands from about 14 to 17 s of
+  each minute. The product was right; the test build made one-face code switch
+  faces and left a global one, the time, to depend on the last face used.
+- Rule: when a throwaway build multiplies something single, check every static
+  it shares, and log a full cycle (here a minute with second hands) on the
+  Amiga before the owner sees it.
