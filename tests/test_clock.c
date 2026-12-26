@@ -149,12 +149,13 @@ static void test_hands(void)
     free(im.pixels);
 }
 
-static void expect_support(const DockImage *im, const DockImage *bare)
+/* Hands leave the support alone, and without glass the opaque pixels too. */
+static void expect_support(const DockImage *im, const DockImage *bare, int glass)
 {
     int i;
     for (i = 0; i < im->width*im->height; ++i) {
         int a = im->pixels[i*4+3], b = bare->pixels[i*4+3];
-        assert(!a == !b && a >= b);
+        assert(!a == !b && a >= b && (glass || (a == 255) == (b == 255)));
     }
 }
 
@@ -170,12 +171,12 @@ static void test_support(void)
             DockImage bare = draw(face,boxes[i],-1,0,-1);
             for (minute = 0; minute < 720; minute += boxes[i] > 64 ? 7 : 1) {
                 DockImage im = draw(face,boxes[i],minute/60,minute%60,minute%61-1);
-                expect_support(&im,&bare);
+                expect_support(&im,&bare,face->glass);
                 free(im.pixels);
             }
             for (second = 0; second < 60; ++second) {
                 DockImage im = draw(face,boxes[i],10,9,second);
-                expect_support(&im,&bare);
+                expect_support(&im,&bare,face->glass);
                 free(im.pixels);
             }
             free(bare.pixels);
