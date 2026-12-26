@@ -2,20 +2,27 @@
 
 FINAL PR - no further kickoff.
 
-## Open decision for the owner
+## Open for the owner
 
-The plan's speed limit (4.6: within 1.0's runs + 3%) is not met with the
-clock on. Clock off: met. Build 602, render_us_avg in the zoom sweep: 1.0
-6509 and 6529; clock off 6489; clock 6784 (+4%); clock with second hand
-7277 (+11%, about 0.75 ms of a 20 ms field). No run stalled a frame.
-Against 1.0 with an ordinary 16th pin (6615) the clock is +2.6% and the
-second hand +10%. What is left is the longer row, blending the glass, and
-with the second hand redrawing each level the zoom passes for the current
-second (D5). Going lower needs a change of D4, D5 or the compositor.
+Accept the look of the Chrome face on the monitor, and the speed. The PR
+stays a draft until then.
+
+Zoom sweep, build 604, average frame: 1.0 7547 us, clock off 6944, clock
+7077, clock with second hand 7337. The plan's limit (1.0 + 3%) is met.
+Against the same build with the clock off, the clock costs 1.9% and the
+second hand 5.7% (0.39 ms of a 20 ms field). Why 1.0 is slower than clock
+off here, when they were equal the day before, is not explained; claim no
+gain from it.
 
 ## Implemented
 
-D1-D15. D16 was not built, as planned.
+D1-D15, then the addendum E1-E9 (plan section 10), which replaces the
+smoked glass dial of D4 with a table of faces and its first entry, Chrome.
+D16 was not built, as planned.
+
+To add a face: one entry in `dock_clock_faces` (`src/dock_clock.c`) and its
+three drawing functions. Never change a key once released. A throwaway
+build with a second entry proved it: nothing else was touched.
 
 ## Deviations
 
@@ -29,15 +36,12 @@ D1-D15. D16 was not built, as planned.
   in the same pass.
 - `bench_sweep` calls `clock_tick` and starts with the levels prebuilt, as
   an idle dock has them: it has no live timer.
-- D5: with the second hand off, levels are also redrawn one per idle live
-  tick (`clock_prebuild`), the remedy 4.6 names. With it on they are not: 33
-  levels at ten a second outlast the second.
+- `clock_prebuild` draws the hour and minute layer of one level per idle
+  live tick; the second hand and the ball are drawn when a level is shown.
 - `build_runs` (dock_core.c) loads each alpha once; its output is unchanged.
   It was half the cost of a redraw.
-- D4: From and To include a stroke's round ends.
-- D4 numbers tuned by the design pass: minute hand To 195 to 184; least
-  half-widths quarter ticks 0.5 to 0.75, hour hand 1 to 1.1, minute hand
-  0.8 to 0.9, second hand 0.5 to 0.7 px. T3 and T4 hold unchanged.
+- A clock's two extra image layers per level (0.6 MB at the default size)
+  are outside the cache budget, which counts it as one ordinary pin.
 
 ## Verification
 
@@ -45,24 +49,19 @@ D1-D15. D16 was not built, as planned.
   The grep of 4.1 prints nothing. dock_compose.c, dock_renderer.c and
   amiga_input_handler.c are untouched.
 - Going back to 1.0 (4.3): v1.0's reader keeps every pin, in order.
-- Hardware (4.5) on ApolloOS: all eight checks pass. Clock: max_us 2369 in
-  the sweep, 1119 at rest.
-- Commands, numbers and all four sweep sessions: tasks/todo.md, "Dock clock".
+- Hardware (4.5, E9) on ApolloOS: pass. No bands in a dump truncated to
+  RGB565. A clock redraw in the sweep: 0.3 ms, 0.9 ms with the second hand.
+- Commands and numbers: tasks/todo.md, "Dock clock" (the first dial) and
+  "Clock faces".
 
 ## Reviews
 
-- impeccable: a separate critique, then polish; two dial findings fixed.
-- Opus round 1: clean. Round 2, after the speedup: one P1, the speed limit
-  above.
-- Codex, two rounds: the speed limit as P1, three P2 and one P3. No code
-  change; the reasons are in tasks/todo.md. The P2s: Save writes the file
-  twice when a size or edge change and a clock change come together (.bak
-  then holds the state between them); a hand-written relative path "Clock"
-  in "paths" becomes the clock; Settings does not open on a 320 px screen
-  with a 12 px wide font.
-- Fable: complete, no code defect blocking merge; the speed limit blocks
-  until the owner accepts it. It advises a reboot of the Amiga before more
-  test runs, because of the stray write below.
+- The first dial: impeccable, two Opus, two Codex rounds and Fable; findings
+  and answers in tasks/todo.md.
+- The faces: Opus clean. Codex: one P3 fixed; P2s answered in tasks/todo.md:
+  a Save that changes size or edge and the clock writes the file twice; the
+  extra layers above; a hand-written relative path "Clock" becomes the
+  clock; Settings does not open on a 640x200 screen with a 13 px font.
 
 ## Not run
 
@@ -72,14 +71,12 @@ only the owner can see PiP.
 
 ## On the Amiga (ApolloOS)
 
-Build 602 is installed and running, clock off. Delete
-`SYS:WBStartup/Disabled/DockAwesome-locked-delete` (build 591) after the
-next boot. During the timing work a test program of mine wrote about 8 KB
-to a wrong address; the free list showed it was unused memory, and nothing
-has misbehaved since.
+Build 604 is installed and running on the owner's preferences: clock on,
+Chrome, and the second hand on, which the owner had turned on. Delete
+`SYS:WBStartup/Disabled/DockAwesome-locked-delete` (build 602) after the
+next boot.
 
 ## Delivery
 
-One push; the PR is opened as a draft and left as one, for the open
-decision above. Its URL and final state are in the
-PR and the session's report.
+PR #17, a draft, for the decision above. Its final state is in the PR and
+the session's report.

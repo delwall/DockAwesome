@@ -5926,7 +5926,7 @@ Plan: tasks/plan-dock-clock.md, section 10 (E1-E9).
       in dock_clock.c.
 - [x] 1.0's reader keeps every pin with "clock_face" in the file.
 - [x] Opus (clean), Codex (one fix).
-- [ ] Hardware checks, banding, sweep: need a rebooted Amiga.
+- [x] Hardware checks, banding, sweep, on the rebooted Amiga.
 - [ ] Fable; documents; handover; push.
 
 The dial was compared with the sketch side by side at 160, 96, 68, 52, 48,
@@ -5940,3 +5940,48 @@ docs/architecture.md; the budget is a quarter of the free memory, they are
 0.6 MB at the default size. P2 Settings does not open on a 640x200 screen
 with a 13 px font: kept, no tested system comes near it. Two repeats (two
 writes in one Save, a relative path "Clock"): answered above.
+
+Hardware, build 604, ApolloOS R9.5, 1280x720x16, size 36, 2026-12-26. The
+reboot was read from the machine first (T: empty but for the boot's files,
+process numbers and amiagent's counter started over).
+
+Sweep, `--bench-sweep 8 --profile`, render_us_avg, 18 runs in two sessions,
+the second with the builds interleaved:
+
+| | runs | average | against clock off |
+| --- | --- | --- | --- |
+| 1.0 | 7502 7555 7509 7647 7523 | 7547 | |
+| 1.0, 16 pins | 7595 7559 | 7577 | |
+| clock off | 6934 6930 6979 6931 | 6944 | |
+| clock | 7102 7079 7092 7036 | 7077 | +1.9% |
+| clock + seconds | 7359 7331 7321 | 7337 | +5.7% |
+
+- Plan 4.6 (within 1.0's runs + 3%): met by all three.
+- 1.0 is 8% slower than this build with the clock off here, and was equal to
+  build 602 the day before the reboot (6509, 6489). Not explained; no code
+  on that path changed since 602 but build_runs, which the sweep does not
+  run without a clock. So the column against clock off is the one to trust,
+  and no speed gain over 1.0 is claimed.
+- One stalled frame in one clock run and in one 1.0 run, none in the other
+  16.
+- Clock: avg 297-305 max 645 us without, avg 854-873 max 1384 us with the
+  second hand (602: avg 1491 max 2369).
+
+Checks, with a throwaway build that had a second, `glass` face as one more
+table entry (not in the branch):
+- Settings: the Face row, disabled until Clock is checked; mouse and `f`
+  step it. Saved the test face, then in a second visit Chrome with the
+  second hand: the file followed ("clock_face": "negative", then "chrome").
+- --damage-check over both faces, a hover, a drag (15 to 8), a click and a
+  right-click (no window or menu): frames=147 compose_mismatch=0
+  convert_mismatch=0. The clock's one slowest redraw there took 10.4 ms;
+  the runs of build 604 stayed under 1.4 ms.
+- The dump, hovered, showed 09:29:23 (`Date` 09:29:24 just after), and no
+  bands when truncated to RGB565.
+Build 604 itself:
+- Started from the file at slot 8; 128 s idle: 3 frames, renders=3 avg 402
+  max 810 us; the dump showed 09:31, as `Date`.
+- Dragged out: the file has no clock key and all 15 pins.
+- Installed and running on the owner's own preferences, not edited: they
+  already had the clock at slot 8 with the second hand on.
+Not run: `clock_set_face` without memory; the cases listed for build 602.
