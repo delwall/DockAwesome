@@ -18,14 +18,15 @@ Zoom sweep, build 607, average frame, 24 interleaved runs, no stall:
 
 The plan's limit is 1.0 + 3%: met with Chrome, missed with
 the second hand, by 0.11 ms of a 20 ms field. That was with the thin
-hands of build 607. F10 made the hands thicker: a new minute now costs 3 to 4
+hands of build 607. F10 made the hands thicker: a new minute then cost 3 to 4
 ms a level at the default size (1.1 before) and 16 to 21 ms at 72-144 px.
-The sweep was not repeated for the new hands.
+Build 614's slimmer hands (F11) were not measured, and the sweep was not
+repeated.
 
 ## Implemented
 
 D1-D15, the addendum E1-E9 (plan section 10: selectable faces, layers) and
-the addendum F1-F10 (section 11: faces as data, one painter). The
+the addendum F1-F11 (section 11: faces as data, one painter). The
 smoked glass dial of D4 is gone. D16 was not built, as planned.
 
 Faces: Chrome (default), Brass, Black, Pocket Watch, Sport, Forest Green,
@@ -91,9 +92,9 @@ only the owner can see PiP.
 
 ## On the Amiga (ApolloOS)
 
-Build 613 is installed and running on the owner's preferences: clock on,
+Build 614 is installed and running on the owner's preferences: clock on,
 Boing, no second hand. After the next boot delete the files
-`SYS:WBStartup/Disabled/DockAwesome-locked-delete*` (builds 602-608).
+`SYS:WBStartup/Disabled/DockAwesome-locked-delete*` (builds 602-613).
 
 ## Delivery
 

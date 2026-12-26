@@ -335,18 +335,23 @@ static void paint_marks(const Dial *d, const DockClockFace *face)
 
 /* The hands are flat and thick, with a rim that parts them from anything
    behind: dark round light hands, light round dark ones. */
-enum { HAND_RIM = 12 };
+enum { HAND_RIM = 8 };
+
+static int light_hand(const DockClockFace *face)
+{
+    return face->hand[0]+face->hand[1]*2+face->hand[2] > 512;
+}
 
 static const unsigned char *rim_colour(const DockClockFace *face)
 {
-    static const unsigned char dark[3] = {8,8,16}, light[3] = {255,255,255};
-    return face->hand[0]+face->hand[1]*2+face->hand[2] > 512 ? dark : light;
+    static const unsigned char dark[3] = {8,8,16}, light[3] = {222,225,232};
+    return light_hand(face) ? dark : light;
 }
 
 static Stroke rim_of(const Stroke *s)
 {
     Stroke rim = *s;
-    rim.half += HAND_RIM; rim.least += 160;
+    rim.half += HAND_RIM; rim.least += 130;
     return rim;
 }
 
@@ -530,7 +535,7 @@ static void ball_colour(const Dial *d, const DockClockFace *face, int px, int py
     /* A small ball is calmer: weaker checks and no highlight. */
     checker = checker*(140+detail(d,20)*116/256)/256;
     /* Toned down behind the hands, more away from the light. */
-    dim = 200-light*92/4096;
+    dim = 186-light*78/4096;
     light = 1720+light*169/256;
     /* The highlight, a cosine to the power of 38 (32+4+2), Q15. */
     glint = (-1070*x-1248*y+3752*z)/512;
@@ -592,7 +597,7 @@ void dock_clock_dial(const DockClockFace *face, DockImage *image, int art)
 
 void dock_clock_hands(const DockClockFace *face, DockImage *image, int art, int hour, int minute)
 {
-    Stroke hand[2] = {{-10,0,33,384}, {-10,0,24,300}}, rim[2];
+    Stroke hand[2] = {{-8,0,22,340}, {-8,0,16,260}}, rim[2];
     Dial d = make_dial(face,image,art);
     unsigned char line_colour[3];
     int angle[2], plate, i, c;
@@ -611,23 +616,23 @@ void dock_clock_hands(const DockClockFace *face, DockImage *image, int art, int 
     for (i = 0; i < 2; ++i) paint(&d,&hand[i],angle[i],0,0,face->hand,256,128);
     /* On larger dials a line along each makes it round: a shade on a light
        hand, a light on a dark one. */
-    for (c = 0; c < 3; ++c) line_colour[c] = (unsigned char)(rim_colour(face)[0] == 255 ? mix(face->hand[c],255,90) : mix(face->hand[c],0,70));
-    for (i = 0; i < 2 && detail(&d,22); ++i) {
+    for (c = 0; c < 3; ++c) line_colour[c] = (unsigned char)(light_hand(face) ? mix(face->hand[c],0,70) : mix(face->hand[c],255,90));
+    for (i = 0; i < 2 && detail(&d,31); ++i) {
         Stroke line = {0,0,4,128};
-        int side = hand[i].half*d.radius/256/2, sign = rim_colour(face)[0] == 255 ? -1 : 1;
+        int side = hand[i].half*d.radius/256/2, sign = light_hand(face) ? 1 : -1;
         line.to = hand[i].to;
         paint(&d,&line,angle[i],sign*side*dock_clock_sin(angle[i]+180)/16384,sign*side*dock_clock_sin(angle[i])/16384,
-            line_colour,detail(&d,22),128);
+            line_colour,detail(&d,31),128);
     }
 }
 
 void dock_clock_second(const DockClockFace *face, DockImage *image, int art, int second)
 {
-    static const Stroke cap = {0,0,29,420}, eye = {0,0,15,230};
+    static const Stroke cap = {0,0,25,390}, eye = {0,0,12,200};
     Dial d = make_dial(face,image,art);
     if (face->marks == DOCK_CLOCK_MATRIX) return;
     if (second >= 0) {
-        Stroke hand = {0,0,9,230}, rim;
+        Stroke hand = {0,0,6,190}, rim;
         hand.to = (short)(256-face->ring-HAND_RIM-hand.half);
         rim = rim_of(&hand);
         shadow(&d,&rim,second*12,42,120);
@@ -635,7 +640,7 @@ void dock_clock_second(const DockClockFace *face, DockImage *image, int art, int
         paint(&d,&hand,second*12,0,0,face->second,256,128);
     }
     paint(&d,&cap,0,0,0,face->second,256,128);
-    paint(&d,&eye,0,0,0,rim_colour(face),256,128);
+    paint(&d,&eye,0,0,0,rim_colour(face),detail(&d,16),128);
 }
 
 /* Key, name, ring's two colours, plate's two, marks, hands, second hand;
@@ -644,19 +649,19 @@ const DockClockFace dock_clock_faces[] = {
     {"chrome","Chrome",{{255,255,255},{80,85,95}},{{255,255,252},{196,200,208}},
         {30,32,38},{30,32,38},{215,45,40},38,DOCK_CLOCK_LINES,80},
     {"brass","Brass",{{255,226,150},{110,74,26}},{{40,66,110},{8,16,36}},
-        {236,204,134},{255,240,205},{230,100,75},41,DOCK_CLOCK_DOTS,75},
+        {236,204,134},{222,208,176},{214,94,70},41,DOCK_CLOCK_DOTS,75},
     {"black","Black",{{150,154,164},{12,12,14}},{{52,54,60},{6,6,8}},
-        {245,245,245},{255,255,255},{255,60,50},33,DOCK_CLOCK_LINES,65},
+        {245,245,245},{214,218,226},{220,54,46},33,DOCK_CLOCK_LINES,65},
     {"pocket","Pocket Watch",{{255,232,160},{125,88,30}},{{255,252,240},{232,222,196}},
         {30,32,38},{28,44,100},{175,40,40},36,DOCK_CLOCK_ROMAN,65},
     {"sport","Sport",{{255,120,100},{110,8,14}},{{48,50,58},{6,6,10}},
-        {245,245,245},{255,255,255},{255,214,30},38,DOCK_CLOCK_DIGITS,75},
+        {245,245,245},{214,218,226},{222,186,40},38,DOCK_CLOCK_DIGITS,75},
     {"forest","Forest Green",{{74,128,92},{10,38,24}},{{250,244,222},{226,216,180}},
         {20,56,36},{20,56,36},{190,55,35},41,DOCK_CLOCK_DIGITS,55},
     {"phosphor","Phosphor",{{130,136,146},{12,12,14}},{{20,38,28},{2,8,5}},
-        {110,255,150},{150,255,180},{235,245,240},33,DOCK_CLOCK_LINES,60},
+        {110,255,150},{125,220,152},{205,214,210},33,DOCK_CLOCK_LINES,60},
     {"boing","Boing",{{0,0,0},{0,0,0}},{{226,24,34},{248,246,242}},
-        {0,0,0},{255,255,255},{255,214,40},0,DOCK_CLOCK_BALL,60},
+        {0,0,0},{214,218,226},{222,186,48},0,DOCK_CLOCK_BALL,60},
     {"matrix-amber","Matrix Amber",{{158,99,12},{158,99,12}},{{38,22,8},{8,5,2}},
         {255,160,20},{255,160,20},{0,0,0},0,DOCK_CLOCK_MATRIX,24},
     {"matrix-neon","Matrix Neon",{{25,143,146},{158,37,105}},{{20,10,40},{3,2,10}},

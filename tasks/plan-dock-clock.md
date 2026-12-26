@@ -937,3 +937,9 @@ the monitor, all analogue faces got thick, long, rimmed hands, a thicker
 second hand and fewer, bolder marks, and detail now grows with the level.
 This replaces the hands' thin highlight, the steel ball and F4's fixed limit
 for numerals. Times are minutes of the day, for the 24-hour digits.
+
+F11 Change, 2026-12-26: on the monitor the hands of F10 were too thick and a
+little too bright. Half-widths are two thirds of that (22 and 16 of 256 of
+the radius, the second hand 6, the rim 8), the lengths stay. Light hands and
+rims take the soft control tone, accents are toned down, and Boing's shaded
+side is a little lighter.

@@ -6123,3 +6123,7 @@ On the 68080, 33 levels: ms to draw a face, us for a level's new minute.
 - Short sweep on build 611, so with Boing's first thin hands, three
   interleaved runs, no second hand: Chrome 6791 6776 6764, Boing 6840 6810
   6814 us (+0.6%). The second hand was not swept with its new thickness.
+
+- [x] F11, after the owner's second photo: slimmer, softer hands. Tests,
+      sanitizer and Amiga build pass without warnings; build 614 installed and
+      running with Boing. The times above are build 613's.

@@ -140,7 +140,7 @@ static void test_colours(void)
     }
 }
 
-/* T13: the ball is lit from the top left and stays well under the white
+/* T13: the ball is lit from the top left and stays well under the light
    hands; its checks are red and grey. */
 static void test_ball(void)
 {
@@ -150,7 +150,7 @@ static void test_ball(void)
     for (c = 0; c < 3; ++c) assert(lit[c] > dark[c]+15);
     assert(abs(lit[0]-lit[1]) < 20 && abs(dark[0]-dark[1]) < 20);
     assert(red[0] > red[1]+50 && low[0] > low[1]+20 && red[0] > low[0]+30);
-    for (i = 0; i < 192*192; ++i) if (im.pixels[i*4+3] == 255) assert(im.pixels[i*4+1] < 215);
+    for (i = 0; i < 192*192; ++i) if (im.pixels[i*4+3] == 255) assert(im.pixels[i*4+1] < 200);
     free(im.pixels);
 }
 
@@ -289,7 +289,7 @@ static void test_hands(void)
             outer += !memcmp(at(&im,x,96+plate*86/100),face->hand,3);
         }
         assert(inner >= 5 && outer >= 5);
-        for (c = 0; c < 3; ++c) assert(light ? at(&im,85,96+plate/2)[c] < 60 : at(&im,85,96+plate/2)[c] > 200);
+        for (c = 0; c < 3; ++c) assert(light ? at(&im,89,96+plate/2)[c] < 60 : at(&im,89,96+plate/2)[c] > 200);
         free(im.pixels);
         im = draw(face,192,6,0,15);
         for (x = 91; x < 102; ++x) assert(memcmp(at(&im,x,96+plate*78/100),face->hand,3));
