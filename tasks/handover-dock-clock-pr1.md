@@ -91,10 +91,10 @@ only the owner can see PiP.
 
 ## On the Amiga (ApolloOS)
 
-Build 607 is installed and running on the owner's own preferences: clock
+Build 608 is installed and running on the owner's own preferences: clock
 on, Chrome, no second hand. After the next boot delete
 `SYS:WBStartup/Disabled/DockAwesome-locked-delete` (build 602) and
-`DockAwesome-locked-delete2` (build 604).
+`DockAwesome-locked-delete2` (604) and `DockAwesome-locked-delete3` (607).
 
 ## Delivery
 

@@ -6075,8 +6075,9 @@ Plan: F8. The owner did not like it on the dock; ten faces remain.
       36, 52, 68, 100 and 192 px).
 - [x] "clock_face": "frosted" reads as Chrome and keeps every pin (test_prefs).
 - [x] make host-test, host-sanitize, amiga (no warnings).
-- [ ] Opus on the change.
-- [ ] Installed; the Face list checked on the Amiga; push.
+- [x] Opus on the change: one stale phrase in architecture.md, fixed.
+- [x] Build 608 installed, the owner's preferences untouched; Face steps
+      through ten names, Forest Green eighth after Chrome; push.
 
 Results above that name Frosted Glass or eleven faces stand as history. The
 sweep was not repeated: no drawing changed.

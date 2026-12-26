@@ -904,3 +904,6 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
 - Rule: names inside a statement macro get a prefix no caller uses, and a
   cast warning ("makes pointer from integer") in a test program stops the
   upload.
+- A small removal or fix gets the checks it needs and no more: host tests,
+  the Amiga build, install, one look, push. No review round or sweep when no
+  drawing or logic is added (owner, 2026-12-26: it must not take 40 minutes).
