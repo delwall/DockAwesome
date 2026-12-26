@@ -21,8 +21,8 @@ typedef struct {
     unsigned char ring;         /* its width, 1/256 of the radius */
     unsigned char bevel;        /* its inner half is lit the other way */
     unsigned char marks;        /* DOCK_CLOCK_... */
-    unsigned char inner, dome, shine; /* strength of the plate's inner shadow, its
-                                   light spot and its reflection, 0..255 */
+    unsigned char dome, shine;  /* strength of the plate's light spot and its
+                                   reflection, 0..255 */
 } DockClockFace;
 
 extern const DockClockFace dock_clock_faces[]; /* the first is the default */

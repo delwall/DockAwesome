@@ -918,3 +918,8 @@ scanning the pixels, for the glass faces at several times.
 
 F7 Hardware: every face chosen in Settings, one dump each, judged at 565;
 the sweep of 4.6 with the slowest face. The dock is left with Chrome.
+
+F8 Change, 2026-12-26: Frosted Glass (17, key `frosted`) is removed; the
+owner did not like it on the dock. Ten faces remain. The strength of the
+inner shadow, which only it varied, is a constant again. A preferences file
+that names it reads as Chrome, like any name this build does not know.

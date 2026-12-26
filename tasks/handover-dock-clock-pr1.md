@@ -4,7 +4,7 @@ FINAL PR - no further kickoff.
 
 ## Open for the owner
 
-Accept the look of the eleven faces on the monitor, and the speed. The PR
+Accept the look of the ten faces on the monitor, and the speed. The PR
 stays a draft until then.
 
 Zoom sweep, build 607, average frame, 24 interleaved runs, no stall:
@@ -15,20 +15,21 @@ Zoom sweep, build 607, average frame, 24 interleaved runs, no stall:
 | clock off | 6636 | -1.4% |
 | Chrome | 6785 | +0.8% |
 | Chrome, second hand | 7047 | +4.7% |
-| Glass Lens / Frosted Glass, the slowest | 6961 / 6958 | +3.4% |
-| the same, second hand | 7266 / 7214 | +7.9% / +7.2% |
+| Glass Lens, the slowest | 6961 | +3.4% |
+| Glass Lens, second hand | 7266 | +7.9% |
 
-The plan's limit is 1.0 + 3%: met with Chrome, missed by the glass faces and
-by the second hand. The most is 0.54 ms of a 20 ms field.
+The plan's limit is 1.0 + 3%: met with Chrome, missed by Glass Lens and by
+the second hand. The most is 0.54 ms of a 20 ms field.
 
 ## Implemented
 
 D1-D15, the addendum E1-E9 (plan section 10: selectable faces, layers) and
-the addendum F1-F7 (section 11: eleven faces as data, one painter). The
+the addendum F1-F7 (section 11: faces as data, one painter). The
 smoked glass dial of D4 is gone. D16 was not built, as planned.
 
 Faces: Chrome (default), Glass Lens, Brass, Black, Copper, Racing Green,
-Pocket Watch, Sport, Frosted Glass, Forest Green, Phosphor. To add one of
+Pocket Watch, Sport, Forest Green, Phosphor. An eleventh, Frosted Glass, was
+removed at the owner's wish (F8); its key reads as Chrome. To add one of
 this family: one row in `dock_clock_faces` (`src/dock_clock.c`), and its
 expected colours in `tests/test_clock.c`. Never change a key once released.
 
@@ -46,13 +47,13 @@ expected colours in `tests/test_clock.c`. Never change a key once released.
   an idle dock has them: it has no live timer.
 - `clock_prebuild` draws the hour and minute layer of one level per idle
   live tick; the second hand and the ball are drawn when a level is shown.
-- 4.6, the sweep's limit of 1.0 + 3%, is missed by the two glass faces and
+- 4.6, the sweep's limit of 1.0 + 3%, is missed by Glass Lens and
   with the second hand (table above). For the owner to accept or refuse.
 - 4.4, the impeccable pass, was not run again for the faces: the owner chose
   each from a picture, and each was compared with it side by side instead.
-- Tests: the mirror check of the disc (T3) covers the nine opaque faces, the
-  dither test (T9) Chrome only, without E8's mean. The glass faces share the
-  painter; their dither was judged on the hardware dumps.
+- Tests: the mirror check of the disc (T3) covers the opaque faces, the
+  dither test (T9) Chrome only, without E8's mean. Glass Lens shares the
+  painter; its dither was judged on the hardware dumps.
 - Numerals are larger than the sketches' at dock sizes, and ticks replace
   them under a radius of 23 px (F4): at the sketches' size they were 4 px
   high in a dock at its default size.
@@ -70,13 +71,13 @@ expected colours in `tests/test_clock.c`. Never change a key once released.
   Settings on build 607. No bands in the dumps truncated to RGB565.
 - Drawing a face takes 0.6 to 0.7 s at start or Save at the default size.
 - Commands and numbers: tasks/todo.md, "Dock clock" (the first dial),
-  "Clock faces" and "Eleven clock faces".
+  "Clock faces", "Eleven clock faces" and "Frosted Glass removed".
 
 ## Reviews
 
 - The first dial: impeccable, two Opus, two Codex rounds and Fable; findings
   and answers in tasks/todo.md.
-- Chrome: Opus clean, Codex, Fable. The eleven faces: Opus, three P2 fixed,
+- Chrome: Opus clean, Codex, Fable. The other faces: Opus, three P2 fixed,
   then clean. Codex, both times: one P3 fixed; P2s answered in tasks/todo.md:
   a Save that changes size or edge and the clock writes the file twice; the
   extra layers above; a hand-written relative path "Clock" becomes the

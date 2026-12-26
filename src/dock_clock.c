@@ -363,7 +363,7 @@ void dock_clock_dial(const DockClockFace *face, DockImage *image, int art)
                 int recess = soft_cover(inside(px,py,plate_r),inner_soft)-
                     soft_cover(inside(px-inner_x,py-inner_y,plate_r),inner_soft);
                 for (c = 0; c < 4; ++c) colour[c] = mix(face->plate[0][c],face->plate[1][c],fall);
-                if (recess > 0) lay(colour,0,recess*face->inner/255);
+                if (recess > 0) lay(colour,0,recess*140/255);
                 if (face->dome) lay(colour,255,soft_cover(inside(px+dome_x,py+dome_y,dome_r),dome_soft)*face->dome/255);
                 lay(colour,255,shine_at(&d,row,px,py));
                 for (c = 0; c < 4; ++c) {
@@ -421,30 +421,28 @@ void dock_clock_second(const DockClockFace *face, DockImage *image, int art, int
 }
 
 /* Key, name, ring's two colours, plate's two, marks, hands, second hand;
-   ring width, bevel, kind of marks; inner shadow, dome, reflection. */
+   ring width, bevel, kind of marks; dome, reflection. */
 const DockClockFace dock_clock_faces[] = {
     {"chrome","Chrome",{{255,255,255,255},{80,85,95,255}},{{255,255,252,255},{196,200,208,255}},
-        {30,32,38},{30,32,38},{215,45,40},38,1,DOCK_CLOCK_LINES,140,0,80},
+        {30,32,38},{30,32,38},{215,45,40},38,1,DOCK_CLOCK_LINES,0,80},
     {"lens","Glass Lens",{{225,228,235,200},{70,72,80,200}},{{80,84,96,170},{24,24,30,190}},
-        {230,233,240},{222,226,233},{255,159,10},18,0,DOCK_CLOCK_LINES,140,70,110},
+        {230,233,240},{222,226,233},{255,159,10},18,0,DOCK_CLOCK_LINES,70,110},
     {"brass","Brass",{{255,226,150,255},{110,74,26,255}},{{40,66,110,255},{8,16,36,255}},
-        {236,204,134},{226,194,128},{230,100,75},41,1,DOCK_CLOCK_DOTS,140,0,75},
+        {236,204,134},{226,194,128},{230,100,75},41,1,DOCK_CLOCK_DOTS,0,75},
     {"black","Black",{{150,154,164,255},{12,12,14,255}},{{52,54,60,255},{6,6,8,255}},
-        {245,245,245},{235,235,238},{255,60,50},33,1,DOCK_CLOCK_LINES,140,0,65},
+        {245,245,245},{235,235,238},{255,60,50},33,1,DOCK_CLOCK_LINES,0,65},
     {"copper","Copper",{{255,196,160,255},{105,48,28,255}},{{250,240,224,255},{214,196,170,255}},
-        {92,46,28},{92,46,28},{30,120,110},38,1,DOCK_CLOCK_LINES,140,0,70},
+        {92,46,28},{92,46,28},{30,120,110},38,1,DOCK_CLOCK_LINES,0,70},
     {"racing","Racing Green",{{235,238,242,255},{70,76,84,255}},{{26,104,72,255},{4,40,30,255}},
-        {240,236,214},{240,236,214},{255,170,40},33,1,DOCK_CLOCK_DIGITS,140,0,75},
+        {240,236,214},{240,236,214},{255,170,40},33,1,DOCK_CLOCK_DIGITS,0,75},
     {"pocket","Pocket Watch",{{255,232,160,255},{125,88,30,255}},{{255,252,240,255},{232,222,196,255}},
-        {30,32,38},{28,44,100},{175,40,40},36,1,DOCK_CLOCK_ROMAN,140,0,65},
+        {30,32,38},{28,44,100},{175,40,40},36,1,DOCK_CLOCK_ROMAN,0,65},
     {"sport","Sport",{{255,120,100,255},{110,8,14,255}},{{48,50,58,255},{6,6,10,255}},
-        {245,245,245},{245,245,245},{255,214,30},38,1,DOCK_CLOCK_DIGITS,140,0,75},
-    {"frosted","Frosted Glass",{{255,255,255,210},{130,140,160,170}},{{255,255,255,125},{190,200,218,100}},
-        {30,32,38},{30,32,38},{225,50,45},20,0,DOCK_CLOCK_LINES,80,110,130},
+        {245,245,245},{245,245,245},{255,214,30},38,1,DOCK_CLOCK_DIGITS,0,75},
     {"forest","Forest Green",{{74,128,92,255},{10,38,24,255}},{{250,244,222,255},{226,216,180,255}},
-        {20,56,36},{20,56,36},{190,55,35},41,1,DOCK_CLOCK_DIGITS,140,0,55},
+        {20,56,36},{20,56,36},{190,55,35},41,1,DOCK_CLOCK_DIGITS,0,55},
     {"phosphor","Phosphor",{{130,136,146,255},{12,12,14,255}},{{20,38,28,255},{2,8,5,255}},
-        {110,255,150},{120,255,160},{235,245,240},33,1,DOCK_CLOCK_LINES,140,0,60}
+        {110,255,150},{120,255,160},{235,245,240},33,1,DOCK_CLOCK_LINES,0,60}
 };
 const int dock_clock_face_count = (int)(sizeof(dock_clock_faces)/sizeof(*dock_clock_faces));
 

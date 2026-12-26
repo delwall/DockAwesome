@@ -6065,3 +6065,18 @@ since build 604's installation. RAM: is clean.
 Fable's code notes, kept: a Save that changes Size and unchecks Clock still
 draws a clock it then discards (0.7 s; D7's deviation). A colour's alpha in
 the table must be at least 1; the header now says so.
+
+## Frosted Glass removed (branch dock-clock, 2026-12-26)
+
+Plan: F8. The owner did not like it on the dock; ten faces remain.
+
+- [x] Row, expected colours and the inner shadow's strength (only this face
+      varied it) removed. The other ten draw byte for byte as before (each at
+      36, 52, 68, 100 and 192 px).
+- [x] "clock_face": "frosted" reads as Chrome and keeps every pin (test_prefs).
+- [x] make host-test, host-sanitize, amiga (no warnings).
+- [ ] Opus on the change.
+- [ ] Installed; the Face list checked on the Amiga; push.
+
+Results above that name Frosted Glass or eleven faces stand as history. The
+sweep was not repeated: no drawing changed.

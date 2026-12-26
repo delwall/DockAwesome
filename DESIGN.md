@@ -58,9 +58,9 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   is each dial's one accent. The centre is the exact centre of the icon box;
   only the drop shadow falls down and to the right.
 - The faces: **Chrome** (default), **Glass Lens**, **Brass**, **Black**,
-  **Copper**, **Racing Green**, **Pocket Watch**, **Sport**, **Frosted
-  Glass**, **Forest Green**, **Phosphor**. Only the two of glass are
-  translucent; the others are copied like artwork.
+  **Copper**, **Racing Green**, **Pocket Watch**, **Sport**, **Forest
+  Green**, **Phosphor**. Only **Glass Lens** is translucent; the others are
+  copied like artwork.
 - Numerals are never smaller than about 6 px; on icons under about 50 to
   60 px (by Size) ticks stand in for them. Gradients are dithered for the overlay's RGB565.
 - Keep **Size**, **Scale**, position, **Clock**, **Second hand** and **Face**
