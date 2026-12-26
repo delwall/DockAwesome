@@ -62,19 +62,25 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   numerals, a stronger checker, the terminal's scanlines. From about 75 px: a line along
   the hands, then minute dots.
 - The faces with a lit ring and a recessed plate: **Chrome** (default),
-  **Pocket Watch**, **Sport**, **Phosphor**. **Boing** is a red and white checkered ball, toned down and
-  shaded from the top left so that its light hands are the brightest thing.
+  **Pocket Watch**, **Sport**, **Phosphor**. **Boing** is a bright red and white checkered ball,
+  shaded from the top left, with slimmer hands parted from it by their rim.
 - The faces with a thin frame each have an outline and a picture of their
   own: **Midnight** (cushion, night blue), **Desert** (pebble, dunes),
-  **Sea Rings** (octagon, teal rings), **Seventies** (television, stripes),
-  **Colour Blocks** (leaf, four colours), **Neutral** (arch, pale grey).
+  **Sea Rings** (octagon, teal rings), **Seventies** (television, stripes).
   Frame, marks and shadow follow the outline.
-- **Terminal** is a dark square with digits of whole pixels, hours over
+- The five **Blocks** faces are rounded squares in four colours each, with
+  the round faces' depth: a lit bevel, a set-in plate, a soft dome and gloss.
+  Zoomed in, the hour marks become raised batons, with an inlay of the accent
+  at the quarters and minute ticks between; at rest they are plain.
+- **Terminal** is a dark square with digits on whole pixels at rest and at
+  full zoom, growing evenly between the two, hours over
   minutes, 24 hours, no seconds, a slashed zero and a soft glow. Its greens
   are pure and saturated: hours (0,132,12), minutes (0,210,20), ground
   (0,16,2).
 - No two faces may look alike. A new one must differ from all others in
   outline, colour or picture at 36 px.
+- Nothing may jump in a zoom: snap to whole pixels at rest and at full zoom
+  only.
 - All are opaque and centred exactly in the icon box; only the drop shadow
   falls down and to the right. Gradients are dithered for the overlay's RGB565.
 - Keep **Size**, **Scale**, position, **Clock**, **Second hand** and **Face**

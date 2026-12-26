@@ -951,3 +951,12 @@ cut to whole pixels. `DockClockFace` gets an outline and a picture. Then
 every face that repeated another went: Brass, Black, Forest Green and both
 LED matrixes with their code. Twelve remain. The keys of removed faces read
 as Chrome.
+
+F13 Change, 2026-12-26, after the owner saw all faces in a test dock. Boing
+is brighter, with slimmer hands. Terminal's digits were cut to whole pixels
+at every level and so jumped in a zoom: now only the rest and the full size
+are, and all edges move evenly between (test T17). The painters take the
+dock's settings instead of the artwork's extent for that. Neutral, too like
+Chrome, and the leaf-shaped Colour Blocks are removed. Five square Blocks
+faces come instead, with the lit ring's painter for any outline, and hour
+marks that gain detail with the size. Fifteen faces.

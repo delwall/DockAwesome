@@ -6157,3 +6157,26 @@ ms to draw a face on the 68080, 33 levels, and us for a level's new minute
 
 Terminal's first glow, a dot a cell, took 11727 and 63636 us a minute; it is
 now one touch a pixel.
+
+## Boing, Terminal, five Blocks faces (branch dock-clock, 2026-12-26)
+
+- [x] Boing brighter, slimmer hands; Terminal even in a zoom; Neutral and the
+      leaf-shaped Colour Blocks removed; five square Blocks faces with depth
+      and detailed hour marks (plan F13).
+- [x] T17 fails on the old snapping (0.9 px off at 33 px) and passes now.
+- [x] The nine faces not meant to change are byte for byte the same (36, 68,
+      128 px).
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round, no
+      sweep, as asked.
+- [x] Build 621 installed; Face steps through to Blocks Two-Tone and wraps to
+      Chrome. A throwaway dock with all fifteen runs from RAM: for the owner.
+- [ ] The owner looks at the faces on the monitor.
+
+68080, ms to draw a face and us for a level's new minute, 33 levels:
+
+| | 32-64 px | minute | 72-144 px | minute |
+| --- | --- | --- | --- | --- |
+| Chrome | 700 | 1984 | 3732 | 10363 |
+| Boing | 865 | 1833 | 4448 | 9439 |
+| Terminal | 664 | 6984 | 3481 | 29037 |
+| Blocks Nordic | 1015 | 1530 | 5401 | 7651 |

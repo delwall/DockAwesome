@@ -907,3 +907,14 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
 - A small removal or fix gets the checks it needs and no more: host tests,
   the Amiga build, install, one look, push. No review round or sweep when no
   drawing or logic is added (owner, 2026-12-26: it must not take 40 minutes).
+
+## Snapping to whole pixels at each zoom level makes a jump (2026-12-26)
+- Terminal's digits were cut to whole pixels level by level. Each picture
+  was crisp, but in the zoom strokes and gaps jumped a pixel or two. I had
+  looked at single sizes only.
+- Rule: snap at rest and at full zoom, and move every edge evenly between.
+  Anything drawn per level gets a test over consecutive levels (T17), not
+  only pictures of single sizes.
+- A sketch's flat look is not the wish: the owner likes depth (bevel, inner
+  shadow, gloss, cast shadows) and detail that grows with the zoom. Give a
+  new face both from the start.

@@ -230,7 +230,9 @@ second) has changed. `clock_show` brings a level to that time just before it
 is shown and restamps the cache so the renderer sees it. While the dock idles,
 `clock_prebuild` draws one more level's hour and minute hands per live tick,
 off screen, so a hover only adds the second hand and the cap. The terminal draws
-its digits in the hands' place and ignores seconds. A cache swapped
+its digits in the hands' place and ignores seconds. `whole_terminal` lays
+them out on whole pixels for the rest and the full size, and `place_terminal`
+moves every edge evenly between those two. A cache swapped
 in by Settings has another stamp, so all its levels are drawn as they are
 shown. The input handler hit-tests these pixels while the main task rewrites
 them. It reads only whether alpha is 0, which the still dial alone decides.

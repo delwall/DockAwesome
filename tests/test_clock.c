@@ -6,22 +6,26 @@
 #include <string.h>
 
 static const DockClockFace *const chrome = &dock_clock_faces[0];
-static int art_of(int box)
+
+/* The default dock, zooming at least to this box. */
+static DockSettings settings_for(int box)
 {
     DockSettings s = dock_settings_default();
-    return dock_art_extent(&s,box);
+    if (s.max_size < box) s.max_size = box;
+    return s;
 }
 
 /* hour -1: the bare dial. */
 static DockImage draw(const DockClockFace *face, int box, int hour, int minute, int second)
 {
     DockImage im = {box,box,malloc((size_t)box*box*4)};
+    DockSettings s = settings_for(box);
     assert(im.pixels);
     memset(im.pixels,0x5a,(size_t)box*box*4); /* every pixel is written */
-    dock_clock_dial(face,&im,art_of(box));
+    dock_clock_dial(face,&im,&s);
     if (hour >= 0) {
-        dock_clock_hands(face,&im,art_of(box),hour,minute);
-        dock_clock_second(face,&im,art_of(box),second);
+        dock_clock_hands(face,&im,&s,hour,minute);
+        dock_clock_second(face,&im,&s,second);
     }
     return im;
 }
@@ -137,17 +141,17 @@ static void test_colours(void)
     }
 }
 
-/* T13: the ball is lit from the top left and stays well under the light
-   hands; its checks are red and grey. */
+/* T13: the ball is bright, lit from the top left; its checks are red and
+   white. */
 static void test_ball(void)
 {
     DockImage im = draw(&dock_clock_faces[dock_clock_face_index("boing")],192,-1,0,-1);
     const unsigned char *lit = at(&im,60,120), *dark = at(&im,140,90), *red = at(&im,105,62), *low = at(&im,110,150);
-    int i, c;
+    int c;
     for (c = 0; c < 3; ++c) assert(lit[c] > dark[c]+15);
     assert(abs(lit[0]-lit[1]) < 20 && abs(dark[0]-dark[1]) < 20);
     assert(red[0] > red[1]+50 && low[0] > low[1]+20 && red[0] > low[0]+30);
-    for (i = 0; i < 192*192; ++i) if (im.pixels[i*4+3] == 255) assert(im.pixels[i*4+1] < 200);
+    assert(lit[1] > 150);
     free(im.pixels);
 }
 
@@ -192,6 +196,68 @@ static void test_terminal(void)
     }
 }
 
+/* The outer edges, 1/256 px from the centre, of what has colour 1 (green)
+   close to one level: left, right, top, bottom. The outermost pixels count by
+   how much of them is covered, against the glow's quarter. */
+static void digit_box(const DockImage *im, const DockSettings *s, int green, int box[4])
+{
+    /* first: inside the frame, which is under 1/40 of the panel or 1.5 px. */
+    int n = im->width, first = n*2/s->base_size+n/100+3, side, i, k;
+    for (side = 0; side < 4; ++side) for (i = first; i < n/2; ++i) {
+        int most = 0, line = side%2 ? n-1-i : i, part;
+        for (k = first+n/10; k < n-first-n/10; ++k) { /* not the round corners */
+            /* The hours are over the middle, the minutes under it. */
+            const unsigned char *p = side < 2 ? at(im,line,k) : at(im,k,line);
+            if ((green == 132) == ((side < 2 ? k : line) < n/2) && p[1] > most) most = p[1];
+        }
+        part = (most-green/4)*256/(green-green/4);
+        if (part <= 32 || (side >= 2 && (green == 132) != (side == 2))) continue;
+        part = part > 256 ? 256 : part;
+        box[side] = (n/2*256+n%2*128-(i+1)*256+part)*(side%2 ? 1 : -1);
+        break;
+    }
+}
+
+/* T17: the terminal's digits grow evenly in a zoom: from level to level no
+   edge strays half a pixel from the straight line between its places at rest and at full
+   zoom, none turns back, and they stay in the middle. */
+static void test_zoom(void)
+{
+    static const int sizes[][2] = {{32,64},{36,68},{41,77},{72,144}};
+    const DockClockFace *face = &dock_clock_faces[dock_clock_face_index("terminal")];
+    size_t i;
+    int l, k;
+    for (i = 0; i < sizeof(sizes)/sizeof(*sizes); ++i) {
+        DockSettings s = dock_settings_default();
+        int first[4] = {0}, last[4] = {0}, before[4] = {0}, pass;
+        s.base_size = sizes[i][0]; s.max_size = sizes[i][1];
+        for (pass = 0; pass < 2; ++pass) for (l = 0; l < s.levels; ++l) {
+            int n = dock_level_size(&s,l), box[4] = {0}, rest = s.base_size, full = s.max_size;
+            DockImage im;
+            if (!pass && l && l < s.levels-1) continue;
+            im.width = im.height = n;
+            im.pixels = malloc((size_t)n*n*4);
+            assert(im.pixels);
+            dock_clock_dial(face,&im,&s);
+            dock_clock_hands(face,&im,&s,0,0);
+            digit_box(&im,&s,face->mark[1],box);
+            digit_box(&im,&s,face->hand[1],box);
+            free(im.pixels);
+            for (k = 0; k < 4; ++k) {
+                int even = first[k]+(last[k]-first[k])*(n-rest)/(full-rest);
+                if (!pass) { if (l) last[k] = box[k]; else first[k] = box[k]; continue; }
+                if (abs(box[k]-even) >= 128 || (l && abs(box[k]) < abs(before[k])-40)) {
+                    fprintf(stderr,"terminal, %d to %d px, at %d: side %d at %d/256 px, before %d, expected about %d\n",
+                        rest,full,n,k,box[k],before[k],even);
+                    assert(0);
+                }
+                before[k] = box[k];
+            }
+            if (pass) assert(abs(box[0]+box[1]) <= 64);
+        }
+    }
+}
+
 /* T15: frames top and bottom, grounds high and low at 192 px, as in the
    sketches; the desert has its sky and both dunes. */
 static void test_frames(void)
@@ -224,7 +290,7 @@ static void test_outlines(void)
         {"chrome",DOCK_CLOCK_ROUND,{0,0,0,0},14,177}, {"terminal",DOCK_CLOCK_SQUARE,{1,1,1,1},14,178},
         {"midnight",DOCK_CLOCK_CUSHION,{0,0,0,0},15,178}, {"desert",DOCK_CLOCK_PEBBLE,{0,0,0,0},15,178},
         {"sea-rings",DOCK_CLOCK_OCTAGON,{0,0,0,0},18,174}, {"seventies",DOCK_CLOCK_TV,{0,0,0,0},21,179},
-        {"colour-blocks",DOCK_CLOCK_LEAF,{0,1,1,0},18,174}, {"neutral",DOCK_CLOCK_ARCH,{0,0,1,1},16,171}
+        {"blocks-nordic",DOCK_CLOCK_TILE,{0,0,0,0},18,174}
     };
     static const unsigned char spot[4][2] = {{25,25},{166,25},{25,166},{166,166}};
     size_t i;
@@ -326,7 +392,10 @@ static void test_hands(void)
     int f;
     for (f = 0; f < dock_clock_face_count; ++f) {
         const DockClockFace *face = &dock_clock_faces[f];
-        int plate = face->shape ? face->shape == DOCK_CLOCK_TV || face->shape >= DOCK_CLOCK_ARCH ? 68 : 73 : (256-face->ring)*82/256, light = face->hand[1] > 128, x, c, inner = 0, outer = 0;
+        /* The plate in the hands' direction; on blocks, the circle of ticks. */
+        int plate = face->picture >= DOCK_CLOCK_NORDIC ? 58 : !face->shape ? (256-face->ring)*82/256 :
+            face->shape == DOCK_CLOCK_SQUARE || face->shape == DOCK_CLOCK_OCTAGON ? 73 : 68;
+        int light = face->hand[1] > 128, x, c, rim, inner = 0, outer = 0;
         DockImage im;
         if (face->marks == DOCK_CLOCK_TERMINAL) continue;
         im = draw(face,192,9,30,-1); /* the minute hand down */
@@ -334,8 +403,15 @@ static void test_hands(void)
             inner += !memcmp(at(&im,x,96+plate/2),face->hand,3);
             outer += !memcmp(at(&im,x,96+plate*86/100),face->hand,3);
         }
-        assert(inner >= 5 && outer >= 5);
-        for (c = 0; c < 3; ++c) assert(light ? at(&im,89,96+plate/2)[c] < 60 : at(&im,89,96+plate/2)[c] > 200);
+        /* A line along the hand takes a pixel or two of a slim one. */
+        if (inner < 3 || outer < 3) fprintf(stderr,"%s: %d and %d px of the minute hand\n",face->key,inner,outer);
+        assert(inner >= 3 && outer >= 3);
+        /* The rim is left of the hand, closer to a slim one. */
+        for (x = 88, rim = 0; x < 93; ++x) {
+            const unsigned char *p = at(&im,x,96+plate/2);
+            rim += light ? p[0] < 60 && p[1] < 60 && p[2] < 60 : p[0] > 200 && p[1] > 200 && p[2] > 200;
+        }
+        assert(rim);
         free(im.pixels);
         im = draw(face,192,6,0,15);
         for (x = 91; x < 102; ++x) assert(memcmp(at(&im,x,96+plate*78/100),face->hand,3));
@@ -505,6 +581,7 @@ int main(void)
     test_colours();
     test_ball();
     test_terminal();
+    test_zoom();
     test_frames();
     test_outlines();
     test_numerals();
