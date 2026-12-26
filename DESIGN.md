@@ -84,7 +84,7 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   the minute hand. The hours fade steeply, 100, 45 and 12 %: the outermost are
   barely visible, the owner's wish; judged as drawn, not as the monitor lifts it. Orange tapered needles,
   hot inside, bloom the most; the second hand is the thinnest needle, in
-  the numerals' green with a light green core and less bloom; the hub is a dark hole in a warm ring. Halos lie
+  a deeper green (30,200,72) with a core in the numerals' and less bloom; the hub is a dark hole in a warm ring. Halos lie
   under crisp edges. At rest: needles and ticks only. What moves with the time
   is drawn with the hands, so the dial is built once.
 - The squares with soft corners: **Midnight** (a thin gold frame, bright along

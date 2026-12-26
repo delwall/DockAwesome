@@ -1336,12 +1336,12 @@ void dock_clock_second(const DockClockFace *face, DockImage *image, const DockSe
     Dial d = make_dial(face,image,s);
     if (face->marks == DOCK_CLOCK_TERMINAL) return;
     if (face->marks == DOCK_CLOCK_PANEL) {
-        /* The thinnest needle, in the numerals' green: a single, weaker halo, and no cap. */
+        /* The thinnest needle, a deeper green than the numerals, which its core has: a single,
+           weaker halo, and no cap. */
         static const Stroke needle = {-22,218,7,180};
-        static const unsigned char hot[3] = {180,255,190};
         if (second < 0) return;
         bloom(&d,&needle,second*12,face->second,28,100);
-        paint_needle(&d,&needle,second*12,face->second,hot);
+        paint_needle(&d,&needle,second*12,face->second,face->mark);
         return;
     }
     if (face->picture == DOCK_CLOCK_ENAMEL) {
@@ -1387,7 +1387,7 @@ const DockClockFace dock_clock_faces[] = {
         {112,68,8},{28,44,100},{175,40,40},42,DOCK_CLOCK_ROMAN,50,
         DOCK_CLOCK_ROUND,DOCK_CLOCK_ENAMEL,{255,232,160}},
     {"sport","Night Panel",{{46,48,52},{20,21,23}},{{7,8,8},{3,4,4}},
-        {54,228,88},{255,106,0},{54,228,88},9,DOCK_CLOCK_PANEL,0,
+        {54,228,88},{255,106,0},{30,200,72},9,DOCK_CLOCK_PANEL,0,
         DOCK_CLOCK_ROUND,DOCK_CLOCK_PLAIN,{255,208,64}},
     {"boing","Boing",{{0,0,0},{0,0,0}},{{232,6,16},{248,246,242}},
         {0,0,0},{214,218,226},{222,186,48},0,DOCK_CLOCK_NONE,84,

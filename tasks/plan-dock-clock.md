@@ -1051,6 +1051,6 @@ next tick then read a time without seconds for all. Logged on the Amiga, 90 s
 each: 21 of 123 ticks without seconds, none of 88 after the fix, none of 95 in
 the product with one clock.
 
-Night Panel's second hand is green, the numerals' (54,228,88) with a light core
-(180,255,190), from tip to tail and over the hub, at the owner's wish; shape and
+Night Panel's second hand is green (30,200,72) with a core in the numerals' green
+(54,228,88; a light core made it look pale), from tip to tail and over the hub, at the owner's wish; shape and
 halo as before (T25).
