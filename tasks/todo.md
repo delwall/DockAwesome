@@ -6321,5 +6321,11 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
 - [x] A deeper green, its core no paler than the numerals (T25).
 - [x] Night Panel's hours shrink with the distance from the hour hand (T28).
 - [x] The outer ones a little smaller still, 84 and 63 % (T28).
-- [x] Build 649 installed; the test dock with all seven runs from RAM:.
+- [x] Code review: Settings opens wherever 1.0's did (tight rows, else without
+      the clock's); Clock off again restores Size, a full row refuses the clock
+      with its own message; one save for dock and clock choices together.
+- [x] Terminal's scanlines stay off its frame (T29).
+- [ ] Separate issue: the dock freezes while Workbench does not answer
+      (`refresh_desktop_icons`).
+- [x] Build 652 installed; the test dock with all seven runs from RAM:.
 - [ ] The owner looks at sizes and digits on the monitor.

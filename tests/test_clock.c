@@ -627,6 +627,39 @@ static int panel_light(const DockImage *im, int angle, int distance, int near, i
     return most;
 }
 
+/* T29: the terminal's scanlines dim the screen, never the frame round it. A
+   pixel that the digits' layer darkens is a scanline's. */
+static void test_scanlines(void)
+{
+    const DockClockFace *face = &dock_clock_faces[dock_clock_face_index("terminal")];
+    int n, x, y;
+    for (n = 36; n <= 178; ++n) {
+        DockImage bare = draw(face,n,-1,0,-1), shown = draw(face,n,20,34,-1);
+        int edge[4] = {n,0,n,0}, half, corner, frame, dimmed = 0;
+        for (y = 0; y < n; ++y) for (x = 0; x < n; ++x) if (at(&bare,x,y)[3] == 255) {
+            if (x < edge[0]) edge[0] = x;
+            if (x+1 > edge[1]) edge[1] = x+1;
+            if (y < edge[2]) edge[2] = y;
+            if (y+1 > edge[3]) edge[3] = y+1;
+        }
+        /* The case's own soft edge pixel is not in edge: up to 1 px less. */
+        half = (edge[3]-edge[2])*128; corner = half*44/100; frame = half*20/256-256;
+        for (y = 0; y < n; ++y) for (x = 0; x < n; ++x) {
+            /* From the sides of the case, 1/256 px, at the pixel's centre. */
+            int in_x = (x*2+1 < edge[0]+edge[1] ? x-edge[0] : edge[1]-1-x)*256+128;
+            int in_y = (y*2+1 < edge[2]+edge[3] ? y-edge[2] : edge[3]-1-y)*256+128;
+            int a = corner-in_x, b = corner-in_y, room = corner-frame;
+            if (at(&shown,x,y)[1] >= at(&bare,x,y)[1]) continue;
+            ++dimmed;
+            if (in_x < frame || in_y < frame || (a > 0 && b > 0 && a*a+b*b > room*room))
+                fprintf(stderr,"terminal, %d px: a scanline on the frame at %d,%d\n",n,x,y);
+            assert(in_x >= frame && in_y >= frame && (a <= 0 || b <= 0 || a*a+b*b <= room*room));
+        }
+        assert(n < 60 || dimmed > n*n/20);
+        free(bare.pixels); free(shown.pixels);
+    }
+}
+
 /* T28: an hour's numeral shrinks with the hour hand's distance, 100, 84 and
    63 % at 0, 1 and 2 hours, and the smaller is nearer the edge: 0.66, 0.70 and
    0.74 of the radius. Evenly from minute to minute round the dial, with dark
@@ -1127,6 +1160,7 @@ int main(void)
     test_frames();
     test_panel();
     test_panel_taper();
+    test_scanlines();
     test_midnight_marks();
     test_block_marks();
     test_outlines();

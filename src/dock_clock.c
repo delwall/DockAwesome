@@ -770,9 +770,9 @@ static void paint_glow(const Dial *d, const unsigned char *cells, const int xs[1
 }
 
 /* Faint lines, on whole pixels at full zoom; smaller dials have as many. */
-static void paint_scanlines(const Dial *d, const DockSettings *s, int opacity)
+static void paint_scanlines(const Dial *d, const DockSettings *s, int ring, int opacity)
 {
-    int n = d->image->width, full = dock_level_size(s,s->levels-1), step = full < 100 ? 3 : 4, x, y, k;
+    int n = d->image->width, full = dock_level_size(s,s->levels-1), step = full < 100 ? 3 : 4, x, y, k, end;
     for (y = 0; y < n && opacity; ++y) {
         int inner = in_frame(d,y,0), line = 0, near = (y*256-n*128)*full/n/(step*256);
         if (!inner) continue;
@@ -781,7 +781,11 @@ static void paint_scanlines(const Dial *d, const DockSettings *s, int opacity)
             line += overlap(n,y,top*n/full,(top+256)*n/full);
         }
         line = line*inner/256*70/256*opacity/256;
-        for (x = 0; x < n && line; ++x) {
+        if (!line) continue;
+        /* Only on pixels that have nothing of the frame, round corners too. */
+        for (x = 0, k = y*16+8-d->centre; x < n && cover(inside_dial(d,x*16+8-d->centre,k,ring)) < 256; ++x) {}
+        for (end = n; end > x && cover(inside_dial(d,end*16-8-d->centre,k,ring)) < 256; --end) {}
+        for (; x < end; ++x) {
             unsigned char *p = d->image->pixels+((size_t)y*n+x)*4;
             if (p[3] == 255) dab(p,black,line*in_frame(d,x,1)/256,0);
         }
@@ -796,7 +800,7 @@ static void paint_terminal(const Dial *d, const DockClockFace *face, const DockS
     /* All glow first: none falls on a digit. */
     for (pass = 0; pass < 2; ++pass) for (i = 0; i < 4; ++i)
         (pass ? paint_digit : paint_glow)(d,terminal_digit[digit[i]],digit[i] == 1 ? t.one[i%2] : t.x[i%2],t.y[i/2],i < 2 ? face->mark : face->hand);
-    paint_scanlines(d,s,detail(d,23));
+    paint_scanlines(d,s,d->radius-d->radius*(256-face->ring)/256,detail(d,23));
 }
 
 static void lay(int colour[3], const unsigned char *over, int part)

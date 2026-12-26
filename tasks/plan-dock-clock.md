@@ -1061,3 +1061,11 @@ ticks likewise, all ending on one circle (T28, every minute of 12 hours). A
 numeral keeps clear of the hour hand's tip and of its tick; below about 68 px all
 are a little smaller for that, and an orange five-minute tick is as short as an
 hour's where an hour is lit.
+
+Code review fixes. Settings: `dock_dialog_rows` picks normal rows, tight rows, or
+normal rows without the clock's two, so it opens wherever 1.0's four rows did.
+`dock_clock_draft_size` gives Size back when Clock is unchecked and refuses a
+clock the row cannot take (`ui_fit` is then 0). Save writes the file once, after
+the clock's choices; when they change too, a failed write leaves the new
+settings in use, unsaved, as for any other pin change. Terminal's scanlines end
+at the inside of the frame, round corners included (T29).
