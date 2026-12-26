@@ -987,8 +987,18 @@ F17 Change, 2026-12-26, the owner's wishes. The hour hand is 0.62 of the
 minute hand from tip to tip (0.71 before), none is thicker (test T4).
 Midnight: a thinner frame lit from above, chosen from three sketches; no
 sparkles; no marks at rest, and zoomed in they follow the frame's inner edge
-(test T20); a realistic grey moon, bright with a
-halo, its seas dark enough to show on the owner's monitor.
+(test T20); a full moon with a
+halo. A realistic grey one was built first; the owner then chose the warm
+fairy-tale moon from four sketches: its patches are a 24 x 24 table taken from
+the sketch, a little deeper in colour for the owner's monitor. Blocks Sunset, dull and
+close to the others, becomes Blocks Pop (key kept): turquoise, pink, yellow
+and blue in a near-white frame, dark hands, white outlined hour marks.
+
+F18: Night Panel replaces Midnight, key kept, after the owner's photos of car
+instruments at night. Moon, mountains and gold are gone. Five green numerals
+round the hour hand and a fan of orange minute ticks round the minute hand move
+with the time: like Terminal's digits they are drawn with the hands, over a
+dial that is built once (test T15).
 Its hands, too thick and plain, are thinner tapered blades with a lit and a
 shaded side under a raised cap; Dark and Blocks Sunset get them too, the
 others keep flat hands, which read better there. Dark: smaller numerals farther

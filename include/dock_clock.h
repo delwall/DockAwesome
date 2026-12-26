@@ -6,15 +6,17 @@
 /* The clock pin's dials. No OS calls and only 32-bit integer math. */
 
 /* Marks: what tells the hours. The terminal has none but 24-hour digits,
-   hours over minutes, on a square panel: no hands and no second hand. */
-enum { DOCK_CLOCK_LINES, DOCK_CLOCK_DIGITS, DOCK_CLOCK_ROMAN, DOCK_CLOCK_NONE, DOCK_CLOCK_TERMINAL };
+   hours over minutes, on a square panel: no hands and no second hand. The panel lights only
+   what its hands point at, and draws that with them. */
+enum { DOCK_CLOCK_LINES, DOCK_CLOCK_DIGITS, DOCK_CLOCK_ROMAN, DOCK_CLOCK_NONE, DOCK_CLOCK_TERMINAL,
+    DOCK_CLOCK_PANEL };
 /* Outlines: the tile is a square with softer corners. */
 enum { DOCK_CLOCK_ROUND, DOCK_CLOCK_SQUARE, DOCK_CLOCK_TILE };
 /* What is on the plate. The ball is a checkered one in the plate's two
-   colours, and is the whole dial, without a ring. The sunset is four blocks
-   of colour. */
+   colours, and is the whole dial, without a ring. The blocks are four
+   colours. */
 enum { DOCK_CLOCK_BALL, DOCK_CLOCK_SUNRAY, DOCK_CLOCK_ENAMEL, DOCK_CLOCK_TRACK, DOCK_CLOCK_GLASS,
-    DOCK_CLOCK_NIGHT, DOCK_CLOCK_SUNSET };
+    DOCK_CLOCK_PLAIN, DOCK_CLOCK_BLOCKS };
 
 /* One dial, all of it data. A new one is an entry in dock_clock_faces;
    preferences, Settings, the cache and the painter go through the table. */

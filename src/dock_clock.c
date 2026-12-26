@@ -91,7 +91,9 @@ static int shine_row(const Dial *d, int py)
     int fade = 256-(py+d->centre)*371/(d->centre*2);
     return fade > 0 ? d->shine*fade/255 : 0;
 }
-static int shine_at(const Dial *d, int row, int px, int py)
+/* Not split or inlined: far from the loop that calls it for every pixel, it
+   can evict that loop from the 68080's instruction cache (hands +40 %). */
+static __attribute__((noinline)) int shine_at(const Dial *d, int row, int px, int py)
 {
     return row ? row*(256-cover(inside(px-d->shine_x,py-d->shine_y,d->shine_radius)))/256 : 0;
 }
@@ -109,24 +111,21 @@ static void dab(unsigned char *p, const unsigned char *colour, int part, int whi
     for (c = 0; c < 3; ++c) p[c] = (unsigned char)mix(p[c],mix(colour[c],255,white),part);
 }
 
-/* A blade narrows from here on, 1/100 of its length. */
-enum { KNEE = 55 };
-
 /* Paint a stroke moved by (move_x, move_y) (1/16 px) in a colour under the
    reflection: opacity 0..256, edges soft over soft (1/256 px; 128 is plain
    antialiasing). Only the opaque disc is painted. A blade has a narrower tip,
-   narrow (1/256 px) less to each side, and its right half (seen from the
+   narrow (1/256 px) less to each side, from knee (1/100 of its length) on, and its right half (seen from the
    centre) in another colour: other is NULL and narrow 0 for a plain stroke. */
 static void paint_blade(const Dial *d, const Stroke *s, int angle, int move_x, int move_y,
-    const unsigned char *colour, const unsigned char *other, int narrow, int opacity, int soft)
+    const unsigned char *colour, const unsigned char *other, int narrow, int knee, int opacity, int soft)
 {
     int sine_a = dock_clock_sin(angle), cosine_a = dock_clock_sin(angle+180);
     int n = d->image->width, centre_x = d->centre+move_x, centre_y = d->centre+move_y;
     int half = s->half*d->radius/16, from = s->from*d->radius/16, to = s->to*d->radius/16;
-    int reach, most, steep, across_half, knee, ax, ay, bx, by, left, right, top, bottom, y;
+    int reach, most, steep, across_half, ax, ay, bx, by, left, right, top, bottom, y;
     if (half < s->least) half = s->least;
     reach = half+soft;
-    knee = to*KNEE/100;
+    knee = to*knee/100;
     /* A stroke thinner than its edges never covers a whole pixel. */
     most = half >= soft ? 256 : 256*half/soft;
     ax = centre_x*16+from*sine_a/16384; bx = centre_x*16+to*sine_a/16384;
@@ -176,11 +175,12 @@ static void paint_blade(const Dial *d, const Stroke *s, int angle, int move_x, i
 static void paint(const Dial *d, const Stroke *s, int angle, int move_x, int move_y,
     const unsigned char *colour, int opacity, int soft)
 {
-    paint_blade(d,s,angle,move_x,move_y,colour,NULL,0,opacity,soft);
+    paint_blade(d,s,angle,move_x,move_y,colour,NULL,0,0,opacity,soft);
 }
 
 /* The dial's parts. Fractions of the image's side are out of 1000, of the
    radius out of 256. */
+static const unsigned char rim_dark[3] = {8,8,16}, rim_light[3] = {222,225,232};
 static const unsigned char black[3] = {0,0,0}, white[3] = {255,255,255};
 
 /* How far inside the dial's outline a point is, in 1/256 px; inset: the same
@@ -239,11 +239,11 @@ static int is_light(const unsigned char *colour, int least)
 }
 
 /* Blocks: up left, up right, down right, down left. */
-static const unsigned char block[4][3] = {{246,176,66}, {239,111,74}, {142,59,118}, {59,58,120}};
+static const unsigned char block[4][3] = {{25,195,201}, {255,61,139}, {255,210,31}, {59,91,219}};
 
 static int has_blocks(const DockClockFace *face)
 {
-    return face->picture == DOCK_CLOCK_SUNSET;
+    return face->picture == DOCK_CLOCK_BLOCKS;
 }
 
 /* The softness of a shadow close to the plate, in 1/256 px. */
@@ -271,6 +271,14 @@ static const unsigned char glyph_6[] = {10,17, 60,25, 52,13, 39,10, 25,15, 16,30
     61,77, 63,65, 57,53, 45,46, 32,47, 21,54, 15,65, 0,0};
 static const unsigned char glyph_9[] = {10,17, 16,75, 24,87, 37,90, 51,85, 60,70, 63,50, 61,30, 53,16, 39,10, 25,13,
     15,23, 13,35, 19,47, 31,54, 44,53, 55,46, 61,35, 0,0};
+static const unsigned char glyph_0[] = {10,15, 38,10, 25,13, 17,24, 13,40, 13,60, 17,76, 25,87, 38,90, 51,87, 59,76,
+    63,60, 63,40, 59,24, 51,13, 38,10, 0,0};
+static const unsigned char glyph_4[] = {10,4, 48,90, 48,10, 11,67, 66,67, 0,0};
+static const unsigned char glyph_5[] = {10,12, 59,10, 22,10, 17,47, 27,39, 40,37, 53,42, 62,54, 62,70, 54,84, 40,90, 26,88,
+    14,77, 0,0};
+static const unsigned char glyph_7[] = {10,5, 13,10, 62,10, 45,38, 35,64, 30,90, 0,0};
+static const unsigned char glyph_8[] = {10,11, 38,10, 24,13, 16,22, 16,33, 24,43, 38,47, 52,43, 60,33, 60,22, 52,13, 38,10,
+    10,11, 38,47, 22,52, 13,62, 13,74, 22,86, 38,90, 54,86, 63,74, 63,62, 54,52, 38,47, 0,0};
 /* The Roman ones have serifs, and thick and thin strokes. */
 static const unsigned char glyph_i[] = {10,2, 25,8, 25,92, 4,2, 8,4, 42,4, 4,2, 8,96, 42,96, 0,0};
 static const unsigned char glyph_v[] = {10,2, 20,8, 50,90, 5,2, 79,6, 51,92, 4,2, 4,4, 37,4, 4,2, 65,4, 94,4, 0,0};
@@ -279,16 +287,18 @@ static const unsigned char glyph_x[] = {10,2, 21,8, 77,92, 5,2, 77,6, 21,94, 4,2
 
 typedef struct { char letter; unsigned char advance; const unsigned char *lines; } Glyph;
 static const Glyph glyphs[] = {
-    {'1',66,glyph_1}, {'2',76,glyph_2}, {'3',76,glyph_3}, {'6',76,glyph_6}, {'9',76,glyph_9},
+    {'0',76,glyph_0}, {'1',66,glyph_1}, {'2',76,glyph_2}, {'3',76,glyph_3}, {'4',76,glyph_4}, {'5',76,glyph_5},
+    {'6',76,glyph_6}, {'7',76,glyph_7}, {'8',76,glyph_8}, {'9',76,glyph_9},
     {'I',50,glyph_i}, {'V',98,glyph_v}, {'X',98,glyph_x}
 };
 
 /* A segment of a numeral, in 1/32 px from the numeral's centre. */
 typedef struct { int x, y, dx, dy, length2, half; } Segment;
-enum { SEGMENT_MAX = 24 }; /* 6 and 9 have 16, the most */
+enum { SEGMENT_MAX = 24 }; /* 8 has 20, the most */
 
-/* The segments of a text cap high (1/32 px), centred by its bounding box. */
-static int numeral_segments(Segment *out, const char *text, int cap)
+/* The segments of a text cap high (1/32 px), centred by its bounding box, its
+   lines weight/100 as thick as the glyphs say. */
+static int numeral_segments(Segment *out, const char *text, int cap, int weight)
 {
     int count = 0, pen = 0, low = 1<<20, high = 0, i;
     for (; *text; ++text) {
@@ -296,7 +306,7 @@ static int numeral_segments(Segment *out, const char *text, int cap)
         const unsigned char *p;
         while (g->letter != *text) ++g;
         for (p = g->lines; p[1]; p += 2+2*p[1]) {
-            int half = p[0]*cap/100;
+            int half = p[0]*cap/100*weight/100;
             for (i = 0; i < p[1]; ++i) {
                 int x = (pen+p[2+2*i])*cap/100, y = (p[3+2*i]-50)*cap/100;
                 if (x-half < low) low = x-half;
@@ -356,23 +366,8 @@ static void paint_numeral(const Dial *d, const Segment *s, int count, int x, int
    Round plates: as if the plate ended at 218. */
 static const Stroke round_quarter = {164,199,13,300}, round_hour = {182,200,8,230}, round_minute = {207,213,2,110};
 static const Stroke hour_lume = {188,208,6,220}, hour_stud = {203,203,9,250};
-/* In a frame the marks follow its inner edge all the way round: as if their
-   ends were at 0, a narrow gap from it. */
-static const Stroke square_quarter = {-46,0,11,280}, square_hour = {-26,0,6,190}, square_minute = {0,0,3,140};
 /* On blocks: a circle of batons. */
 static const Stroke block_quarter = {154,200,12,250}, block_hour = {174,200,8,190}, block_minute = {197,201,3,110};
-
-/* How far out along an angle the plate goes, in 1/256 of the radius. */
-static int plate_reach(const Dial *d, int angle)
-{
-    int low = 128, high = 384, frame = d->frame;
-    while (high-low > 1) {
-        int middle = (low+high)/2, away = middle*d->radius/256;
-        if (inside_dial(d,away*dock_clock_sin(angle)/16384,-away*dock_clock_sin(angle+180)/16384,frame) >= 0) low = middle;
-        else high = middle;
-    }
-    return low;
-}
 
 /* Makes a baton stand up: one side lit, the other in shade, and on the
    quarters an inlay of the accent. Each comes with the size, from nothing. */
@@ -407,31 +402,32 @@ static void paint_marks(const Dial *d, const DockClockFace *face)
     /* A small roman dial has bars at three and nine: numerals would touch
        the hands. They are gone before the numerals come. */
     int side = roman ? detail(d,19) : 256, bars = dock_clamp(256-side*2,0,256);
-    /* A round dial has all its hours at rest, the night sky no marks at all. */
-    int quarters = face->picture == DOCK_CLOCK_NIGHT ? detail(d,20) : 256;
-    int hours = d->shape ? detail(d,20) : 256, minutes = detail(d,23)*160/256;
-    const Stroke *quarter = blocks ? &block_quarter : d->shape ? &square_quarter : &round_quarter;
-    const Stroke *hour = blocks ? &block_hour : d->shape ? &square_hour : roman ? &hour_stud : numerals ? &hour_lume : &round_hour;
-    const Stroke *minute = blocks ? &block_minute : d->shape ? &square_minute : &round_minute;
+    /* A round dial has all its hours at rest. */
+    int hours = blocks ? detail(d,20) : 256, minutes = detail(d,23)*160/256;
+    const Stroke *quarter = blocks ? &block_quarter : &round_quarter;
+    const Stroke *hour = blocks ? &block_hour : roman ? &hour_stud : numerals ? &hour_lume : &round_hour;
+    const Stroke *minute = blocks ? &block_minute : &round_minute;
     /* All shadows first: none falls on a mark. */
     for (pass = 0; pass < 2; ++pass) {
         for (i = 0; i < 60; ++i) {
             Stroke s = i%5 ? *minute : i%15 ? *hour : *quarter;
-            int opacity = i%5 ? minutes : i%15 ? hours : !numerals ? quarters : i%30 ? bars : 0;
-            const unsigned char *mark = face->marks == DOCK_CLOCK_DIGITS && !(i%5) ? face->inlay : face->mark;
+            int opacity = i%5 ? minutes : i%15 ? hours : !numerals ? 256 : i%30 ? bars : 0;
+            const unsigned char *mark = face->marks == DOCK_CLOCK_DIGITS && !(i%5) ? face->inlay : blocks && i%5 ? rim_dark : face->mark;
             if (!opacity) continue;
-            if (!d->shape) { s.from += 38-face->ring; s.to += 38-face->ring; }
-            else if (!blocks) {
-                /* The minutes keep a little farther from the frame: small and
-                   gold too, they would merge with it. */
-                int end = plate_reach(d,i*12)-(i%5 ? 17 : 9)-s.half;
-                s.from += (short)end; s.to += (short)end;
-            }
+            if (!blocks) { s.from += 38-face->ring; s.to += 38-face->ring; }
             if (pass) {
                 paint(d,&s,i*12,0,0,mark,opacity,128);
                 if (!(i%5))
-                    raise_baton(d,&s,i*12,mark,i%15 == 0 || face->marks == DOCK_CLOCK_DIGITS ? face->inlay : NULL,opacity);
-            } else if (!(i%5)) shadow(d,&s,i*12,14,120*opacity/256);
+                    raise_baton(d,&s,i*12,mark,!blocks && (i%15 == 0 || face->marks == DOCK_CLOCK_DIGITS) ? face->inlay : NULL,opacity);
+            } else {
+                if (!(i%5)) shadow(d,&s,i*12,14,120*opacity/256);
+                if (blocks && !(i%5)) {
+                    /* White reads on all four colours with a dark outline;
+                       the minutes, too small for one, are dark dots. */
+                    s.half += 5; s.least += 110;
+                    paint(d,&s,i*12,0,0,rim_dark,opacity*200/256,128);
+                }
+            }
         }
         for (i = 0; i < 4 && numerals; ++i) {
             Segment segments[SEGMENT_MAX];
@@ -441,7 +437,7 @@ static void paint_marks(const Dial *d, const DockClockFace *face)
             int shown = i%2 ? dock_clamp(side*2-256,0,256) : 256;
             int away = d->radius*(roman ? 61 : 67)/100;
             int x = away*dock_clock_sin(i*180)/16384, y = -away*dock_clock_sin(i*180+180)/16384;
-            count = numeral_segments(segments,text[roman][i],cap);
+            count = numeral_segments(segments,text[roman][i],cap,100);
             if (pass) {
                 /* Applied: a lit edge up left, a shaded one down right. */
                 int edge = d->radius/64+2, relief = detail(d,23)*shown/256;
@@ -456,17 +452,18 @@ static void paint_marks(const Dial *d, const DockClockFace *face)
 
 /* The hands have a rim that parts them from anything behind: dark round light
    hands, light round dark ones. On dark and coloured grounds they are blades
-   with a ridge, one side of it lit and the other in shade. Dark hands would
-   turn grey that way, and on the ball's checks a blade gets lost: those stay
-   flat. */
+   with a ridge, one side of it lit and the other in shade, a dark one's only
+   faintly lit: it would turn grey. On the light dials, and the ball's checks,
+   where a blade gets lost, they stay flat. */
 enum { HAND_RIM = 8 };
+/* Blades narrow from here on, 1/100 of their length. */
+enum { KNEE = 55 };
 
 static int has_blades(const DockClockFace *face)
 {
-    return face->picture == DOCK_CLOCK_NIGHT || face->picture == DOCK_CLOCK_SUNSET || face->picture == DOCK_CLOCK_TRACK;
+    return face->picture == DOCK_CLOCK_BLOCKS || face->picture == DOCK_CLOCK_TRACK;
 }
 
-static const unsigned char rim_dark[3] = {8,8,16}, rim_light[3] = {222,225,232};
 
 static const unsigned char *rim_colour(const DockClockFace *face)
 {
@@ -694,34 +691,6 @@ static int rays(int px, int py, int *twice)
     return 2*c*c/256-256;
 }
 
-/* The full moon at a point of its disc, 1/256 of its radius from its middle:
-   grey, darker towards the limb, with its seas; its bright craters come with
-   the size. */
-static void moon_colour(int u, int v, int fine, int colour[3])
-{
-    static const unsigned char light[3] = {250,250,246}, sea[3] = {66,74,98}, bright[3] = {255,255,255}, floor[3] = {80,86,104};
-    /* Across, down, half as wide, half as high, 1/100 of the radius. */
-    static const signed char seas[6][4] = {{-30,-38,36,24},{-56,2,20,36},{-34,34,24,13},{20,-34,24,17},{38,-8,22,17},{56,18,11,18}};
-    static const signed char crater[4][3] = {{6,64,17},{-62,-22,13},{58,-42,13},{48,50,12}};
-    int away = u*u+v*v, facing, dark = 0, i;
-    facing = (197*(away < 65536 ? square_root(65536-away) : 0)-115*(u+v))/256;
-    facing = 100+dock_clamp(facing*9/8,0,256)*156/256;
-    for (i = 0; i < 6; ++i) {
-        int x = (u-seas[i][0]*256/100)*100/seas[i][2], y = (v-seas[i][1]*256/100)*100/seas[i][3], in;
-        if (abs(x) > 400 || abs(y) > 400) continue;
-        in = dock_clamp((128000-x*x-y*y)/440,0,256); /* soft shores, and they flow together */
-        dark += in-dark*in/256;
-    }
-    for (i = 0; i < 3; ++i) colour[i] = mix(light[i]*facing/256,sea[i]*facing/256,dark*(190+fine*50/256)/256);
-    for (i = 0; i < 4 && fine; ++i) {
-        /* A light rim round a dark floor. */
-        int x = u-crater[i][0]*256/100, y = v-crater[i][1]*256/100, size = crater[i][2]*256/100;
-        int near = (x*x+y*y)*256/(size*size);
-        lay(colour,bright,dock_clamp((300-near)*2,0,256)*fine/256*facing/256);
-        lay(colour,floor,dock_clamp((130-near)*3,0,256)*fine/256*220/256);
-    }
-}
-
 /* What is on a plate, at a point of it. Texture comes with the size, from
    nothing: a small dial is plain. */
 static void picture_colour(const Dial *d, int picture, int px, int py, int colour[3])
@@ -748,34 +717,7 @@ static void picture_colour(const Dial *d, int picture, int px, int py, int colou
         lay(colour,glow,soft_cover(inside(px,py,r*70/100),r*8));
         i = 256-(py+d->centre)*371/(d->centre*2);
         if (i > 0) lay(colour,glass,(256-cover(inside(px-d->shine_x,py-d->shine_y,d->shine_radius)))*i/256*150/256);
-    } else if (picture == DOCK_CLOCK_NIGHT) {
-        /* A full moon with its glow over two ranges of mountains. */
-        static const unsigned char dusk[3] = {38,52,112}, haze[3] = {96,86,150};
-        static const unsigned char halo[3] = {190,205,255};
-        static const unsigned char range[2][3] = {{40,40,88},{16,18,48}};
-        /* Peaks and valleys, across and down, in 1/100 of the radius. */
-        static const signed char ridge[2][5][2] = {
-            {{-101,48},{-56,20},{-20,44},{24,12},{101,56}}, {{-101,68},{-40,40},{4,66},{52,44},{101,72}}};
-        int down = dock_clamp((py+r)*128/r,0,256), mx = px-r*36/100, my = py+r*34/100, size = r*26/100, disc, moon[3];
-        for (i = 0; i < 3; ++i) colour[i] = down < 154 ? mix(10+(i > 0)*4+(i > 1)*30,dusk[i],down*256/154) : mix(dusk[i],haze[i],(down-154)*256/102);
-        lay(colour,halo,soft_cover(inside(mx,my,size*12/10),size*10)*150/256);
-        disc = cover(inside(mx,my,size));
-        if (disc) {
-            moon_colour(mx*256/size,my*256/size,fine,moon);
-            for (i = 0; i < 3; ++i) colour[i] = mix(colour[i],moon[i],disc);
-        }
-        for (i = 0; i < 2; ++i) {
-            int k = 0, left, wide, rise, top, part;
-            while (k < 3 && px*100 >= ridge[i][k+1][0]*r) ++k;
-            left = ridge[i][k][0]; wide = ridge[i][k+1][0]-left; rise = ridge[i][k+1][1]-ridge[i][k][1];
-            top = r*ridge[i][k][1]/100+(px-r*left/100)*rise/wide;
-            part = cover((py-top)*14);
-            if (!part) continue;
-            lay(colour,range[i],part);
-            /* Moonlight on the ridges, most on the slopes that face it. */
-            shade(colour,-cover((top+r/24-py)*14)*part/256*fine/256*((rise < 0) == (left > 20) ? 80 : 36)/256);
-        }
-    } else if (picture == DOCK_CLOCK_SUNSET) {
+    } else if (picture == DOCK_CLOCK_BLOCKS) {
         int right = cover(px*16), low = cover(py*16);
         for (i = 0; i < 3; ++i)
             colour[i] = mix(mix(block[0][i],block[1][i],right),mix(block[3][i],block[2][i],right),low);
@@ -785,17 +727,6 @@ static void picture_colour(const Dial *d, int picture, int px, int py, int colou
 /* Ordered dither for RGB565, which truncates: 0..7, half of it for green. */
 static const unsigned char dither[4][4] = {{0,4,1,5},{6,2,7,3},{1,5,0,4},{7,3,6,2}};
 
-/* A thin gold frame, lit from above: bright along its top edge, dark along
-   the bottom one. */
-static void frame_colour(const Dial *d, const DockClockFace *face, int px, int py, int colour[3])
-{
-    static const unsigned char lit[3] = {255,248,214}, dark[3] = {62,40,14};
-    int r = d->radius, edge = r*36/1000+1, fall = dock_clamp((py+r)*128/r,0,256), c;
-    for (c = 0; c < 3; ++c) colour[c] = mix(face->rim[0][c],face->rim[1][c],fall);
-    lay(colour,lit,256-cover(inside_dial(d,px,py-edge,0)));
-    lay(colour,dark,256-cover(inside_dial(d,px,py+edge,0)));
-}
-
 /* The colour of the lit ring or the recessed plate at a point of the dial.
    row: shine_row there. */
 static void ring_and_plate(const Dial *d, const DockClockFace *face, int px, int py, int row, int colour[3])
@@ -803,7 +734,7 @@ static void ring_and_plate(const Dial *d, const DockClockFace *face, int px, int
     int n = d->image->width, r = d->radius, ring = r-r*(256-face->ring)/256;
     int bevel = r-r*(256-(face->ring*141+128)/256)/256;
     int inner_x = n*16*12/1000, inner_y = n*16*35/1000, inner_soft = n*256*4/100;
-    int light = has_blocks(face) ? 52 : 14;
+    int light = has_blocks(face) ? 36 : 14;
     int on_plate = cover(inside_dial(d,px,py,ring)), c;
     /* 0..256 down the gradients; 217/256 of it over the image. */
     int bend = dock_clamp(128+(px+py)*181/256*217/(16*n),0,256);
@@ -815,7 +746,7 @@ static void ring_and_plate(const Dial *d, const DockClockFace *face, int px, int
     recess = recess > 0 ? recess*140/255 : 0;
     for (c = 0; c < 3; ++c) ground[c] = mix(face->plate[0][c],face->plate[1][c],fall);
     picture_colour(d,face->picture,px,py,ground);
-    if (face->picture >= DOCK_CLOCK_NIGHT) {
+    if (has_blocks(face)) {
         /* Domed: lighter towards the light, darker away from it. */
         for (c = 0; c < 3; ++c) ground[c] = mix(mix(ground[c],255,(256-bend)*light/256),0,bend*36/256);
     }
@@ -824,7 +755,6 @@ static void ring_and_plate(const Dial *d, const DockClockFace *face, int px, int
         ground[c] = mix(mix(ground[c],0,recess),255,white);
         colour[c] = mix(mix(from,to,bend),mix(to,from,bend),turned);
     }
-    if (face->picture == DOCK_CLOCK_NIGHT && on_plate < 256) frame_colour(d,face,px,py,colour);
     for (c = 0; c < 3; ++c) colour[c] = mix(colour[c],ground[c],on_plate);
 }
 
@@ -892,17 +822,145 @@ static void ball_colour(const Dial *d, const DockClockFace *face, int px, int py
     }
 }
 
-/* Stars round the moon, once there is room. */
-static void paint_stars(const Dial *d)
+/* Light in the dark: a colour's halo round a stroke, soft in 1/1000 of the
+   image. Its own edges are painted over it, crisp. */
+static void bloom(const Dial *d, const Stroke *s, int angle, const unsigned char *colour, int wide, int opacity)
 {
-    static const signed char star[][3] = { /* across, down, 1/100 of the radius; opacity */
-        {-72,-66,60},{-44,-58,80},{-70,-14,64},{-22,-46,72},{8,-74,64},{-8,-30,54},{68,-72,76},{76,-22,56},
-        {-28,-8,60}};
-    static const unsigned char white[3] = {236,240,255};
-    const Stroke dot = {0,0,3,130};
-    int r = d->radius, few = detail(d,23), i;
-    for (i = 0; few && i < (int)(sizeof(star)/sizeof(*star)); ++i)
-        paint(d,&dot,0,r*star[i][0]/100,r*star[i][1]/100,white,few*star[i][2]/120,128);
+    Stroke halo = *s;
+    int soft = d->image->width*256*wide/1000;
+    halo.half = 0; halo.least = (short)soft;
+    paint(d,&halo,angle,0,0,colour,opacity,soft);
+}
+
+/* A numeral as in paint_numeral, all its lines equally thick, with its halo:
+   both from one distance, to its nearest line. */
+static void paint_lit_numeral(const Dial *d, const Segment *s, int count, int x, int y,
+    const unsigned char *colour, int opacity)
+{
+    /* In 1/32 px, as the segments. */
+    int n = d->image->width, soft = n*32*42/1000, half = s->half, far = half+soft, wide = 0, tall = 0;
+    int left, right, top, bottom, i, col, line;
+    x += d->centre; y += d->centre;
+    for (i = 0; i < count; ++i) {
+        int a = abs(s[i].x), b = abs(s[i].x+s[i].dx);
+        if ((a > b ? a : b) > wide) wide = a > b ? a : b;
+        a = abs(s[i].y); b = abs(s[i].y+s[i].dy);
+        if ((a > b ? a : b) > tall) tall = a > b ? a : b;
+    }
+    wide = (wide+far)/2; tall = (tall+far)/2;
+    left = dock_clamp((x-wide)/16,0,n-1); right = dock_clamp((x+wide)/16,0,n-1);
+    top = dock_clamp((y-tall)/16,0,n-1); bottom = dock_clamp((y+tall)/16,0,n-1);
+    for (line = top; line <= bottom; ++line) {
+        int py = (line*16+8-y)*2;
+        unsigned char *p = d->image->pixels+((size_t)line*n+left)*4;
+        for (col = left; col <= right; ++col, p += 4) {
+            int px = (col*16+8-x)*2, nearest = far*far, part, halo;
+            if (p[3] != 255) continue;
+            for (i = 0; i < count; ++i) {
+                int ax = px-s[i].x, ay = py-s[i].y, along = ax*s[i].dx+ay*s[i].dy, away;
+                if (along >= s[i].length2) { ax -= s[i].dx; ay -= s[i].dy; }
+                else if (along > 0) {
+                    along /= s[i].length2/256+1;
+                    ax -= s[i].dx*along/256; ay -= s[i].dy*along/256;
+                }
+                away = ax*ax+ay*ay;
+                if (away < nearest) nearest = away;
+            }
+            if (nearest >= far*far) continue;
+            nearest = square_root(nearest);
+            part = dock_clamp((half-nearest)*8+128,0,256);
+            /* Squared: light falls off fast, and has no edge. */
+            halo = (far-nearest)*256/far;
+            if (part < 256) dab(p,colour,halo*halo/256*160/256*opacity/256,0);
+            if (part) dab(p,colour,part*opacity/256,0);
+        }
+    }
+}
+
+/* A glowing needle, narrower all the way from its round butt to a tip that
+   keeps a pixel to be seen by; hot inside. */
+static void paint_needle(const Dial *d, const DockClockFace *face, const Stroke *s, int angle)
+{
+    int half = s->half*d->radius/16, narrow;
+    Stroke core = *s;
+    if (half < s->least) half = s->least;
+    narrow = half*60/100 < half-130 ? half*60/100 : half-130;
+    paint_blade(d,s,angle,0,0,face->hand,NULL,narrow,0,256,128);
+    core.half = 0; core.least = (short)(half*45/100); core.from = 0; core.to = (short)(s->to*92/100);
+    paint_blade(d,&core,angle,0,0,face->inlay,NULL,core.least*50/100,0,256,half*55/100 > 128 ? half*55/100 : 128);
+}
+
+/* How brightly the hours are lit, 0..256, by their half-degrees from the hour
+   hand: the nearest fully, its neighbours by 45 %, the next by 12 %. */
+static int hour_light(int away)
+{
+    return away <= 20 ? 256 : away <= 60 ? 256-(away-20)*141/40 : 115-(away-60)*84/60 > 8 ? 115-(away-60)*84/60 : 8;
+}
+
+/* An instrument at night: only what the hands point at is lit. The hours
+   nearest the hour hand and the minutes round the minute hand fade outwards.
+   All of it moves with the time, so it is drawn with the hands. */
+static void paint_panel(const Dial *d, const DockClockFace *face, int hour, int minute)
+{
+    static const char *const text[12] = {"12","1","2","3","4","5","6","7","8","9","10","11"};
+    static const Stroke needle[2] = {{-22,128,16,280}, {-22,205,12,230}}, edge = {0,128,15,300};
+    static const Stroke hour_tick = {223,236,6,190}, dot = {230,230,5,170}, five = {216,236,4,160}, one = {225,238,2,100};
+    static const Stroke ring = {0,0,48,400}, hole = {0,0,41,300};
+    static const unsigned char warm[3] = {176,84,44}, dark[3] = {12,5,4};
+    int angle[2], cap = dock_clamp(150+d->radius*18/100,192,1024), numerals = detail(d,19), ones = detail(d,20);
+    int soft = d->image->width*256*13/1000, hour_lit[12], tick[12], pass, i;
+    angle[0] = (hour%12)*60+minute; angle[1] = minute*12;
+    for (i = 0; i < 12; ++i) {
+        /* Half-degrees from the hour hand: five are within 75 degrees. */
+        int turn = (i*60-angle[0]+1080)%720-360, minutes = abs((i*5-minute+90)%60-30);
+        hour_lit[i] = turn > -150 && turn <= 150 ? hour_light(abs(turn)) : 0;
+        /* The two scales share this tick: the brighter one has it. */
+        tick[i] = minutes < 8 && 256-minutes*22 > hour_lit[i] ? 0 : hour_lit[i];
+    }
+    for (i = 0; i < 2; ++i) {
+        bloom(d,&needle[i],angle[i],face->hand,50,90);
+        bloom(d,&needle[i],angle[i],face->hand,22,130);
+    }
+    /* All halos first: none dulls an edge. */
+    for (pass = 0; pass < 2; ++pass) {
+        for (i = 0; i < 12; ++i) {
+            if (!tick[i]) continue;
+            if (pass) paint(d,&hour_tick,i*60,0,0,face->mark,tick[i],128);
+            else bloom(d,&hour_tick,i*60,face->mark,36,tick[i]*105/256);
+        }
+        for (i = -7; i <= 7; ++i) {
+            int at = minute+i+60, fades = 256-abs(i)*22;
+            if (at%5) {
+                if (pass && ones) paint(d,&one,at*12,0,0,face->hand,fades*ones/256,128);
+            } else if (!tick[at%60/5]) {
+                if (pass) paint(d,&five,at*12,0,0,face->hand,fades,128);
+                else bloom(d,&five,at*12,face->hand,36,fades*115/256);
+            }
+        }
+        for (i = 0; i < 12 && !pass && numerals; ++i) {
+            Segment segments[SEGMENT_MAX];
+            int away = d->radius*67/100, count;
+            if (!hour_lit[i]) continue;
+            count = numeral_segments(segments,text[i],cap,76);
+            paint_lit_numeral(d,segments,count,away*dock_clock_sin(i*60)/16384,-away*dock_clock_sin(i*60+180)/16384,
+                face->mark,hour_lit[i]*numerals/256);
+        }
+    }
+    /* A dot between two hours, unless the minutes are there. */
+    for (i = 0; i < 12 && ones; ++i) {
+        int away = abs((i*60+30-angle[0]+1080)%720-360);
+        if (away < 150 && abs((i*10+5-minute*2+180)%120-60) >= 18)
+            paint(d,&dot,i*60+30,0,0,face->mark,hour_light(away)*ones/256,128);
+    }
+    /* The hub: a dark hole in a ring that the needles light. */
+    if (soft < 128) soft = 128;
+    paint(d,&ring,0,0,0,warm,numerals*170/256,soft);
+    paint(d,&hole,0,0,0,dark,numerals*230/256,soft);
+    paint_needle(d,face,&needle[0],angle[0]);
+    /* A thin dark edge parts the minute hand from an hour hand below it. */
+    if (abs((angle[1]-angle[0]+1080)%720-360) < 50)
+        paint_blade(d,&edge,angle[1],0,0,rim_dark,NULL,edge.least*60/100,0,150,128);
+    paint_needle(d,face,&needle[1],angle[1]);
 }
 
 void dock_clock_dial(const DockClockFace *face, DockImage *image, const DockSettings *s)
@@ -939,7 +997,6 @@ void dock_clock_dial(const DockClockFace *face, DockImage *image, const DockSett
             if (!p[3]) p[0] = p[1] = p[2] = 0;
         }
     }
-    if (face->picture == DOCK_CLOCK_NIGHT) paint_stars(&d);
     if (face->marks < DOCK_CLOCK_NONE) paint_marks(&d,face);
 }
 
@@ -953,7 +1010,11 @@ void dock_clock_hands(const DockClockFace *face, DockImage *image, const DockSet
         paint_terminal(&d,face,s,hour,minute);
         return;
     }
-    /* Checks, blocks and mountains are busy enough, and the dark dial is
+    if (face->marks == DOCK_CLOCK_PANEL) {
+        paint_panel(&d,face,hour,minute);
+        return;
+    }
+    /* Checks and blocks are busy enough, and the dark dial is
        sleek. */
     if (face->picture != DOCK_CLOCK_SUNRAY && face->picture != DOCK_CLOCK_ENAMEL) {
         hand[0].half = 16; hand[0].least = has_blades(face) ? 280 : 256; hand[1].half = 12; hand[1].least = has_blades(face) ? 220 : 200;
@@ -969,7 +1030,7 @@ void dock_clock_hands(const DockClockFace *face, DockImage *image, const DockSet
        hand. A flat hand has no facets but, large, a line that makes it round. */
     contrast = 100+detail(&d,17)*156/256;
     for (c = 0; c < 3; ++c) {
-        lit[c] = (unsigned char)mix(face->hand[c],255,blades ? 110*contrast/256 : 90);
+        lit[c] = (unsigned char)mix(face->hand[c],255,blades ? (light ? 110 : 44)*contrast/256 : 90);
         shaded[c] = (unsigned char)mix(face->hand[c],0,blades ? 120*contrast/256 : 70);
     }
     for (i = 0; i < 2; ++i) {
@@ -979,15 +1040,15 @@ void dock_clock_hands(const DockClockFace *face, DockImage *image, const DockSet
     }
     /* One rim round both. */
     for (i = 0; i < 2; ++i)
-        paint_blade(&d,&rim[i],angle[i],n*16*36*6/10000,n*16*36/1000,black,NULL,narrow[i],150*256/255,shadow_soft(&d));
-    for (i = 0; i < 2; ++i) paint_blade(&d,&rim[i],angle[i],0,0,rim_colour(face),NULL,narrow[i],256,128);
+        paint_blade(&d,&rim[i],angle[i],n*16*36*6/10000,n*16*36/1000,black,NULL,narrow[i],KNEE,150*256/255,shadow_soft(&d));
+    for (i = 0; i < 2; ++i) paint_blade(&d,&rim[i],angle[i],0,0,rim_colour(face),NULL,narrow[i],KNEE,256,128);
     for (i = 0; i < 2 && blades; ++i) {
         /* The light comes from up left: which side of the ridge faces it? */
         int right = dock_clock_sin(angle[i])+dock_clock_sin(angle[i]+180) < 0;
         Stroke ridge = {0,0,1,70};
-        paint_blade(&d,&hand[i],angle[i],0,0,right ? shaded : lit,right ? lit : shaded,narrow[i],256,128);
+        paint_blade(&d,&hand[i],angle[i],0,0,right ? shaded : lit,right ? lit : shaded,narrow[i],KNEE,256,128);
         ridge.to = hand[i].to;
-        if (detail(&d,26)) paint(&d,&ridge,angle[i],0,0,white,detail(&d,26)*200/256,128);
+        if (detail(&d,26)) paint(&d,&ridge,angle[i],0,0,white,detail(&d,26)*(light ? 200 : 60)/256,128);
     }
     for (i = 0; i < 2 && !blades; ++i) paint(&d,&hand[i],angle[i],0,0,face->hand,256,128);
     for (i = 0; i < 2 && !blades && detail(&d,31); ++i) {
@@ -1004,17 +1065,21 @@ void dock_clock_second(const DockClockFace *face, DockImage *image, const DockSe
     static const Stroke cap = {0,0,25,390}, eye = {0,0,12,200};
     const unsigned char *edge;
     Dial d = make_dial(face,image,s);
+    int panel;
     if (face->marks == DOCK_CLOCK_TERMINAL) return;
+    panel = face->marks == DOCK_CLOCK_PANEL;
     /* A light second hand has a dark rim even beside dark hands. */
-    edge = is_light(face->second,768) ? rim_dark : rim_colour(face);
+    edge = panel || is_light(face->second,768) ? rim_dark : rim_colour(face);
     if (second >= 0) {
         Stroke hand = {0,0,6,190}, rim;
+        if (panel) hand.from = -40;
         hand.to = (short)(has_blocks(face) ? 189 : 256-face->ring-HAND_RIM-hand.half);
         rim = rim_of(&hand);
         shadow(&d,&rim,second*12,42,120);
         paint(&d,&rim,second*12,0,0,edge,256,128);
         paint(&d,&hand,second*12,0,0,face->second,256,128);
     }
+    if (panel) return; /* its needles meet without one */
     /* Over blades a raised cap: its shadow, a lit edge up left and a shaded one. */
     if (has_blades(face)) shadow(&d,&cap,0,22,150*detail(&d,17)/256);
     paint(&d,&cap,0,0,0,face->second,256,128);
@@ -1052,12 +1117,12 @@ const DockClockFace dock_clock_faces[] = {
     {"terminal","Terminal",{{0,196,18},{0,44,4}},{{0,16,2},{0,16,2}},
         {0,132,12},{0,210,20},{0,0,0},20,DOCK_CLOCK_TERMINAL,0,
         DOCK_CLOCK_SQUARE,DOCK_CLOCK_GLASS,{0,0,0}},
-    {"midnight","Midnight",{{250,222,150},{98,70,34}},{{10,14,44},{96,86,150}},
-        {255,224,150},{255,236,190},{255,190,80},22,DOCK_CLOCK_LINES,40,
-        DOCK_CLOCK_TILE,DOCK_CLOCK_NIGHT,{255,250,225}},
-    {"blocks-sunset","Blocks Sunset",{{116,104,160},{18,14,32}},{{0,0,0},{0,0,0}},
-        {250,246,236},{251,246,234},{246,176,66},34,DOCK_CLOCK_LINES,60,
-        DOCK_CLOCK_TILE,DOCK_CLOCK_SUNSET,{246,176,66}}
+    {"midnight","Night Panel",{{46,48,52},{20,21,23}},{{7,8,8},{3,4,4}},
+        {54,228,88},{255,106,0},{255,200,96},9,DOCK_CLOCK_PANEL,0,
+        DOCK_CLOCK_ROUND,DOCK_CLOCK_PLAIN,{255,208,64}},
+    {"blocks-sunset","Blocks Pop",{{255,255,255},{186,188,206}},{{0,0,0},{0,0,0}},
+        {255,255,255},{23,23,31},{255,255,255},34,DOCK_CLOCK_LINES,60,
+        DOCK_CLOCK_TILE,DOCK_CLOCK_BLOCKS,{255,255,255}}
 };
 const int dock_clock_face_count = (int)(sizeof(dock_clock_faces)/sizeof(*dock_clock_faces));
 

@@ -56,8 +56,8 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   soft control tone, never pure white. A rim, dark round
   light hands and light round dark ones, parts them from what is behind. The
   minute hand reaches the plate's edge, the hour hand 0.62 of that from tip to
-  tip, so that they are told apart at once. No hand gets thicker. On Midnight, Dark
-  and Blocks Sunset they are tapered blades, one side of the ridge lit and the
+  tip, so that they are told apart at once. No hand gets thicker. On Dark and
+  Blocks Pop they are tapered blades, one side of the ridge lit and the
   other in shade, under a raised cap; elsewhere flat, for contrast. The second hand and the cap are each dial's one accent.
 - Detail grows with the icon and fades in, only where it can be seen. At
   rest: hands and bold marks; the round dials show all twelve hours, for four
@@ -75,14 +75,18 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   plates are smooth: fine texture reads as scratches or dirt. **Boing** is a
   bright, saturated red and white checkered ball, shaded from the top left, with slimmer
   hands parted from it by their rim and no marks.
-- The squares with soft corners: **Midnight** (a thin gold frame, bright
-  along the top and dark along the bottom; a realistic
-  grey full moon with a halo over two ranges of mountains; no marks at rest;
-  zoomed in, a few calm stars, and marks that follow the frame all the way
-  round with a narrow gap, the minutes' a little wider) and **Blocks Sunset** (four colours, softly domed, with an inlay of the accent in the
-  raised marks, which are all light). The owner's monitor lifts light tones:
-  the moon is bright against the sky, but its seas and limb are much darker, or
-  it turns into a flat disc.
+- **Night Panel** (key `midnight`): an instrument at night. Near-black, hardly
+  any bezel; only what the hands point at is lit. Five thin green numerals with
+  their ticks, and dots between, round the hour hand; orange minute ticks round
+  the minute hand. The hours fade steeply, 100, 45 and 12 %: the outermost are
+  barely visible, the owner's wish; judged as drawn, not as the monitor lifts it. Orange tapered needles,
+  hot inside, bloom the most; the hub is a dark hole in a warm ring. Halos lie
+  under crisp edges. At rest: needles and ticks only. What moves with the time
+  is drawn with the hands, so the dial is built once.
+- The square with soft corners: **Blocks
+  Pop** (turquoise, pink, yellow and blue, softly domed, in a glossy near-white
+  frame; dark hands with a light edge; every hour mark white with a dark
+  outline, which reads on all four; minutes are dark dots).
 - **Terminal** is a dark square with digits on whole pixels at rest and at
   full zoom, growing evenly between the two, hours over
   minutes, 24 hours, no seconds, a slashed zero, a soft glow, and a green

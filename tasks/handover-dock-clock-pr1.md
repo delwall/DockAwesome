@@ -30,8 +30,8 @@ D1-D15, the addendum E1-E9 (plan section 10: selectable faces, layers) and
 the addendum F1-F17 (section 11: faces as data, one painter). The
 smoked glass dial of D4 is gone. D16 was not built, as planned.
 
-Faces: Chrome (default), Pocket Watch, Dark (key `sport`), Boing, Terminal, Midnight,
-Blocks Sunset. Others were
+Faces: Chrome (default), Pocket Watch, Dark (key `sport`), Boing, Terminal, Night Panel (key `midnight`),
+Blocks Pop (key `blocks-sunset`). Others were
 removed at the owner's wish (F8-F10, F12-F15); their keys read as Chrome. To add
 one made of parts that exist: one row in `dock_clock_faces` (`src/dock_clock.c`), and its
 expected colours in `tests/test_clock.c`. Never change a key once released.
@@ -93,7 +93,7 @@ only the owner can see PiP.
 
 ## On the Amiga (ApolloOS)
 
-Build 628 is installed; the owner's preferences have the clock on, Terminal,
+Build 633 is installed; the owner's preferences have the clock on, Terminal,
 no second hand. A throwaway dock with all faces may be running from RAM:
 instead: quit it and start SYS:WBStartup/DockAwesome. After the next boot delete the files
 `SYS:WBStartup/Disabled/DockAwesome-locked-delete*` (older builds, up to 624).

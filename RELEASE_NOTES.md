@@ -9,7 +9,7 @@ Changes since 1.0. Checked so far on ApolloOS only.
   **Clock**; **Second hand** adds one. Both are off until you turn them on.
 - **Face** chooses between seven dials: Chrome, Pocket Watch, Dark, Boing
   (a checkered ball), Terminal (green 24-hour digits; it shows no seconds),
-  Midnight (a moon over mountains) and Blocks Sunset (four blocks of
+  Night Panel (instruments at night) and Blocks Pop (four blocks of
   colour).
 - A dial is clear at rest and gains finer marks and texture as the icon
   grows.

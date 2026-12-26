@@ -6267,3 +6267,28 @@ after it, from 625):
 | Terminal | 889 | 6946 | 4756 | 27060 |
 | Midnight | 1328 | 1810 | 7138 | 8568 |
 | Blocks Sunset | 985 | 1734 | 5243 | 7863 |
+
+## Night Panel and Blocks Pop (branch dock-clock, 2026-12-26)
+
+- [x] Plan F18. A warm moon for Midnight was built and dropped the same day.
+- [x] The other five faces are byte for byte the same (36, 68, 144 px).
+- [x] T15 (five hours lit, minutes within seven, a dark dial, needle lengths)
+      and T20 (twelve white outlined hours) are new.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round.
+- [x] Build 633 installed; the test dock with all seven runs from RAM:.
+- [ ] The owner looks at both on the monitor.
+
+68080, as above, build 632 (the final one, 633, only dims the outer hours):
+
+| | 32-64 px | minute | 72-144 px | minute |
+| --- | --- | --- | --- | --- |
+| Night Panel | 620 | 7022 | 3309 | 30969 |
+| Blocks Pop | 1000 | 1674 | 5306 | 7848 |
+
+The first Night Panel took 13.7 ms for a level's new minute at 32-64 px: its
+numerals' halos took a square root for every line and pixel. Numeral and halo
+now come from one distance.
+
+A build before it took 40 % longer for the hands of every face, with the same
+code: a helper called for each pixel had moved to where it plausibly evicts the
+loop from the instruction cache. It now stays beside the loop (`shine_at`).
