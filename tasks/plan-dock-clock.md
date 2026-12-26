@@ -1011,3 +1011,10 @@ have only their twelve marks at 36 px; Pocket Watch's four numerals, bars at
 rest, and both dials' rings come with the size (test T19). Boing's minute hand
 is 9 % shorter, its hour hand still 0.62 of it. Terminal's digits are four
 fifths as tall as wide (test T17).
+
+F20, 2026-12-26, the owner's wishes after build 636. A disc looks smaller than
+a square as wide, so the four round faces are 3.8 % larger and Midnight and
+Blocks Pop 2 % smaller; Terminal's panel keeps its size. The shadow of a disc
+fades faster towards the image's border, which is nearer now (test T23, every
+level of five docks). Terminal's digits are about 0.8 as wide as tall, as high
+as before, with thinner upright strokes and half as much gap again (T17).

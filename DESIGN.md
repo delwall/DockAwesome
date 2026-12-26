@@ -68,6 +68,9 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   shadow, gloss and cast shadows. Zoomed in, the hour marks become raised,
   with minute ticks between, and the plate gains a texture of its own; at rest it is
   plain. Boing and Terminal have this in their own form.
+- Sizes are balanced for the eye: a disc looks smaller than a square as wide,
+  so the round faces are 3.8 % larger and Midnight and Blocks Pop 2 % smaller.
+  No shadow may be cut off at the image's border.
 - The round faces: **Chrome** (default; a darker ring for the hours),
   **Pocket Watch** (gold numerals, a warm middle in a gold line). Their plates
   are smooth: fine texture reads as scratches or dirt. **Boing** is a
@@ -93,7 +96,8 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   owner's monitor lifts light tones.
 - **Terminal** is a dark square with digits on whole pixels at rest and at
   full zoom, growing evenly between the two, hours over
-  minutes, 24 hours, no seconds, digits four fifths as tall as wide, a slashed zero, a soft glow, and a green
+  minutes, 24 hours, no seconds, digits about 0.8 as wide as tall, as a classic
+  terminal's, a slashed zero, a soft glow, and a green
   bevel. Its greens
   are pure and saturated: hours (0,132,12), minutes (0,210,20), ground
   (0,16,2).

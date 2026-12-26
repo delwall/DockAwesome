@@ -100,13 +100,52 @@ static void test_dial(void)
             assert(full == (at(&im,last-x,y)[3] == 255) && full == (at(&im,x,last-y)[3] == 255) &&
                 full == (at(&im,y,x)[3] == 255));
         }
-        /* pi*0.43^2 = 0.58 of the box, less the antialiased edge; a square is
+        /* pi*0.45^2 = 0.64 of the box, less the antialiased edge; a square is
            0.86^2 = 0.74. */
         if (face->shape) assert(opaque > n*n*9/20 && opaque < n*n*3/4);
-        else assert(opaque > n*n/2 && opaque < n*n*3/5);
+        else assert(opaque > n*n/2 && opaque < n*n*13/20);
         /* The shadow falls down and fades out inside the box. */
         assert(at(&im,n/2,last-1)[3] >= at(&im,n/2,1)[3] && at(&im,n/2,last)[3] < 24);
         free(im.pixels);
+    }
+}
+
+/* T23: discs are 3 to 4 % larger than the terminal's panel, the two tiles
+   smaller, to look alike; and at no size of any dock is the shadow cut off at
+   the image's border, where it would show as a line. */
+static void test_balance(void)
+{
+    static const int docks[][2] = {{32,64},{36,68},{48,96},{72,144},{96,192}};
+    int f, b, l, i;
+    for (f = 0; f < dock_clock_face_count; ++f) {
+        DockImage im = draw(&dock_clock_faces[f],192,-1,0,-1);
+        int across = 0, terminal;
+        for (i = 0; i < 192; ++i) across += at(&im,i,96)[3] == 255;
+        free(im.pixels);
+        im = draw(&dock_clock_faces[dock_clock_face_index("terminal")],192,-1,0,-1);
+        for (terminal = i = 0; i < 192; ++i) terminal += at(&im,i,96)[3] == 255;
+        free(im.pixels);
+        if (dock_clock_faces[f].shape == DOCK_CLOCK_ROUND) assert(across*100 >= terminal*102 && across*100 <= terminal*105);
+        if (dock_clock_faces[f].shape == DOCK_CLOCK_TILE) assert(across*100 >= terminal*91 && across*100 <= terminal*95);
+        for (b = 0; b < (int)(sizeof(docks)/sizeof(*docks)); ++b) {
+            DockSettings s = dock_settings_default();
+            s.base_size = docks[b][0]; s.max_size = docks[b][1];
+            for (l = 0; l < s.levels; ++l) {
+                int n = dock_level_size(&s,l), most = 0;
+                im.width = im.height = n; im.pixels = malloc((size_t)n*n*4);
+                assert(im.pixels);
+                dock_clock_dial(&dock_clock_faces[f],&im,&s);
+                for (i = 0; i < n; ++i) {
+                    if (at(&im,i,0)[3] > most) most = at(&im,i,0)[3];
+                    if (at(&im,i,n-1)[3] > most) most = at(&im,i,n-1)[3];
+                    if (at(&im,0,i)[3] > most) most = at(&im,0,i)[3];
+                    if (at(&im,n-1,i)[3] > most) most = at(&im,n-1,i)[3];
+                }
+                if (most >= 24) fprintf(stderr,"%s at %d of %d px: alpha %d at the border\n",dock_clock_faces[f].key,n,s.base_size,most);
+                assert(most < 24);
+                free(im.pixels);
+            }
+        }
     }
 }
 
@@ -181,6 +220,12 @@ static void test_terminal(void)
         free(one.pixels); free(other.pixels);
         for (i = 0; i < 10; ++i) free(digit[i].pixels);
         one = draw(face,n,8,8,-1);
+        if (n == 36) { /* a dock of 36 px at rest: whole pixels there, not in a zoom from 32 */
+            DockSettings s = settings_for(68);
+            s.base_size = n;
+            dock_clock_dial(face,&one,&s);
+            dock_clock_hands(face,&one,&s,8,8);
+        }
         for (y = 0; y < n; ++y) for (x = 0; x < n; ++x) {
             const unsigned char *p = at(&one,x,y);
             if (p[3] != 255) continue;
@@ -256,9 +301,12 @@ static void test_zoom(void)
                 before[k] = box[k];
             }
             if (pass) assert(abs(box[0]+box[1]) <= 64);
-            /* Two digits with their gap are as wide as the box; one is lower
-               than 0.46 of that, so wider than it is tall. */
-            assert((box[3]-box[2])*100 < (box[1]-box[0])*46);
+            /* A digit is about 0.8 as wide as tall, so two with their gap twice. */
+            {
+                int wide = box[1]-box[0], tall = box[3]-box[2];
+                if (wide*100 < tall*170 || wide*100 > tall*230) fprintf(stderr,"terminal, %d px: digits %d by %d\n",n,wide,tall);
+                assert(wide*100 >= tall*170 && wide*100 <= tall*230);
+            }
         }
     }
 }
@@ -360,7 +408,7 @@ static void test_block_marks(void)
 static void test_frames(void)
 {
     static const struct { const char *key; unsigned char line[2], want[4][3]; } frames[] = {
-        {"midnight",{21,171},{{252,221,153},{102,71,40},{49,54,89},{18,20,46}}}
+        {"midnight",{22,169},{{252,221,153},{102,71,40},{49,54,89},{18,20,46}}}
     };
     size_t i;
     int k, c;
@@ -381,7 +429,7 @@ static void test_frames(void)
    distance in 1/100 of the radius. */
 static int panel_light(const DockImage *im, int angle, int distance, int near, int orange)
 {
-    int x0 = 96+dock_clock_sin(angle)*distance/100*80/16384, y0 = 96-dock_clock_sin(angle+180)*distance/100*80/16384, x, y, most = 0;
+    int x0 = 96+dock_clock_sin(angle)*distance/100*83/16384, y0 = 96-dock_clock_sin(angle+180)*distance/100*83/16384, x, y, most = 0;
     for (y = y0-near; y <= y0+near; ++y) for (x = x0-near; x <= x0+near; ++x) {
         const unsigned char *p = at(im,x,y);
         int light = orange ? p[0]-p[1] : p[1]-p[0];
@@ -420,7 +468,7 @@ static void test_panel(void)
             int away = abs((i*60-hand+1080)%720-360), light = panel_light(&im,i*60,67,5,0);
             /* Bright, clearly dimmer, barely visible, dark. */
             int least = away <= 20 ? 140 : away <= 70 ? 55 : away <= 130 ? 10 : 0;
-            int most = away <= 20 ? 255 : away < 50 ? 190 : away <= 70 ? 125 : away < 110 ? 90 : away <= 150 ? 40 : 6;
+            int most = away <= 20 ? 255 : away < 50 ? 190 : away <= 70 ? 125 : away < 110 ? 90 : away <= 150 ? 42 : 6;
             /* The minute hand may be over it. */
             if (abs((i*60-times[t][1]*12+1080)%720-360) <= 40) continue;
             if (light < least || light > most) fprintf(stderr,"%d:%02d: %d, %d away, is %d\n",times[t][0],times[t][1],i,away,light);
@@ -446,8 +494,8 @@ static void test_panel(void)
 static void test_outlines(void)
 {
     static const struct { const char *key; unsigned char shape, corner[4], top, right; } outlines[] = {
-        {"chrome",DOCK_CLOCK_ROUND,{0,0,0,0},14,177}, {"terminal",DOCK_CLOCK_SQUARE,{1,1,1,1},14,178},
-        {"sport",DOCK_CLOCK_ROUND,{0,0,0,0},14,177}, {"midnight",DOCK_CLOCK_TILE,{0,0,0,0},18,174}
+        {"chrome",DOCK_CLOCK_ROUND,{0,0,0,0},10,181}, {"terminal",DOCK_CLOCK_SQUARE,{1,1,1,1},14,178},
+        {"sport",DOCK_CLOCK_ROUND,{0,0,0,0},10,181}, {"midnight",DOCK_CLOCK_TILE,{0,0,0,0},19,172}
     };
     static const unsigned char spot[4][2] = {{25,25},{166,25},{25,166},{166,166}};
     size_t i;
@@ -817,6 +865,7 @@ int main(void)
     test_sine();
     test_geometry();
     test_dial();
+    test_balance();
     test_colours();
     test_ball();
     test_terminal();

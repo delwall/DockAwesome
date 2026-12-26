@@ -6304,3 +6304,10 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
       the Amiga's dump: bars now turn into numerals (T19, every size).
 - [x] Build 636 installed; the test dock with all seven runs from RAM:.
 - [ ] The owner looks at the four on the monitor.
+
+## Round faces larger, narrower Terminal digits (branch dock-clock, 2026-12-26)
+
+- [x] Plan F20. T17 and the new T23 fail on build 636.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round.
+- [x] Build 637 installed; the test dock with all seven runs from RAM:.
+- [ ] The owner looks at sizes and digits on the monitor.

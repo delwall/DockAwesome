@@ -213,12 +213,15 @@ static int terminal_frame(int radius)
 static Dial make_dial(const DockClockFace *face, DockImage *image, const DockSettings *s)
 {
     Dial d = {image,image->width*8,even_radius(s,image->width),0,0,0,face->shine,0,0};
-    int plate = d.radius*(256-face->ring)/256;
+    int plate;
+    /* Balanced for the eye: a disc looks smaller than a square as wide. */
+    if (face->shape == DOCK_CLOCK_ROUND) d.radius = d.radius*1038/1000;
+    plate = d.radius*(256-face->ring)/256;
     d.shine_x = plate*15/100; d.shine_y = plate*78/100; d.shine_radius = plate*5/4;
     if (face->shape != DOCK_CLOCK_ROUND) {
         /* The terminal gets a larger panel with a thinner frame. */
         int large = face->marks == DOCK_CLOCK_TERMINAL;
-        if (!large) d.radius = d.radius*41/43;
+        if (!large) d.radius = d.radius*934/1000;
         d.shape = face->shape;
         d.frame = large ? terminal_frame(d.radius) : d.radius*face->ring/256;
     }
@@ -546,16 +549,16 @@ static Terminal whole_terminal(const DockSettings *s, int n)
     static const unsigned char columns[] = {2,4, 3, 1,5, 7}, rows[] = {1,5, 2,4, 7};
     Terminal t;
     int radius = even_radius(s,n), first = (n*8-radius+terminal_frame(radius)+15)/16;
-    int room = n-2*first-2-n/48*2, cell = room*10/156, gap = cell > 1 ? cell*7/5 : 2, size = (room-gap)/2, edge[8], wide, tall;
-    /* Strokes, two cells wide or one high, lose about a third. */
-    cut_cells(size,columns,edge);
+    int room = n-2*first-2-n/48*2, cell = room*10/156, gap = cell > 1 ? cell*7/5 : 2, size = (room-gap)/2;
+    int tall = size*4/5 > 7 ? size*4/5 : 7, narrow = (tall*85+50)/100 > 7 ? (tall*85+50)/100 : 7, edge[8], wide;
+    /* As a classic terminal's: a digit is about 0.8 as wide as tall. Strokes,
+       two cells wide or one high, lose about a third. */
+    cut_cells(narrow,columns,edge);
     wide = edge[1];
-    place_cells(n,edge[7],gap,wide < 3 ? 1 : (wide+1)/3,edge,t.x);
-    /* Four fifths as tall as wide; the hours and minutes share what is left. */
-    tall = edge[7]*4/5 > 7 ? edge[7]*4/5 : 7;
-    gap += (edge[7]-tall)/2;
+    place_cells(n,edge[7],gap*3/2,wide < 3 ? 1 : (wide+1)/3,edge,t.x);
+    /* Hours and minutes stand apart by what a square digit would have more. */
     cut_cells(tall,rows,edge);
-    place_cells(n,edge[7],gap,wide/3,edge,t.y);
+    place_cells(n,edge[7],gap+(size-tall)/2,wide/3,edge,t.y);
     return t;
 }
 
@@ -1120,7 +1123,11 @@ void dock_clock_dial(const DockClockFace *face, DockImage *image, const DockSett
                 /* The nearest side of the image: the shadow ends there. */
                 int side = d.centre-(abs(px) > abs(py) ? abs(px) : abs(py)), room = d.centre-r;
                 drop = (d.shape ? 110 : 135)*soft_cover(inside_dial(&d,px-drop_x,py-drop_y,0),drop_soft)/256;
-                if (side < room) drop = drop*side/room;
+                if (side < room) {
+                    drop = drop*side/room;
+                    /* A disc leaves less room: faster, or a cut would show. */
+                    if (!d.shape) drop = drop*side/room;
+                }
             }
             if (disc) {
                 if (face->picture == DOCK_CLOCK_BALL) ball_colour(&d,face,px,py,row,colour);
