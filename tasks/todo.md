@@ -6300,5 +6300,7 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
 
 - [x] Plan F19. T17 and T19 have new parts that fail on build 634.
 - [x] make host-test, host-sanitize, amiga (no warnings). No review round.
-- [x] Build 635 installed; the test dock with all seven runs from RAM:.
+- [x] The first push left Pocket Watch without quarters at about 48 px, seen in
+      the Amiga's dump: bars now turn into numerals (T19, every size).
+- [x] Build 636 installed; the test dock with all seven runs from RAM:.
 - [ ] The owner looks at the four on the monitor.

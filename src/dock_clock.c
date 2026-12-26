@@ -414,8 +414,9 @@ static void paint_marks(const Dial *d, const DockClockFace *face)
     static const char *const text[4] = {"XII","III","VI","IX"};
     int roman = face->marks == DOCK_CLOCK_ROMAN, n = d->image->width, i, pass;
     int blocks = has_blocks(face);
-    /* A small roman dial has bars for its numerals, gone before those come. */
-    int side = roman ? detail(d,19) : 256, bars = dock_clamp(256-side*2,0,256);
+    /* A small roman dial has bars for its numerals; the ones turn into the
+       others, so that no size is without. */
+    int shown = roman ? dock_clamp(detail(d,19)*2-128,0,256) : 0, bars = 256-shown;
     /* A round dial has all its hours at rest, the night sky no marks at all. */
     int quarters = face->picture == DOCK_CLOCK_NIGHT ? detail(d,20) : 256;
     int hours = d->shape ? detail(d,20) : 256, minutes = detail(d,23)*160/256;
@@ -450,10 +451,9 @@ static void paint_marks(const Dial *d, const DockClockFace *face)
                 }
             }
         }
-        for (i = 0; i < 4 && side > 128 && roman; ++i) {
+        for (i = 0; i < 4 && shown; ++i) {
             Segment segments[SEGMENT_MAX];
             int cap = 140+d->radius*16/100, count; /* 1/32 px */
-            int shown = dock_clamp(side*2-256,0,256);
             int away = d->radius*61/100;
             int x = away*dock_clock_sin(i*180)/16384, y = -away*dock_clock_sin(i*180+180)/16384;
             count = numeral_segments(segments,text[i],cap,100);

@@ -644,6 +644,15 @@ static void test_rest(void)
         assert(k ? dark >= 5 : !dark);
         free(im.pixels);
     }
+    /* At no size between is the place of twelve empty. */
+    for (k = 36; k <= 68; ++k) {
+        DockImage im = draw(&dock_clock_faces[dock_clock_face_index("pocket")],k,-1,0,-1);
+        int least = 255;
+        for (y = k*19/100; y < k*33/100; ++y) for (x = k*42/100; x < k*58/100; ++x) if (at(&im,x,y)[2] < least) least = at(&im,x,y)[2];
+        if (least >= 160) fprintf(stderr,"pocket at %d px: %d at twelve\n",k,least);
+        assert(least < 160);
+        free(im.pixels);
+    }
     /* The ball's minute hand ends well inside it. */
     {
         const DockClockFace *face = &dock_clock_faces[dock_clock_face_index("boing")];

@@ -952,3 +952,9 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
 - Rule: when a request to replace or remove names a thing loosely and two could
   be meant, have it confirmed by its exact name, with a picture, before
   anything goes. Until then build the new one beside the old ones.
+
+## Look at the sizes between, before the push (2026-12-26)
+- Judged at 36, 68 and 144 px, Pocket Watch was fine; at 48 px its bars were
+  gone and its numerals had not come. The dump showed it after the push.
+- Rule: when one part replaces another in a zoom, crossfade them, render every
+  few sizes between, and look at the dump before committing.
