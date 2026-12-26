@@ -5814,8 +5814,7 @@ Plan: tasks/plan-dock-clock.md (D1-D16), kickoff-dock-clock-pr1.md.
 - [x] Opus round 1 (clean), Codex (4 findings, no code change; below).
 - [x] Hardware checks (pass) and the matched sweep (clock on: over the limit).
 - [x] Fable; documents; handover; one push and a draft PR.
-- [ ] Owner: accept the clock's zoom cost, or change D4/D5; look at the
-      dial on the monitor.
+- [x] Owner: chose another dial instead; see "Clock faces".
 
 ### Results
 
@@ -5927,7 +5926,8 @@ Plan: tasks/plan-dock-clock.md, section 10 (E1-E9).
 - [x] 1.0's reader keeps every pin with "clock_face" in the file.
 - [x] Opus (clean), Codex (one fix).
 - [x] Hardware checks, banding, sweep, on the rebooted Amiga.
-- [ ] Fable; documents; handover; push.
+- [x] Fable (no blocking finding; document errors fixed); handover; push.
+- [ ] Owner: accept the Chrome face on the monitor, and the speed.
 
 The dial was compared with the sketch side by side at 160, 96, 68, 52, 48,
 36 and 32 px on two grounds, plain and truncated to RGB565: no bands. The
@@ -5982,6 +5982,15 @@ Build 604 itself:
 - Started from the file at slot 8; 128 s idle: 3 frames, renders=3 avg 402
   max 810 us; the dump showed 09:31, as `Date`.
 - Dragged out: the file has no clock key and all 15 pins.
+- --caps runs (profile pip yes, pixels ammx, error none).
+- 37 s idle with the second hand: 37 frames, compose_pixels_avg=3% (one
+  full frame included), `Clock: renders=37 avg_us=626 max_us=1174`.
+- After Fable's pass, the Settings and gesture checks above again on 604:
+  Clock by mouse, `f` and `h`, Save: "clock" 15, "clock_face", and
+  "clock_seconds" in the file. Drag to 8: the file followed. Click and
+  right-click: no window or menu. Drag out: only "clock_seconds" left, and
+  Settings shows Clock unchecked, Second hand and Face disabled.
+  --damage-check: frames=150 compose_mismatch=0 convert_mismatch=0.
 - Installed and running on the owner's own preferences, not edited: they
   already had the clock at slot 8 with the second hand on.
 Not run: `clock_set_face` without memory; the cases listed for build 602.

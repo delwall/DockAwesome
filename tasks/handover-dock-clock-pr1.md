@@ -40,6 +40,9 @@ build with a second entry proved it: nothing else was touched.
   live tick; the second hand and the ball are drawn when a level is shown.
 - `build_runs` (dock_core.c) loads each alpha once; its output is unchanged.
   It was half the cost of a redraw.
+- 4.4, the impeccable pass, was not run again for the Chrome face: the owner
+  chose the design from a picture, and the dial was compared with that
+  picture side by side instead. The Face row was checked in screenshots.
 - A clock's two extra image layers per level (0.6 MB at the default size)
   are outside the cache budget, which counts it as one ordinary pin.
 
