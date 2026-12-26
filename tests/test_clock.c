@@ -97,11 +97,11 @@ static void test_dial(void)
         for (y = 0; y < n; ++y) for (x = 0; x < n; ++x) {
             int full = at(&im,x,y)[3] == 255;
             opaque += full;
-            if (face->shape <= DOCK_CLOCK_OCTAGON) assert(full == (at(&im,last-x,y)[3] == 255) && full == (at(&im,x,last-y)[3] == 255) &&
+            assert(full == (at(&im,last-x,y)[3] == 255) && full == (at(&im,x,last-y)[3] == 255) &&
                 full == (at(&im,y,x)[3] == 255));
         }
         /* pi*0.43^2 = 0.58 of the box, less the antialiased edge; a square is
-           0.86^2 = 0.74, a pebble 0.53. */
+           0.86^2 = 0.74. */
         if (face->shape) assert(opaque > n*n*9/20 && opaque < n*n*3/4);
         else assert(opaque > n*n/2 && opaque < n*n*3/5);
         /* The shadow falls down and fades out inside the box. */
@@ -115,9 +115,9 @@ static void test_dial(void)
 static void test_colours(void)
 {
     static const unsigned char want[][4][4] = {
-        {{230,230,232,255},{107,111,119,255},{223,223,229,255},{233,234,236,255}},
-        {{236,211,141,255},{145,110,50,255},{244,236,219,255},{239,235,221,255}},
-        {{234,104,88,255},{132,25,27,255},{19,20,26,255},{64,64,70,255}}
+        {{228,228,230,255},{109,113,122,255},{220,221,227,255},{233,233,235,255}},
+        {{235,210,140,255},{147,112,52,255},{242,233,213,255},{248,242,228,255}},
+        {{232,103,87,255},{135,27,29,255},{22,22,28,255},{33,34,41,255}}
     };
     static const unsigned char spot[4][2] = {{40,40},{151,151},{125,125},{100,62}};
     int f, i, c;
@@ -297,13 +297,11 @@ static void test_steps(void)
 }
 
 /* T15: frames top and bottom, grounds high and low at 192 px, as in the
-   sketches; midnight has its
-   sky and near mountains, the desert its sky and both dunes. */
+   sketch: midnight's sky and near mountains. */
 static void test_frames(void)
 {
     static const struct { const char *key; unsigned char line[2], want[4][3]; } frames[] = {
-        {"midnight",{21,171},{{215,184,125},{145,113,72},{43,60,95},{5,15,40}}},
-        {"desert",{16,171},{{215,189,158},{156,122,102},{83,138,160},{103,51,47}}}
+        {"midnight",{21,171},{{215,184,125},{145,113,72},{43,60,95},{5,15,40}}}
     };
     size_t i;
     int k, c;
@@ -327,9 +325,7 @@ static void test_outlines(void)
 {
     static const struct { const char *key; unsigned char shape, corner[4], top, right; } outlines[] = {
         {"chrome",DOCK_CLOCK_ROUND,{0,0,0,0},14,177}, {"terminal",DOCK_CLOCK_SQUARE,{1,1,1,1},14,178},
-        {"midnight",DOCK_CLOCK_TILE,{0,0,0,0},18,174}, {"desert",DOCK_CLOCK_PEBBLE,{0,0,0,0},15,178},
-        {"sea-rings",DOCK_CLOCK_OCTAGON,{0,0,0,0},18,174}, {"seventies",DOCK_CLOCK_TV,{0,0,0,0},21,179},
-        {"blocks-nordic",DOCK_CLOCK_TILE,{0,0,0,0},18,174}
+        {"midnight",DOCK_CLOCK_TILE,{0,0,0,0},18,174}
     };
     static const unsigned char spot[4][2] = {{25,25},{166,25},{25,166},{166,166}};
     size_t i;
@@ -348,7 +344,7 @@ static void test_outlines(void)
 }
 
 /* T11: numerals have the mark's exact colour somewhere in their place when
-   they fit, are centred on the vertical axis, and are gone at rest size. */
+   they fit, and are centred on the vertical axis. */
 static void test_numerals(void)
 {
     int f, place;
@@ -370,15 +366,26 @@ static void test_numerals(void)
             assert(right-left >= 6 && abs(left+right-191) <= 2);
         }
         free(im.pixels);
-        /* At 36 px the quarters are ticks: as narrow as the ones of Chrome. */
-        im = draw(face,36,-1,0,-1);
-        {
-            int x, wide = 0;
-            for (x = 14; x < 22; ++x) {
-                const unsigned char *p = at(&im,x,28);
-                wide += abs(p[1]-face->mark[1]) < abs(p[1]-(face->plate[0][1]+face->plate[1][1])/2);
+    }
+}
+
+/* T19: a round dial with a ring shows all twelve hours at rest: each stands
+   out from the plate, 10 to 12 px from the centre at 36 px. */
+static void test_rest(void)
+{
+    int f, hour, k, x, y;
+    for (f = 0; f < dock_clock_face_index("boing"); ++f) {
+        const DockClockFace *face = &dock_clock_faces[f];
+        int plate = (face->plate[0][1]+face->plate[1][1])/2;
+        DockImage im = draw(face,36,-1,0,-1);
+        for (hour = 0; hour < 12; ++hour) {
+            int most = 0;
+            for (k = 10; k <= 12; ++k) for (y = -1; y <= 1; ++y) for (x = -1; x <= 1; ++x) {
+                const unsigned char *p = at(&im,18+x+k*dock_clock_sin(hour*60)/16384,18+y-k*dock_clock_sin(hour*60+180)/16384);
+                if (abs(p[1]-plate) > most) most = abs(p[1]-plate);
             }
-            assert(wide >= 1 && wide <= 3);
+            if (most < 90) fprintf(stderr,"%s: %d o'clock differs by %d from the plate\n",face->key,hour,most);
+            assert(most >= 90);
         }
         free(im.pixels);
     }
@@ -432,8 +439,8 @@ static void test_hands(void)
     for (f = 0; f < dock_clock_face_count; ++f) {
         const DockClockFace *face = &dock_clock_faces[f];
         /* The plate in the hands' direction; on blocks, the circle of ticks. */
-        int plate = face->picture >= DOCK_CLOCK_NORDIC ? 58 : !face->shape ? (256-face->ring)*82/256 :
-            face->shape == DOCK_CLOCK_SQUARE || face->shape == DOCK_CLOCK_OCTAGON ? 73 : 68;
+        int plate = face->picture == DOCK_CLOCK_SUNSET ? 58 : !face->shape ? (256-face->ring)*82/256 :
+            68;
         int light = face->hand[1] > 128, x, c, rim, inner = 0, outer = 0;
         DockImage im;
         if (face->marks == DOCK_CLOCK_TERMINAL) continue;
@@ -625,6 +632,7 @@ int main(void)
     test_frames();
     test_outlines();
     test_numerals();
+    test_rest();
     test_runs();
     test_hands();
     test_support();

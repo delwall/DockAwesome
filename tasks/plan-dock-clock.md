@@ -970,3 +970,11 @@ from four sketches. With it the last flat face is gone, so the thin frame's
 painter, the cushion outline and the radius in whole pixels are removed: one
 painter for every plate. Test T18 bounds the change from level to level.
 Fourteen faces.
+
+F15 Change, 2026-12-26, the owner's choice after the test dock. Seven faces
+remain: Chrome, Pocket Watch, Sport, Boing, Terminal, Midnight, Blocks
+Sunset. Desert, Sea Rings, Seventies and the other four Blocks go (they read
+as Chrome), with their outlines, pictures and palettes. The round faces
+showed too little at rest: they now have all twelve hours at every size
+(test T19), Pocket Watch and Sport numerals too. Sport is sleeker, plates
+are smooth, and Boing's studs and Terminal's prompt are gone.

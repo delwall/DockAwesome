@@ -58,29 +58,27 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   minute hand reaches the plate's edge, the hour hand under three quarters
   of that. The second hand and the cap are each dial's one accent.
 - Detail grows with the icon and fades in, only where it can be seen. At
-  rest: hands and four bold marks. From about 50 px: the other hours,
-  numerals, a stronger checker, the terminal's scanlines. From about 75 px: a line along
+  rest: hands and bold marks; the round dials show all twelve hours, for four
+  dashes alone look empty. From about 50 px: the other dials' hours, a stronger checker, the terminal's scanlines. From about 75 px: a line along
   the hands, then minute dots.
 - Every face has the same finish: a lit bevel, a set-in plate with an inner
   shadow, gloss and cast shadows. Zoomed in, the hour marks become raised,
   with minute ticks between, and the plate gains a texture of its own; at rest it is
   plain. Boing and Terminal have this in their own form.
-- The round faces: **Chrome** (default; brushed rays), **Pocket Watch** (gold
-  numerals, an engraved rosette), **Sport** (luminous marks, a minute
-  track). **Boing** is a bright red and white checkered ball, shaded from the
-  top left, with small gold studs when zoomed in and slimmer hands parted
-  from it by their rim.
-- The faces with a picture: **Midnight** (rounded square, gold rim; a moon
-  over two ranges of mountains, stars when zoomed in), **Desert** (pebble;
-  dunes, a sun when zoomed in), **Sea Rings** (octagon; engraved teal rings),
-  **Seventies** (television; raised stripes).
-  Frame, marks and shadow follow the outline.
-- The five **Blocks** faces are rounded squares in four colours each, softly
-  domed, with an inlay of the accent in the raised marks.
+- The round faces: **Chrome** (default; a darker ring for the hours),
+  **Pocket Watch** (gold numerals, a warm middle in a gold line), **Sport**
+  (sleek: thin red rim, slim hands, white numerals, green hour marks). Their
+  plates are smooth: fine texture reads as scratches or dirt. **Boing** is a
+  bright red and white checkered ball, shaded from the top left, with slimmer
+  hands parted from it by their rim and no marks.
+- The squares with soft corners: **Midnight** (gold rim; a moon over two
+  ranges of mountains, a few calm stars when zoomed in) and **Blocks
+  Sunset** (four colours, softly domed, with an inlay of the accent in the
+  raised marks).
 - **Terminal** is a dark square with digits on whole pixels at rest and at
   full zoom, growing evenly between the two, hours over
-  minutes, 24 hours, no seconds, a slashed zero, a soft glow, a green
-  bevel and, when large, a small prompt between the rows. Its greens
+  minutes, 24 hours, no seconds, a slashed zero, a soft glow, and a green
+  bevel. Its greens
   are pure and saturated: hours (0,132,12), minutes (0,210,20), ground
   (0,16,2).
 - No two faces may look alike. A new one must differ from all others in

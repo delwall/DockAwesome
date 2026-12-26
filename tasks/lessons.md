@@ -926,3 +926,11 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
   the test's reference for the glow was out of date.
 - Rule: before a tolerance is widened, print the exact value beside the
   measured one and prove the cause by removing it.
+
+## A small clock can show too little as well as too much (2026-12-26)
+- After "readable at rest" I left four dashes and hands at 36 px. The owner
+  found the round dials empty there, and the texture added for the zoom
+  (rosette, rays, grain, studs, prompt) scratched, muddy or superfluous.
+- Rule: judge rest size first and at 1:1. Give it the face's character with
+  few, bold parts: twelve hours, numerals of 6 px, one colour. Texture must
+  look clean at 68 px, the owner's full zoom, or it goes.

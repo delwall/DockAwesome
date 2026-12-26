@@ -6209,3 +6209,26 @@ now one touch a pixel.
 | Sea Rings | 1431 | 2212 | 7768 | 10492 |
 | Seventies | 1703 | 2090 | 9058 | 10128 |
 | Blocks Nordic | 1011 | 1750 | 5351 | 8363 |
+
+## Seven faces, fuller at rest (branch dock-clock, 2026-12-26)
+
+- [x] Plan F15. Blocks Sunset is byte for byte the same (36, 68, 144 px).
+- [x] T19 fails on the round faces of build 622 and passes now.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round, no
+      sweep, as asked.
+- [x] Build 623 installed; it starts with the saved Terminal, and Face steps
+      to Blocks Sunset and wraps to Chrome. A throwaway dock with all seven
+      runs from RAM:.
+- [ ] The owner looks at the faces on the monitor.
+
+68080, ms to draw a face and us for a level's new minute, 33 levels:
+
+| | 32-64 px | minute | 72-144 px | minute |
+| --- | --- | --- | --- | --- |
+| Chrome | 899 | 1962 | 4698 | 10143 |
+| Pocket Watch | 1207 | 2015 | 4835 | 10143 |
+| Sport | 1141 | 1712 | 4971 | 8772 |
+| Boing | 841 | 1825 | 4339 | 9409 |
+| Terminal | 887 | 6954 | 4758 | 26613 |
+| Midnight | 1275 | 1871 | 6844 | 9583 |
+| Blocks Sunset | 973 | 1522 | 5184 | 7613 |
