@@ -2699,7 +2699,10 @@ static int apply_clock(App *app, const DockUIPrefs *prefs, int *recreate)
         *recreate = !rest_after_pin_change(app,app->count+1);
         changed = 1;
     }
-    /* After a removal, before an addition: one cache built at most. */
+    /* After a removal, before an addition: one cache built at most. It takes
+       0.7 s at the default size, seconds at large ones. */
+    if (prefs->clock && (index < 0 || prefs->clock_face != clock_face()))
+        dock_ui_set_busy(app->ui,"Drawing the clock...");
     face = clock_set_face(app,prefs->clock_face);
     if (face < 0) message("Not enough memory for the clock's face.");
     if (face > 0) changed = 1;
@@ -2711,6 +2714,7 @@ static int apply_clock(App *app, const DockUIPrefs *prefs, int *recreate)
             changed = 1;
         } else message("Not enough memory for the clock.");
     }
+    dock_ui_set_busy(app->ui,NULL);
     return clock_set_seconds(prefs->clock_seconds) || changed;
 }
 

@@ -4,25 +4,33 @@ FINAL PR - no further kickoff.
 
 ## Open for the owner
 
-Accept the look of the Chrome face on the monitor, and the speed. The PR
+Accept the look of the eleven faces on the monitor, and the speed. The PR
 stays a draft until then.
 
-Zoom sweep, build 604, average frame: 1.0 7547 us, clock off 6944, clock
-7077, clock with second hand 7337. The plan's limit (1.0 + 3%) is met.
-Against the same build with the clock off, the clock costs 1.9% and the
-second hand 5.7% (0.39 ms of a 20 ms field). Why 1.0 is slower than clock
-off here, when they were equal the day before, is not explained; claim no
-gain from it.
+Zoom sweep, build 607, average frame, 24 interleaved runs, no stall:
+
+| | us | against 1.0 |
+| --- | --- | --- |
+| 1.0 | 6731 | |
+| clock off | 6636 | -1.4% |
+| Chrome | 6785 | +0.8% |
+| Chrome, second hand | 7047 | +4.7% |
+| Glass Lens / Frosted Glass, the slowest | 6961 / 6958 | +3.4% |
+| the same, second hand | 7266 / 7214 | +7.9% / +7.2% |
+
+The plan's limit is 1.0 + 3%: met with Chrome, missed by the glass faces and
+by the second hand. The most is 0.54 ms of a 20 ms field.
 
 ## Implemented
 
-D1-D15, then the addendum E1-E9 (plan section 10), which replaces the
-smoked glass dial of D4 with a table of faces and its first entry, Chrome.
-D16 was not built, as planned.
+D1-D15, the addendum E1-E9 (plan section 10: selectable faces, layers) and
+the addendum F1-F7 (section 11: eleven faces as data, one painter). The
+smoked glass dial of D4 is gone. D16 was not built, as planned.
 
-To add a face: one entry in `dock_clock_faces` (`src/dock_clock.c`) and its
-three drawing functions. Never change a key once released. A throwaway
-build with a second entry proved it: nothing else was touched.
+Faces: Chrome (default), Glass Lens, Brass, Black, Copper, Racing Green,
+Pocket Watch, Sport, Frosted Glass, Forest Green, Phosphor. To add one of
+this family: one row in `dock_clock_faces` (`src/dock_clock.c`), and its
+expected colours in `tests/test_clock.c`. Never change a key once released.
 
 ## Deviations
 
@@ -38,11 +46,11 @@ build with a second entry proved it: nothing else was touched.
   an idle dock has them: it has no live timer.
 - `clock_prebuild` draws the hour and minute layer of one level per idle
   live tick; the second hand and the ball are drawn when a level is shown.
-- `build_runs` (dock_core.c) loads each alpha once; its output is unchanged.
-  It was half the cost of a redraw.
-- 4.4, the impeccable pass, was not run again for the Chrome face: the owner
-  chose the design from a picture, and the dial was compared with that
-  picture side by side instead. The Face row was checked in screenshots.
+- 4.4, the impeccable pass, was not run again for the faces: the owner chose
+  each from a picture, and each was compared with it side by side instead.
+- Numerals are larger than the sketches' at dock sizes, and ticks replace
+  them under a radius of 23 px (F4): at the sketches' size they were 4 px
+  high in a dock at its default size.
 - A clock's two extra image layers per level (0.6 MB at the default size)
   are outside the cache budget, which counts it as one ordinary pin.
 
@@ -52,16 +60,19 @@ build with a second entry proved it: nothing else was touched.
   The grep of 4.1 prints nothing. dock_compose.c, dock_renderer.c and
   amiga_input_handler.c are untouched.
 - Going back to 1.0 (4.3): v1.0's reader keeps every pin, in order.
-- Hardware (4.5, E9) on ApolloOS: pass. No bands in a dump truncated to
-  RGB565. A clock redraw in the sweep: 0.3 ms, 0.9 ms with the second hand.
-- Commands and numbers: tasks/todo.md, "Dock clock" (the first dial) and
-  "Clock faces".
+- Hardware (4.5, E9, F7) on ApolloOS: pass. The gestures were checked on
+  build 604 and are unchanged; every face was started, dumped and chosen in
+  Settings on build 607. No bands in the dumps truncated to RGB565.
+- Drawing a face takes 0.6 to 0.7 s at start or Save at the default size.
+- Commands and numbers: tasks/todo.md, "Dock clock" (the first dial),
+  "Clock faces" and "Eleven clock faces".
 
 ## Reviews
 
 - The first dial: impeccable, two Opus, two Codex rounds and Fable; findings
   and answers in tasks/todo.md.
-- The faces: Opus clean. Codex: one P3 fixed; P2s answered in tasks/todo.md:
+- Chrome: Opus clean, Codex, Fable. The eleven faces: Opus, three P2 fixed,
+  then clean. Codex, both times: one P3 fixed; P2s answered in tasks/todo.md:
   a Save that changes size or edge and the clock writes the file twice; the
   extra layers above; a hand-written relative path "Clock" becomes the
   clock; Settings does not open on a 640x200 screen with a 13 px font.
@@ -74,10 +85,10 @@ only the owner can see PiP.
 
 ## On the Amiga (ApolloOS)
 
-Build 604 is installed and running on the owner's preferences: clock on,
-Chrome, and the second hand on, which the owner had turned on. Delete
-`SYS:WBStartup/Disabled/DockAwesome-locked-delete` (build 602) after the
-next boot.
+Build 607 is installed and running on the owner's own preferences: clock
+on, Chrome, no second hand. After the next boot delete
+`SYS:WBStartup/Disabled/DockAwesome-locked-delete` (build 602) and
+`DockAwesome-locked-delete2` (build 604).
 
 ## Delivery
 

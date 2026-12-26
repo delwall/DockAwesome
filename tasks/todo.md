@@ -6004,11 +6004,56 @@ Plan: tasks/plan-dock-clock.md, section 11 (F1-F7).
       back to 1.0's code.
 - [x] make host-test, host-sanitize, amiga (no warnings); no 64-bit or float
       in dock_clock.c.
-- [ ] Opus, Codex.
-- [ ] Hardware: every face, banding, sweep.
+- [x] Opus (three P2 fixed, second round clean), Codex (nothing new).
+- [x] Hardware: every face, banding, sweep.
 - [ ] Fable; handover; one push.
 - [ ] Owner: accept the faces on the monitor, and the speed.
 
 Every face was compared with its sketch side by side at 160, 96, 68, 52 and
 36 px, and looked at for seven more times of day. Numerals are larger than
 the sketches' below about 100 px, on purpose (F4).
+
+Opus round 1: Save could build the clock's cache twice or for nothing
+(fixed: `apply_preferences` builds and swaps with the new face, `apply_clock`
+removes first); numerals tested every segment for every pixel (fixed, output
+byte-identical); a wrong size limit in the documents. Round 2: clean.
+After it, one more change: "Drawing the clock..." while Save draws a face.
+Codex: the three P2s already answered above, and a P3, a JSON escape in a
+face key is not decoded: kept, only this program writes that key.
+
+Drawing time on the 68080, sizes 32 to 68, 33 levels: a face 614 (Brass) to
+715 ms (Glass Lens); hour and minute hands 1.05-1.19 ms a level, second hand
+and ball 0.84-0.95 ms. The two glass faces are the slowest.
+
+Sweep, build 607, ApolloOS R9.5, 1280x720x16, size 36, `--bench-sweep 8
+--profile`, render_us_avg, 24 runs interleaved, no stalled frame:
+
+| | runs | average | against clock off | against 1.0 |
+| --- | --- | --- | --- | --- |
+| 1.0 | 6708 6715 6770 | 6731 | | |
+| clock off | 6636 6631 6640 | 6636 | | -1.4% |
+| Chrome | 6793 6757 6806 | 6785 | +2.3% | +0.8% |
+| Chrome, second hand | 7018 7100 7022 | 7047 | +6.2% | +4.7% |
+| Glass Lens | 6965 6976 6941 | 6961 | +4.9% | +3.4% |
+| Glass Lens, second hand | 7262 7288 7248 | 7266 | +9.5% | +7.9% |
+| Frosted Glass | 6959 6970 6944 | 6958 | +4.9% | +3.4% |
+| Frosted Glass, second hand | 7225 7224 7194 | 7214 | +8.7% | +7.2% |
+
+- The limit of 4.6 (1.0 + 3%): met with Chrome; missed by a little with the
+  glass faces, and with the second hand on any face. The worst is 0.54 ms of
+  a 20 ms field. The other opaque faces draw at Chrome's speed (table above
+  the sweep) and were not swept.
+- In the day's first session 1.0 averaged 7547, and Chrome met the limit
+  with the second hand too. 1.0's figure moves between sessions; this one,
+  close to the day before's (6509, 6529), is the one to go by.
+
+Checks on build 607:
+- Every face started from the file, one composed dump each with the pointer
+  on the clock: matches its sketch, right time, numerals readable at 68 px,
+  no bands when truncated to RGB565.
+- In one dock with --damage-check: every face chosen in Settings with `f`
+  and saved, the file followed each time; Size, face and second hand in one
+  Save; face changed and clock turned off in one Save (all pins kept, the
+  face kept). frames=226 compose_mismatch=0 convert_mismatch=0.
+Not run: no memory for a new face; the busy text was not seen, only its
+code read; the cases listed for build 602.
