@@ -10,19 +10,16 @@ enum { DOCK_CLOCK_LINES, DOCK_CLOCK_DOTS, DOCK_CLOCK_DIGITS, DOCK_CLOCK_ROMAN };
 /* One dial, all of it data: a ring round a recessed plate under glass, with
    marks, two hands, a second hand and a ball over their axis. A new one is
    an entry in dock_clock_faces; preferences, Settings, the cache and the
-   painter go through the table. A plate of alpha under 255 is glass: the
-   dock's backdrop shows through. */
+   painter go through the table. */
 typedef struct {
     const char *key;            /* in the preferences: never change it; at most 31 characters */
     const char *name;           /* in Settings */
-    unsigned char rim[2][4];    /* RGBA, up left and down right; every alpha at least 1 */
-    unsigned char plate[2][4];  /* RGBA, top and bottom */
+    unsigned char rim[2][3];    /* up left and down right; its inner half is lit the other way */
+    unsigned char plate[2][3];  /* top and bottom */
     unsigned char mark[3], hand[3], second[3];
     unsigned char ring;         /* its width, 1/256 of the radius */
-    unsigned char bevel;        /* its inner half is lit the other way */
     unsigned char marks;        /* DOCK_CLOCK_... */
-    unsigned char dome, shine;  /* strength of the plate's light spot and its
-                                   reflection, 0..255 */
+    unsigned char shine;        /* alpha of the reflection at the top */
 } DockClockFace;
 
 extern const DockClockFace dock_clock_faces[]; /* the first is the default */
@@ -34,9 +31,8 @@ int dock_clock_face_index(const char *key);
    (dock_art_extent). The dial is all that stands still: it writes every
    pixel, and alone decides which have alpha 0. The hands (hour 0..23), and
    the second hand (second -1: none) with the ball over all hands, are drawn
-   over it: they leave pixels of alpha 0 alone and never lower an alpha. So
-   the dial's runs stay right: no pixel leaves the support, and an opaque
-   run stays opaque. */
+   over it: they paint only opaque pixels and change no alpha, so the
+   dial's runs stay right. */
 void dock_clock_dial(const DockClockFace *face, DockImage *dst, int art);
 void dock_clock_hands(const DockClockFace *face, DockImage *dst, int art, int hour, int minute);
 void dock_clock_second(const DockClockFace *face, DockImage *dst, int art, int second);

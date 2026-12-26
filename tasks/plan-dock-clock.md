@@ -923,3 +923,9 @@ F8 Change, 2026-12-26: Frosted Glass (17, key `frosted`) is removed; the
 owner did not like it on the dock. Ten faces remain. The strength of the
 inner shadow, which only it varied, is a constant again. A preferences file
 that names it reads as Chrome, like any name this build does not know.
+
+F9 Change, 2026-12-26: Glass Lens (key `lens`) and Racing Green (16, key
+`racing`) are removed at the owner's wish. Eight faces remain, all opaque
+with a lit ring, so the colours lose their alpha and the painter its
+translucent plate, light spot and flat ring. Hands now paint only the opaque
+disc. Both keys read as Chrome.

@@ -211,7 +211,7 @@ The clock is a pin of kind `PIN_CLOCK` with the reserved path "Clock"
 nothing and the status worker is not asked about it. It is on while that
 pin exists. Its dials are the table `dock_clock_faces` in `dock_clock.c`,
 each a row of data: a key for the preferences, a name for Settings, colours,
-ring width, kind of marks and the strength of its light spot and reflection. One
+ring width, kind of marks and the strength of its reflection. One
 painter draws them all. To add a face, add a row; Settings, the preferences,
 the cache and the tests go through the table. Numerals are drawn from line
 segments, no font, and give way to ticks where the dial's radius is under
@@ -231,9 +231,8 @@ off screen, so a hover only adds the second hand and the ball. A cache swapped
 in by Settings has another stamp, so all its levels are drawn as they are
 shown. The input handler hit-tests these pixels while the main task rewrites
 them. It reads only whether alpha is 0, which the still dial alone decides.
-The dial's runs are built once: hands never lower an alpha, so an
-opaque run stays opaque, and a pixel a hand made opaque inside a translucent
-run is blended to the same bytes a copy gives. The dragged clock
+The dial's runs are built once: hands paint only opaque
+pixels and leave every alpha as it is. The dragged clock
 keeps the time it was picked up with. The state is static in
 `amiga_clock.c`, so `App` keeps its size and field offsets.
 

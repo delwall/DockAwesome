@@ -101,18 +101,16 @@ static void test_dial(void)
     for (f = 0; f < dock_clock_face_count; ++f) for (n = 32; n <= 192; ++n) {
         const DockClockFace *face = &dock_clock_faces[f];
         DockImage im = draw(face,n,-1,0,-1);
-        int last = n-1, x, y, opaque = 0, glass = face->plate[0][3] < 255;
+        int last = n-1, x, y, opaque = 0;
         assert(!at(&im,0,0)[3] && !at(&im,last,0)[3] && !at(&im,0,last)[3] && !at(&im,last,last)[3]);
-        if (!glass) {
-            for (y = 0; y < n; ++y) for (x = 0; x < n; ++x) {
-                int full = at(&im,x,y)[3] == 255;
-                opaque += full;
-                assert(full == (at(&im,last-x,y)[3] == 255) && full == (at(&im,x,last-y)[3] == 255) &&
-                    full == (at(&im,y,x)[3] == 255));
-            }
-            /* pi*0.43^2 = 0.58 of the box, less the antialiased edge. */
-            assert(opaque > n*n/2 && opaque < n*n*3/5);
+        for (y = 0; y < n; ++y) for (x = 0; x < n; ++x) {
+            int full = at(&im,x,y)[3] == 255;
+            opaque += full;
+            assert(full == (at(&im,last-x,y)[3] == 255) && full == (at(&im,x,last-y)[3] == 255) &&
+                full == (at(&im,y,x)[3] == 255));
         }
+        /* pi*0.43^2 = 0.58 of the box, less the antialiased edge. */
+        assert(opaque > n*n/2 && opaque < n*n*3/5);
         /* The shadow falls down and fades out inside the box. */
         assert(at(&im,n/2,last-1)[3] >= at(&im,n/2,1)[3] && at(&im,n/2,last)[3] < 24);
         free(im.pixels);
@@ -125,11 +123,9 @@ static void test_colours(void)
 {
     static const unsigned char want[][4][4] = {
         {{230,230,232,255},{107,111,119,255},{216,218,222,255},{235,238,238,255}},
-        {{200,202,210,200},{93,94,103,200},{48,48,55,184},{108,110,118,192}},
         {{234,204,132,255},{132,97,45,255},{19,32,60,255},{64,80,110,255}},
         {{129,132,141,255},{34,35,38,255},{20,21,24,255},{45,46,50,255}},
         {{233,175,141,255},{128,71,48,255},{226,211,187,255},{239,227,210,255}},
-        {{210,213,218,255},{97,103,110,255},{10,60,43,255},{31,90,69,255}},
         {{236,211,141,255},{145,110,50,255},{240,231,210,255},{247,242,226,255}},
         {{234,104,88,255},{132,25,27,255},{19,20,26,255},{64,64,70,255}},
         {{65,115,82,255},{20,52,34,255},{234,224,194,255},{242,236,212,255}},
@@ -142,7 +138,7 @@ static void test_colours(void)
         DockImage im = draw(&dock_clock_faces[f],192,-1,0,-1);
         for (i = 0; i < 4; ++i) {
             const unsigned char *p = at(&im,spot[i][0],spot[i][1]);
-            for (c = 0; c < 4; ++c) if (abs(p[c]-want[f][i][c]) > (p[3] < 255 ? 16 : 10)) {
+            for (c = 0; c < 4; ++c) if (abs(p[c]-want[f][i][c]) > 10) {
                 fprintf(stderr,"%s, pixel %d,%d: %d,%d,%d,%d, expected about %d,%d,%d,%d\n",dock_clock_faces[f].key,
                     spot[i][0],spot[i][1],p[0],p[1],p[2],p[3],want[f][i][0],want[f][i][1],want[f][i][2],want[f][i][3]);
                 assert(0);
@@ -243,13 +239,13 @@ static void test_hands(void)
     free(im.pixels);
 }
 
-/* Hands leave the support alone, and on an opaque dial the opaque pixels. */
-static void expect_support(const DockImage *im, const DockImage *bare, int glass)
+/* Hands leave the support and the opaque pixels alone. */
+static void expect_support(const DockImage *im, const DockImage *bare)
 {
     int i;
     for (i = 0; i < im->width*im->height; ++i) {
         int a = im->pixels[i*4+3], b = bare->pixels[i*4+3];
-        assert(!a == !b && a >= b && (glass || (a == 255) == (b == 255)));
+        assert(!a == !b && a >= b && (a == 255) == (b == 255));
     }
 }
 
@@ -265,12 +261,12 @@ static void test_support(void)
             DockImage bare = draw(face,boxes[i],-1,0,-1);
             for (minute = 0; minute < 720; minute += boxes[i] > 64 ? 7 : 1) {
                 DockImage im = draw(face,boxes[i],minute/60,minute%60,minute%61-1);
-                expect_support(&im,&bare,face->plate[0][3] < 255);
+                expect_support(&im,&bare);
                 free(im.pixels);
             }
             for (second = 0; second < 60; ++second) {
                 DockImage im = draw(face,boxes[i],10,9,second);
-                expect_support(&im,&bare,face->plate[0][3] < 255);
+                expect_support(&im,&bare);
                 free(im.pixels);
             }
             free(bare.pixels);

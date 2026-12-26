@@ -80,21 +80,12 @@ static int shine_at(const Dial *d, int row, int px, int py)
    in 1/256 px. */
 typedef struct { short from, to, half, least; } Stroke;
 
-/* The weight (0..256) of a layer covering part of 256 in the colour it
-   gives over one of this alpha: all of part when that is opaque, more the
-   more transparent it is. */
-static int over(int alpha, int part)
-{
-    return alpha == 255 ? part : part ? part*255/mix(alpha,255,part) : 0;
-}
-
-/* Paint a colour under the reflection on a pixel of alpha above 0: alpha
-   never falls. white: shine_at there. */
+/* Paint a colour under the reflection on an opaque pixel. white: shine_at
+   there. */
 static void dab(unsigned char *p, const unsigned char *colour, int part, int white)
 {
-    int weight = over(p[3],part), c;
-    for (c = 0; c < 3; ++c) p[c] = (unsigned char)mix(p[c],mix(colour[c],255,white),weight);
-    if (p[3] != 255) p[3] = (unsigned char)mix(p[3],255,part);
+    int c;
+    for (c = 0; c < 3; ++c) p[c] = (unsigned char)mix(p[c],mix(colour[c],255,white),part);
 }
 
 static int square_root(int v)
@@ -110,7 +101,7 @@ static int square_root(int v)
 
 /* Paint a stroke moved by (move_x, move_y) (1/16 px) in a colour under the
    reflection: opacity 0..256, edges soft over soft (1/256 px; 128 is plain
-   antialiasing). Pixels of alpha 0 are left alone. */
+   antialiasing). Only the opaque disc is painted. */
 static void paint(const Dial *d, const Stroke *s, int angle, int move_x, int move_y,
     const unsigned char *colour, int opacity, int soft)
 {
@@ -147,7 +138,7 @@ static void paint(const Dial *d, const Stroke *s, int angle, int move_x, int mov
         p = d->image->pixels+((size_t)y*n+x)*4;
         for (; x <= last; ++x, p += 4, along += 16*sine_a, across += 16*cosine_a) {
             int distance = abs(across)/1024, end, part;
-            if (distance >= reach || !p[3]) continue;
+            if (distance >= reach || p[3] != 255) continue;
             end = along/1024;
             end = end < from ? from-end : end > to ? end-to : 0;
             if (end >= reach) continue;
@@ -273,7 +264,7 @@ static void paint_numeral(const Dial *d, const Segment *s, int count, int x, int
                 if (part > best) best = part;
             }
             if (best > 256) best = 256;
-            if (best && p[3]) dab(p,colour,best*opacity/256,shine_at(d,row,col*16+8-d->centre,line*16+8-d->centre));
+            if (best && p[3] == 255) dab(p,colour,best*opacity/256,shine_at(d,row,col*16+8-d->centre,line*16+8-d->centre));
         }
     }
 }
@@ -322,14 +313,6 @@ static void paint_hand(const Dial *d, const Stroke *s, int angle, int down, cons
     paint(d,&line,angle,-side*dock_clock_sin(angle+180)/16384/16,-side*dock_clock_sin(angle)/16384/16,light,256,128);
 }
 
-/* Lay grey (0 or 255) over a colour with alpha. */
-static void lay(int colour[4], int grey, int part)
-{
-    int weight = over(colour[3],part), c;
-    for (c = 0; c < 3; ++c) colour[c] = mix(colour[c],grey,weight);
-    colour[3] = mix(colour[3],255,part);
-}
-
 /* Ordered dither for RGB565, which truncates: 0..7, half of it for green. */
 static const unsigned char dither[4][4] = {{0,4,1,5},{6,2,7,3},{1,5,0,4},{7,3,6,2}};
 
@@ -337,17 +320,16 @@ void dock_clock_dial(const DockClockFace *face, DockImage *image, int art)
 {
     Dial d = make_dial(face,image,art);
     int n = image->width, r = d.radius, plate_r = r*(256-face->ring)/256;
-    int bevel = face->bevel ? r*(256-(face->ring*141+128)/256)/256 : 0;
+    int bevel = r*(256-(face->ring*141+128)/256)/256;
     int drop_x = n*16*12/1000, drop_y = n*16*4/100, drop_soft = n*256*56/1000;
     int inner_x = drop_x, inner_y = n*16*35/1000, inner_soft = n*256*4/100;
-    int dome_x = plate_r*22/100, dome_y = plate_r*30/100, dome_r = plate_r*55/100, dome_soft = n*256*22/100;
     int x, y, c;
     unsigned char *p = image->pixels;
     for (y = 0; y < n; ++y) {
         int py = y*16+8-d.centre, row = shine_row(&d,py);
         for (x = 0; x < n; ++x, p += 4) {
             int px = x*16+8-d.centre;
-            int disc = cover(inside(px,py,r)), drop = 0, colour[4] = {0,0,0,0}, alpha;
+            int disc = cover(inside(px,py,r)), drop = 0, colour[3] = {0,0,0}, alpha;
             if (disc < 256) {
                 /* The nearest side of the image: the shadow ends there. */
                 int side = d.centre-(abs(px) > abs(py) ? abs(px) : abs(py)), room = d.centre-r;
@@ -359,25 +341,20 @@ void dock_clock_dial(const DockClockFace *face, DockImage *image, int art)
                 /* 0..256 down the gradients; 217/256 of it over the image. */
                 int bend = dock_clamp(128+(px+py)*181/256*217/(16*n),0,256);
                 int fall = dock_clamp(128+(px*88+py*241)/256*217/(16*n),0,256);
-                int turned = bevel ? cover(inside(px,py,bevel)) : 0;
+                int turned = cover(inside(px,py,bevel)), white = shine_at(&d,row,px,py);
                 int recess = soft_cover(inside(px,py,plate_r),inner_soft)-
                     soft_cover(inside(px-inner_x,py-inner_y,plate_r),inner_soft);
-                for (c = 0; c < 4; ++c) colour[c] = mix(face->plate[0][c],face->plate[1][c],fall);
-                if (recess > 0) lay(colour,0,recess*140/255);
-                if (face->dome) lay(colour,255,soft_cover(inside(px+dome_x,py+dome_y,dome_r),dome_soft)*face->dome/255);
-                lay(colour,255,shine_at(&d,row,px,py));
-                for (c = 0; c < 4; ++c) {
+                recess = recess > 0 ? recess*140/255 : 0;
+                for (c = 0; c < 3; ++c) {
                     int from = face->rim[0][c], to = face->rim[1][c];
-                    colour[c] = mix(mix(mix(from,to,bend),mix(to,from,bend),turned),colour[c],on_plate);
-                }
-                if (disc == 256) for (c = 0; c < 3; ++c) {
-                    int step = dither[y&3][x&3]*255/colour[3];
-                    colour[c] += c == 1 ? step/2 : step;
+                    int plate = mix(mix(mix(face->plate[0][c],face->plate[1][c],fall),0,recess),255,white);
+                    colour[c] = mix(mix(mix(from,to,bend),mix(to,from,bend),turned),plate,on_plate);
+                    if (disc == 256) colour[c] += dither[y&3][x&3]/(c == 1 ? 2 : 1);
                     if (colour[c] > 255) colour[c] = 255;
                 }
             }
-            alpha = disc*colour[3]+(256-disc)*drop;
-            for (c = 0; c < 3; ++c) p[c] = alpha ? (unsigned char)(colour[c]*disc*colour[3]/alpha) : 0;
+            alpha = disc*255+(256-disc)*drop;
+            for (c = 0; c < 3; ++c) p[c] = alpha ? (unsigned char)(colour[c]*disc*255/alpha) : 0;
             /* Only the disc is opaque, however dark the shadow at its edge. */
             alpha = (alpha+128)/256;
             p[3] = (unsigned char)(disc < 256 && alpha > 254 ? 254 : alpha);
@@ -421,28 +398,24 @@ void dock_clock_second(const DockClockFace *face, DockImage *image, int art, int
 }
 
 /* Key, name, ring's two colours, plate's two, marks, hands, second hand;
-   ring width, bevel, kind of marks; dome, reflection. */
+   ring width, kind of marks, reflection. */
 const DockClockFace dock_clock_faces[] = {
-    {"chrome","Chrome",{{255,255,255,255},{80,85,95,255}},{{255,255,252,255},{196,200,208,255}},
-        {30,32,38},{30,32,38},{215,45,40},38,1,DOCK_CLOCK_LINES,0,80},
-    {"lens","Glass Lens",{{225,228,235,200},{70,72,80,200}},{{80,84,96,170},{24,24,30,190}},
-        {230,233,240},{222,226,233},{255,159,10},18,0,DOCK_CLOCK_LINES,70,110},
-    {"brass","Brass",{{255,226,150,255},{110,74,26,255}},{{40,66,110,255},{8,16,36,255}},
-        {236,204,134},{226,194,128},{230,100,75},41,1,DOCK_CLOCK_DOTS,0,75},
-    {"black","Black",{{150,154,164,255},{12,12,14,255}},{{52,54,60,255},{6,6,8,255}},
-        {245,245,245},{235,235,238},{255,60,50},33,1,DOCK_CLOCK_LINES,0,65},
-    {"copper","Copper",{{255,196,160,255},{105,48,28,255}},{{250,240,224,255},{214,196,170,255}},
-        {92,46,28},{92,46,28},{30,120,110},38,1,DOCK_CLOCK_LINES,0,70},
-    {"racing","Racing Green",{{235,238,242,255},{70,76,84,255}},{{26,104,72,255},{4,40,30,255}},
-        {240,236,214},{240,236,214},{255,170,40},33,1,DOCK_CLOCK_DIGITS,0,75},
-    {"pocket","Pocket Watch",{{255,232,160,255},{125,88,30,255}},{{255,252,240,255},{232,222,196,255}},
-        {30,32,38},{28,44,100},{175,40,40},36,1,DOCK_CLOCK_ROMAN,0,65},
-    {"sport","Sport",{{255,120,100,255},{110,8,14,255}},{{48,50,58,255},{6,6,10,255}},
-        {245,245,245},{245,245,245},{255,214,30},38,1,DOCK_CLOCK_DIGITS,0,75},
-    {"forest","Forest Green",{{74,128,92,255},{10,38,24,255}},{{250,244,222,255},{226,216,180,255}},
-        {20,56,36},{20,56,36},{190,55,35},41,1,DOCK_CLOCK_DIGITS,0,55},
-    {"phosphor","Phosphor",{{130,136,146,255},{12,12,14,255}},{{20,38,28,255},{2,8,5,255}},
-        {110,255,150},{120,255,160},{235,245,240},33,1,DOCK_CLOCK_LINES,0,60}
+    {"chrome","Chrome",{{255,255,255},{80,85,95}},{{255,255,252},{196,200,208}},
+        {30,32,38},{30,32,38},{215,45,40},38,DOCK_CLOCK_LINES,80},
+    {"brass","Brass",{{255,226,150},{110,74,26}},{{40,66,110},{8,16,36}},
+        {236,204,134},{226,194,128},{230,100,75},41,DOCK_CLOCK_DOTS,75},
+    {"black","Black",{{150,154,164},{12,12,14}},{{52,54,60},{6,6,8}},
+        {245,245,245},{235,235,238},{255,60,50},33,DOCK_CLOCK_LINES,65},
+    {"copper","Copper",{{255,196,160},{105,48,28}},{{250,240,224},{214,196,170}},
+        {92,46,28},{92,46,28},{30,120,110},38,DOCK_CLOCK_LINES,70},
+    {"pocket","Pocket Watch",{{255,232,160},{125,88,30}},{{255,252,240},{232,222,196}},
+        {30,32,38},{28,44,100},{175,40,40},36,DOCK_CLOCK_ROMAN,65},
+    {"sport","Sport",{{255,120,100},{110,8,14}},{{48,50,58},{6,6,10}},
+        {245,245,245},{245,245,245},{255,214,30},38,DOCK_CLOCK_DIGITS,75},
+    {"forest","Forest Green",{{74,128,92},{10,38,24}},{{250,244,222},{226,216,180}},
+        {20,56,36},{20,56,36},{190,55,35},41,DOCK_CLOCK_DIGITS,55},
+    {"phosphor","Phosphor",{{130,136,146},{12,12,14}},{{20,38,28},{2,8,5}},
+        {110,255,150},{120,255,160},{235,245,240},33,DOCK_CLOCK_LINES,60}
 };
 const int dock_clock_face_count = (int)(sizeof(dock_clock_faces)/sizeof(*dock_clock_faces));
 

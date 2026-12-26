@@ -6081,3 +6081,17 @@ Plan: F8. The owner did not like it on the dock; ten faces remain.
 
 Results above that name Frosted Glass or eleven faces stand as history. The
 sweep was not repeated: no drawing changed.
+
+## Glass Lens and Racing Green removed (branch dock-clock, 2026-12-26)
+
+Plan: F9. The owner's wish; eight faces remain.
+
+- [x] Both rows, their expected colours, and what only Glass Lens used:
+      colour alphas, light spot, flat ring, blending on a translucent plate.
+      The other eight draw byte for byte as before (120 of 120 pictures: five
+      sizes, with and without hands and second hand).
+- [x] "lens" and "racing" read as Chrome and keep every pin (test_prefs).
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round, no
+      sweep, as asked.
+- [x] Build 610 installed, not started: the owner's test dock was running.
+- [ ] Start 610: Face steps through eight names, look, the owner's preferences.

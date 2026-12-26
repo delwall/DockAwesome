@@ -4,7 +4,7 @@ FINAL PR - no further kickoff.
 
 ## Open for the owner
 
-Accept the look of the ten faces on the monitor, and the speed. The PR
+Accept the look of the eight faces on the monitor, and the speed. The PR
 stays a draft until then.
 
 Zoom sweep, build 607, average frame, 24 interleaved runs, no stall:
@@ -15,21 +15,20 @@ Zoom sweep, build 607, average frame, 24 interleaved runs, no stall:
 | clock off | 6636 | -1.4% |
 | Chrome | 6785 | +0.8% |
 | Chrome, second hand | 7047 | +4.7% |
-| Glass Lens, the slowest | 6961 | +3.4% |
-| Glass Lens, second hand | 7266 | +7.9% |
 
-The plan's limit is 1.0 + 3%: met with Chrome, missed by Glass Lens and by
-the second hand. The most is 0.54 ms of a 20 ms field.
+The plan's limit is 1.0 + 3%: met with Chrome, missed with
+the second hand, by 0.11 ms of a 20 ms field. Not swept again after the
+removals (F8, F9): the faces left draw the same bytes.
 
 ## Implemented
 
 D1-D15, the addendum E1-E9 (plan section 10: selectable faces, layers) and
-the addendum F1-F7 (section 11: faces as data, one painter). The
+the addendum F1-F9 (section 11: faces as data, one painter). The
 smoked glass dial of D4 is gone. D16 was not built, as planned.
 
-Faces: Chrome (default), Glass Lens, Brass, Black, Copper, Racing Green,
-Pocket Watch, Sport, Forest Green, Phosphor. An eleventh, Frosted Glass, was
-removed at the owner's wish (F8); its key reads as Chrome. To add one of
+Faces: Chrome (default), Brass, Black, Copper, Pocket Watch, Sport,
+Forest Green, Phosphor. Frosted Glass (F8), Glass Lens and Racing Green (F9)
+were removed at the owner's wish; their keys read as Chrome. To add one of
 this family: one row in `dock_clock_faces` (`src/dock_clock.c`), and its
 expected colours in `tests/test_clock.c`. Never change a key once released.
 
@@ -47,13 +46,12 @@ expected colours in `tests/test_clock.c`. Never change a key once released.
   an idle dock has them: it has no live timer.
 - `clock_prebuild` draws the hour and minute layer of one level per idle
   live tick; the second hand and the ball are drawn when a level is shown.
-- 4.6, the sweep's limit of 1.0 + 3%, is missed by Glass Lens and
-  with the second hand (table above). For the owner to accept or refuse.
+- 4.6, the sweep's limit of 1.0 + 3%, is missed with the second
+  hand (table above). For the owner to accept or refuse.
 - 4.4, the impeccable pass, was not run again for the faces: the owner chose
   each from a picture, and each was compared with it side by side instead.
-- Tests: the mirror check of the disc (T3) covers the opaque faces, the
-  dither test (T9) Chrome only, without E8's mean. Glass Lens shares the
-  painter; its dither was judged on the hardware dumps.
+- Tests: the mirror check of the disc (T3) covers every face, the
+  dither test (T9) Chrome only, without E8's mean.
 - Numerals are larger than the sketches' at dock sizes, and ticks replace
   them under a radius of 23 px (F4): at the sketches' size they were 4 px
   high in a dock at its default size.
@@ -71,7 +69,8 @@ expected colours in `tests/test_clock.c`. Never change a key once released.
   Settings on build 607. No bands in the dumps truncated to RGB565.
 - Drawing a face takes 0.6 to 0.7 s at start or Save at the default size.
 - Commands and numbers: tasks/todo.md, "Dock clock" (the first dial),
-  "Clock faces", "Eleven clock faces" and "Frosted Glass removed".
+  "Clock faces", "Eleven clock faces", "Frosted Glass removed" and
+  "Glass Lens and Racing Green removed".
 
 ## Reviews
 
@@ -91,10 +90,10 @@ only the owner can see PiP.
 
 ## On the Amiga (ApolloOS)
 
-Build 608 is installed and running on the owner's own preferences: clock
-on, Chrome, no second hand. After the next boot delete
-`SYS:WBStartup/Disabled/DockAwesome-locked-delete` (build 602) and
-`DockAwesome-locked-delete2` (604) and `DockAwesome-locked-delete3` (607).
+Build 610 is installed but has not been started: the owner was looking at a
+test dock in RAM:. Its Face list, look and start on the Amiga are not
+checked. After the next boot delete the files
+`SYS:WBStartup/Disabled/DockAwesome-locked-delete*` (builds 602-608).
 
 ## Delivery
 
