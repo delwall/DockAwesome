@@ -1005,3 +1005,9 @@ misunderstanding; Midnight is back, with the warm moon.) Five green numerals
 round the hour hand and a fan of orange minute ticks round the minute hand move
 with the time: like Terminal's digits they are drawn with the hands, over a
 dial that is built once (test T15).
+
+F19, 2026-12-26, the owner's wishes after build 634. Chrome and Pocket Watch
+have only their twelve marks at 36 px; Pocket Watch's four numerals, bars at
+rest, and both dials' rings come with the size (test T19). Boing's minute hand
+is 9 % shorter, its hour hand still 0.62 of it. Terminal's digits are four
+fifths as tall as wide (test T17).

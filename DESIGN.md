@@ -61,7 +61,8 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   other in shade, under a raised cap; elsewhere flat, for contrast. The second hand and the cap are each dial's one accent.
 - Detail grows with the icon and fades in, only where it can be seen. At
   rest: hands and bold marks; the round dials show all twelve hours, for four
-  dashes alone look empty. From about 50 px: the other dials' hours, a stronger checker, the terminal's scanlines. From about 75 px: a line along
+  dashes alone look empty, but nothing else: twelve clean marks, the quarters
+  stronger, no numerals, rings or minutes. From about 50 px: the other dials' hours, a stronger checker, the terminal's scanlines. From about 75 px: a line along
   the hands, then minute dots.
 - Every face has the same finish: a lit bevel, a set-in plate with an inner
   shadow, gloss and cast shadows. Zoomed in, the hour marks become raised,
@@ -70,8 +71,8 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
 - The round faces: **Chrome** (default; a darker ring for the hours),
   **Pocket Watch** (gold numerals, a warm middle in a gold line). Their plates
   are smooth: fine texture reads as scratches or dirt. **Boing** is a
-  bright, saturated red and white checkered ball, shaded from the top left, with slimmer
-  hands parted from it by their rim and no marks.
+  bright, saturated red and white checkered ball, shaded from the top left, with slimmer,
+  shorter hands parted from it by their rim and no marks.
 - **Night Panel** (key `sport`): an instrument at night. Near-black, hardly
   any bezel; only what the hands point at is lit. Five thin green numerals with
   their ticks, and dots between, round the hour hand; orange minute ticks round
@@ -92,7 +93,7 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   owner's monitor lifts light tones.
 - **Terminal** is a dark square with digits on whole pixels at rest and at
   full zoom, growing evenly between the two, hours over
-  minutes, 24 hours, no seconds, a slashed zero, a soft glow, and a green
+  minutes, 24 hours, no seconds, digits four fifths as tall as wide, a slashed zero, a soft glow, and a green
   bevel. Its greens
   are pure and saturated: hours (0,132,12), minutes (0,210,20), ground
   (0,16,2).

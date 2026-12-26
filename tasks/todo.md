@@ -6295,3 +6295,10 @@ now come from one distance.
 A build before it took 40 % longer for the hands of every face, with the same
 code: a helper called for each pixel had moved to where it plausibly evicts the
 loop from the instruction cache. It now stays beside the loop (`shine_at`).
+
+## Calmer at rest, Boing's hands, Terminal's digits (branch dock-clock, 2026-12-26)
+
+- [x] Plan F19. T17 and T19 have new parts that fail on build 634.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round.
+- [x] Build 635 installed; the test dock with all seven runs from RAM:.
+- [ ] The owner looks at the four on the monitor.

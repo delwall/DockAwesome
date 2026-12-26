@@ -191,7 +191,7 @@ static void test_terminal(void)
             if (!memcmp(p,face->hand,3)) { ++minutes; assert(y >= n/2-1); }
         }
         /* An edge of something brighter may have the hours' colour. */
-        assert(hours > n*n/40 && minutes > n*n/40 && stray < n/8);
+        assert(hours > n*n/65 && minutes > n*n/65 && stray < n/8); /* 1 px strokes at 36 px */
         free(one.pixels);
     }
 }
@@ -222,7 +222,8 @@ static void digit_box(const DockImage *im, const DockSettings *s, int green, int
 /* T17: the terminal's digits grow evenly in a zoom: from level to level no
    edge strays half a pixel from the straight line between its places at rest
    and at full zoom, none turns back, and they stay in the middle.
-   A scanline over an edge misleads digit_box by up to a fifth of a pixel. */
+   A scanline over an edge misleads digit_box by up to 71/256 px (without the
+   lines all is within 60). */
 static void test_zoom(void)
 {
     static const int sizes[][2] = {{32,64},{36,68},{41,77},{72,144}};
@@ -247,7 +248,7 @@ static void test_zoom(void)
             for (k = 0; k < 4; ++k) {
                 int even = first[k]+(last[k]-first[k])*(n-rest)/(full-rest);
                 if (!pass) { if (l) last[k] = box[k]; else first[k] = box[k]; continue; }
-                if (abs(box[k]-even) >= 128 || (l && abs(box[k]) < abs(before[k])-60)) {
+                if (abs(box[k]-even) >= 128 || (l && abs(box[k]) < abs(before[k])-76)) {
                     fprintf(stderr,"terminal, %d to %d px, at %d: side %d at %d/256 px, before %d, expected about %d\n",
                         rest,full,n,k,box[k],before[k],even);
                     assert(0);
@@ -255,6 +256,9 @@ static void test_zoom(void)
                 before[k] = box[k];
             }
             if (pass) assert(abs(box[0]+box[1]) <= 64);
+            /* Two digits with their gap are as wide as the box; one is lower
+               than 0.46 of that, so wider than it is tall. */
+            assert((box[3]-box[2])*100 < (box[1]-box[0])*46);
         }
     }
 }
@@ -487,30 +491,6 @@ static void test_numerals(void)
     }
 }
 
-/* T19: a round dial with a ring shows all twelve hours at rest: each stands
-   out from the plate, 10 to 12 px from the centre at 36 px. */
-static void test_rest(void)
-{
-    int f, hour, k, x, y;
-    for (f = 0; f < dock_clock_face_index("boing"); ++f) {
-        const DockClockFace *face = &dock_clock_faces[f];
-        int plate = (face->plate[0][1]+face->plate[1][1])/2;
-        DockImage im;
-        if (face->marks == DOCK_CLOCK_PANEL) continue; /* lights only five, with the hands */
-        im = draw(face,36,-1,0,-1);
-        for (hour = 0; hour < 12; ++hour) {
-            int most = 0;
-            for (k = 10; k <= 12; ++k) for (y = -1; y <= 1; ++y) for (x = -1; x <= 1; ++x) {
-                const unsigned char *p = at(&im,18+x+k*dock_clock_sin(hour*60)/16384,18+y-k*dock_clock_sin(hour*60+180)/16384);
-                if (abs(p[1]-plate) > most) most = abs(p[1]-plate);
-            }
-            if (most < 90) fprintf(stderr,"%s: %d o'clock differs by %d from the plate\n",face->key,hour,most);
-            assert(most >= 90);
-        }
-        free(im.pixels);
-    }
-}
-
 static void render(DockImage *canvas, const DockImage *back, const DockSettings *s,
     const DockCache *const *icon, const DockPlacement *p)
 {
@@ -628,6 +608,50 @@ static void expect_support(const DockImage *im, const DockImage *bare)
     for (i = 0; i < im->width*im->height; ++i) {
         int a = im->pixels[i*4+3], b = bare->pixels[i*4+3];
         assert(!a == !b && a >= b && (a == 255) == (b == 255));
+    }
+}
+
+/* T19: a round dial with a ring shows all twelve hours at rest: each stands
+   out from the plate, 10 to 12 px from the centre at 36 px. */
+static void test_rest(void)
+{
+    int f, hour, k, x, y;
+    for (f = 0; f < dock_clock_face_index("boing"); ++f) {
+        const DockClockFace *face = &dock_clock_faces[f];
+        int plate = (face->plate[0][1]+face->plate[1][1])/2;
+        DockImage im;
+        if (face->marks == DOCK_CLOCK_PANEL) continue; /* lights only five, with the hands */
+        im = draw(face,36,-1,0,-1);
+        for (hour = 0; hour < 12; ++hour) {
+            int most = 0;
+            for (k = 10; k <= 12; ++k) for (y = -1; y <= 1; ++y) for (x = -1; x <= 1; ++x) {
+                const unsigned char *p = at(&im,18+x+k*dock_clock_sin(hour*60)/16384,18+y-k*dock_clock_sin(hour*60+180)/16384);
+                if (abs(p[1]-plate) > most) most = abs(p[1]-plate);
+            }
+            if (most < 90) fprintf(stderr,"%s: %d o'clock differs by %d from the plate\n",face->key,hour,most);
+            assert(most >= 90);
+        }
+        free(im.pixels);
+    }
+    /* No numerals at rest: beside the bars at twelve and six the plate is
+       empty. At full zoom they are there. */
+    for (k = 0; k < 2; ++k) {
+        const DockClockFace *face = &dock_clock_faces[dock_clock_face_index("pocket")];
+        int n = k ? 68 : 36, dark = 0;
+        DockImage im = draw(face,n,-1,0,-1);
+        for (y = n*20/100; y < n*32/100; ++y) for (x = n*38/100; x < n*46/100; ++x) dark += at(&im,x,y)[2] < 140;
+        if (k ? dark < 5 : dark) fprintf(stderr,"pocket at %d px: %d dark px beside twelve\n",n,dark);
+        assert(k ? dark >= 5 : !dark);
+        free(im.pixels);
+    }
+    /* The ball's minute hand ends well inside it. */
+    {
+        const DockClockFace *face = &dock_clock_faces[dock_clock_face_index("boing")];
+        DockImage im = draw(face,192,12,30,-1);
+        int reach = reach_down(&im,face);
+        if (reach < 66 || reach > 76) fprintf(stderr,"boing: minute hand of %d px\n",reach);
+        assert(reach >= 66 && reach <= 76);
+        free(im.pixels);
     }
 }
 
