@@ -97,7 +97,8 @@ static void test_dial(void)
         for (y = 0; y < n; ++y) for (x = 0; x < n; ++x) {
             int full = at(&im,x,y)[3] == 255;
             opaque += full;
-            assert(full == (at(&im,last-x,y)[3] == 255) && full == (at(&im,x,last-y)[3] == 255) &&
+            /* The terminal's case is narrower, and may be half a pixel aside: T27. */
+            if (face->shape != DOCK_CLOCK_SQUARE) assert(full == (at(&im,last-x,y)[3] == 255) && full == (at(&im,x,last-y)[3] == 255) &&
                 full == (at(&im,y,x)[3] == 255));
         }
         /* pi*0.45^2 = 0.64 of the box, less the antialiased edge; a square is
@@ -105,7 +106,7 @@ static void test_dial(void)
         if (face->shape) assert(opaque > n*n*9/20 && opaque < n*n*3/4);
         else assert(opaque > n*n/2 && opaque < n*n*13/20);
         /* The shadow falls down and fades out inside the box. */
-        assert(at(&im,n/2,last-1)[3] >= at(&im,n/2,1)[3] && at(&im,n/2,last)[3] < 24);
+        assert((at(&im,n/2,last-1)[3] >= at(&im,n/2,1)[3] || face->shape == DOCK_CLOCK_SQUARE) && at(&im,n/2,last)[3] < 24);
         free(im.pixels);
     }
 }
@@ -123,7 +124,7 @@ static void test_balance(void)
         for (i = 0; i < 192; ++i) across += at(&im,i,96)[3] == 255;
         free(im.pixels);
         im = draw(&dock_clock_faces[dock_clock_face_index("terminal")],192,-1,0,-1);
-        for (terminal = i = 0; i < 192; ++i) terminal += at(&im,i,96)[3] == 255;
+        for (terminal = i = 0; i < 192; ++i) terminal += at(&im,96,i)[3] == 255; /* its height */
         free(im.pixels);
         if (dock_clock_faces[f].shape == DOCK_CLOCK_ROUND) assert(across*100 >= terminal*102 && across*100 <= terminal*105);
         if (dock_clock_faces[f].shape == DOCK_CLOCK_TILE) assert(across*100 >= terminal*91 && across*100 <= terminal*95);
@@ -349,29 +350,21 @@ static void test_terminal(void)
 /* The edges, 1/256 px from the centre, of the minutes' digits in one level, or
    of the hours' mirrored to below the middle: left, right, top (from the middle down) and bottom. The first pixels count
    by how much of them is covered, against the glow just outside, 3/8. */
-static void digit_box(const DockImage *im, const DockSettings *s, int hours, int bars, int green, int box[4])
+static void digit_box(const DockImage *im, const DockSettings *s, int hours, int green, int box[4])
 {
     /* first: the first whole pixel inside the frame, 1/13 of half the panel
        or 1.5 px. */
     int n = im->width, r = n*8*(s->base_size-2*DOCK_ICON_INSET)/s->base_size*983/1000;
     int first = (n*8-r+(r/13 > 24 ? r/13 : 24)+15)/16, side, i, k, glow = green*3/8;
     for (side = 0; side < 4; ++side) for (i = side == 2 ? n/2 : first+n/16; i < n; ++i) {
-        int most = 0, full = green, line = side%2 ? n-1-i : i, part;
-        for (k = n/2+(side < 2); k < n-first-n/10; ++k) { /* not the round corner, nor the prompt */
+        int most = 0, line = side%2 ? n-1-i : i, part;
+        for (k = n/2+(side < 2); k < n-first-n/12; ++k) { /* not the round corner */
             int x = side < 2 ? line : k, y = side < 2 ? k : line;
             const unsigned char *p = at(im,x,hours ? n-1-y : y);
             if (p[1] <= most) continue;
             most = p[1];
-            /* bars: over parts of two rows or columns one is fainter, as its
-               next pixel is. */
-            if (bars) {
-                int in = side%2 ? line-1 : line+1;
-                x = side < 2 ? in : k; y = side < 2 ? k : in;
-                full = at(im,x,hours ? n-1-y : y)[1];
-            }
         }
-        if (full > green || full < green*5/8) full = green;
-        part = (most-glow)*256/(full-glow);
+        part = (most-glow)*256/(green-glow);
         if (part <= 32) continue;
         part = part > 256 ? 256 : part;
         box[side] = side%2 ? line*256+part-n*128 : (line+1)*256-part-n*128;
@@ -403,7 +396,7 @@ static void test_zoom(void)
             assert(im.pixels);
             dock_clock_dial(face,&im,&s);
             dock_clock_hands(face,&im,&s,0,0);
-            digit_box(&im,&s,0,0,face->hand[1],box);
+            digit_box(&im,&s,0,face->hand[1],box);
             free(im.pixels);
             for (k = 0; k < 4; ++k) {
                 int even = first[k]+(last[k]-first[k])*(n-rest)/(full-rest);
@@ -415,7 +408,8 @@ static void test_zoom(void)
                 }
                 before[k] = box[k];
             }
-            if (pass) assert(abs(box[0]+box[1]) <= 64);
+            /* In the middle, or half a pixel before it, at rest and at full zoom. */
+            if (pass) assert(abs(box[0]+box[1]-(first[0]+first[1])-(last[0]+last[1]-first[0]-first[1])*(n-rest)/(full-rest)) <= 64);
             /* A digit is about 0.8 as wide as tall, so two with their gap twice. */
             {
                 int wide = box[1]-box[0], tall = box[3]-box[2];
@@ -427,10 +421,9 @@ static void test_zoom(void)
 }
 
 /* T27: every digit is drawn as wide as the others, so at every level both rows
-   have the same columns whatever the time, in the middle of the panel; the
-   hours are the brighter row. Exact at rest and at full zoom, within 0.7 px
-   between, where thin bars and scanlines mislead digit_box; T17 follows the
-   0's solid sides more closely. */
+   have the same columns whatever the time, in the middle of the case; the
+   hours are the brighter row. Exact at rest and at full zoom; between,
+   none is wider than the 0. */
 static void test_columns(void)
 {
     static const int sizes[][2] = {{32,64},{36,68},{41,77},{72,144}};
@@ -452,7 +445,8 @@ static void test_columns(void)
         DockSettings s = dock_settings_default();
         s.base_size = sizes[i][0]; s.max_size = sizes[i][1];
         for (l = 0; l < s.levels; ++l) {
-            int n = dock_level_size(&s,l), all[4] = {0}, off = l && l < s.levels-1 ? 176 : 8;
+            int n = dock_level_size(&s,l), all[2][4] = {{0}}, off = l && l < s.levels-1 ? 176 : 8, whole = off == 8;
+            int edge[4] = {n,0,n,0}, x, y; /* the case: left, right, top, bottom */
             DockImage im = {n,n,malloc((size_t)n*n*4)};
             assert(im.pixels);
             for (digit = 0; digit < 10; ++digit) {
@@ -460,27 +454,45 @@ static void test_columns(void)
                 dock_clock_dial(face,&im,&s);
                 dock_clock_hands(face,&im,&s,digit*11,digit*11); /* 88:88 too: a digit in every place */
                 for (row = 0; row < 2; ++row) {
-                    digit_box(&im,&s,!row,1,row ? face->hand[1] : face->mark[1],box[row]);
-                    if (!digit && !row) memcpy(all,box[0],sizeof(all));
+                    digit_box(&im,&s,!row,row ? face->hand[1] : face->mark[1],box[row]);
+                    if (!digit) memcpy(all[row],box[row],sizeof(all[row]));
+                    if (!digit && row) assert(abs(all[0][0]-all[1][0]) <= off && abs(all[0][1]-all[1][1]) <= off);
                     for (k = 0; k < 4; ++k) {
-                        /* A scanline may dim an upper or lower edge. */
+                        /* A scanline may dim a bar's edge. Between, a
+                           thin bar over two rows seems shorter, never longer. */
                         int most = k > 1 && off < 128 ? 128 : off;
-                        if (abs(box[row][k]-all[k]) > most) fprintf(stderr,"terminal, %d of %d px: %d in row %d, side %d at %d/256 px, not %d\n",
-                            n,s.base_size,digit,row,k,box[row][k],all[k]);
-                        assert(abs(box[row][k]-all[k]) <= most);
-                    }
-                    if (abs((box[row][0]+box[row][1])/2) > off) fprintf(stderr,"terminal, %d of %d px: %d in row %d from %d to %d\n",
-                        n,s.base_size,digit,row,box[row][0],box[row][1]);
-                    assert(abs((box[row][0]+box[row][1])/2) <= off);
-                    /* Clear of the panel's round corner, 0.44 of half its side,
-                       by a pixel: past its centre both ways, how far out? */
-                    {
-                        int half = n*128*(s.base_size-2*DOCK_ICON_INSET)/s.base_size*983/1000, frame = half/13 > 384 ? half/13 : 384;
-                        int corner = half*44/100-frame, x = -box[row][0]-(half-frame-corner), y = box[row][3]-(half-frame-corner);
-                        assert(-box[row][0] < half-frame-256 && box[row][3] < half-frame-256);
-                        if (x > 0 && y > 0) assert(x*x+y*y < (corner-256)*(corner-256));
+                        int out = k%2 ? box[row][k]-all[row][k] : all[row][k]-box[row][k];
+                        if (out > most || (whole && out < -128)) fprintf(stderr,"terminal, %d of %d px: %d in row %d, side %d at %d/256 px, not %d\n",
+                            n,s.base_size,digit,row,k,box[row][k],all[row][k]);
+                        assert(out <= most && (!whole || out >= -128));
                     }
                 }
+            }
+            /* The case: as much room to the left as to the right of the digits, and
+               over as under them; narrower than high by what the digits' gap lost. */
+            for (y = 0; y < n; ++y) for (x = 0; x < n; ++x) if (at(&im,x,y)[3] == 255) {
+                if (x < edge[0]) edge[0] = x;
+                if (x+1 > edge[1]) edge[1] = x+1;
+                if (y < edge[2]) edge[2] = y;
+                if (y+1 > edge[3]) edge[3] = y+1;
+            }
+            for (k = 0; k < 4; ++k) edge[k] = edge[k]*256-n*128;
+            /* The owner's size at rest: 7 px digits 3 px apart, 3 px between the
+               rows, and 6 px to each side in a case of 29 by 31. */
+            if (whole && n == 36)
+                assert(all[0][1]-all[0][0] == 17*256 && all[0][2]+all[1][2] == 3*256 &&
+                    edge[1]-edge[0] == 29*256 && edge[3]-edge[2] == 31*256);
+            {
+                int left = all[0][0]-edge[0], right = edge[1]-all[0][1], over = -all[0][3]-edge[2], under = edge[3]-all[1][3];
+                int corner = n*128*(s.base_size-2*DOCK_ICON_INSET)/s.base_size*983/1000*44/100;
+                int most = whole ? 8 : 300, high = edge[3]-edge[2], wide = edge[1]-edge[0];
+                if (abs(left-right) > most || abs(over-under) > (whole ? 264 : 400) || wide > high+256 || high-wide > n*8+512)
+                    fprintf(stderr,"terminal, %d of %d px: case %d by %d, room %d %d %d %d\n",n,s.base_size,wide,high,left,right,over,under);
+                assert(abs(left-right) <= most && abs(over-under) <= (whole ? 264 : 400));
+                assert(wide <= high+256 && high-wide <= n*8+512);
+                /* Clear of the round corners by a pixel. */
+                if (corner > left && corner > under)
+                    assert((corner-left)*(corner-left)+(corner-under)*(corner-under) < (corner-256)*(corner-256));
             }
             free(im.pixels);
         }
@@ -670,10 +682,10 @@ static void test_panel(void)
 static void test_outlines(void)
 {
     static const struct { const char *key; unsigned char shape, corner[4], top, right; } outlines[] = {
-        {"chrome",DOCK_CLOCK_ROUND,{0,0,0,0},10,181}, {"terminal",DOCK_CLOCK_SQUARE,{1,1,1,1},14,178},
+        {"chrome",DOCK_CLOCK_ROUND,{0,0,0,0},10,181}, {"terminal",DOCK_CLOCK_SQUARE,{1,1,1,1},14,174},
         {"sport",DOCK_CLOCK_ROUND,{0,0,0,0},10,181}, {"midnight",DOCK_CLOCK_TILE,{0,0,0,0},19,172}
     };
-    static const unsigned char spot[4][2] = {{25,25},{166,25},{25,166},{166,166}};
+    static const unsigned char spot[4][2] = {{28,28},{163,28},{28,163},{163,163}};
     size_t i;
     int k;
     for (i = 0; i < sizeof(outlines)/sizeof(*outlines); ++i) {

@@ -38,6 +38,7 @@ typedef struct {
     int shine_x, shine_y, shine_radius, shine; /* shine: its alpha at the top */
     int shape;  /* not round: radius is half a side */
     int frame;  /* its width, when not round */
+    int slim, off_x, off_y; /* the terminal's: narrower to each side, and moved */
 } Dial;
 
 /* How far a point is inside a circle, in 1/256 px (negative: outside).
@@ -190,6 +191,7 @@ static int inside_dial(const Dial *d, int x, int y, int inset)
     int half = d->radius-inset, corner;
     switch (d->shape) {
     case DOCK_CLOCK_SQUARE:
+        x = abs(x-d->off_x)+d->slim; y -= d->off_y;
         corner = d->radius*44/100-inset;
         return inside_square(x,y,half,!inset || corner > 16 ? corner : 16);
     case DOCK_CLOCK_TILE:
@@ -210,9 +212,11 @@ static int terminal_frame(int radius)
     return radius/13 > 24 ? radius/13 : 24;
 }
 
+static void fit_case(Dial *d, const DockSettings *s);
+
 static Dial make_dial(const DockClockFace *face, DockImage *image, const DockSettings *s)
 {
-    Dial d = {image,image->width*8,even_radius(s,image->width),0,0,0,face->shine,0,0};
+    Dial d = {image,image->width*8,even_radius(s,image->width),0,0,0,face->shine,0,0,0,0,0};
     int plate;
     /* Balanced for the eye: a disc looks smaller than a square as wide. */
     if (face->shape == DOCK_CLOCK_ROUND) d.radius = d.radius*1038/1000;
@@ -224,6 +228,7 @@ static Dial make_dial(const DockClockFace *face, DockImage *image, const DockSet
         if (!large) d.radius = d.radius*934/1000;
         d.shape = face->shape;
         d.frame = large ? terminal_frame(d.radius) : d.radius*face->ring/256;
+        if (large) fit_case(&d,s);
     }
     return d;
 }
@@ -602,15 +607,15 @@ static void cut_cells(int size, const unsigned char *order, int edge[8])
    or upper digit and the other: 1/256 px from the dial's centre. Strokes are
    thinner than their cells, so cell i is [2i]..[2i+1] and the part that needs
    its neighbour too goes on to [2i+2]. */
-typedef struct { int x[2][14], y[2][14], one[2][14]; } Terminal; /* one: x for a 1 */
+typedef struct { int x[2][14], y[2][14], one[2][14], slim; } Terminal; /* one: x for a 1; slim: see fit_case */
 
 static void place_cells(int n, int size, int gap, int thin, const int edge[8], int out[2][14])
 {
-    int total = 2*size+gap-thin, digit, i;
-    /* In the very middle: the gap gives or takes the odd pixel. */
-    if ((n-total)%2) { int more = gap > 2 ? -1 : 1; gap += more; total += more; }
+    /* In the middle; when that is not between two pixels, half a pixel before
+       it, and the case with them. */
+    int total = 2*size+gap-thin, start = -total*128-(n-total)%2*128, digit, i;
     for (digit = 0; digit < 2; ++digit) for (i = 0; i < 7; ++i) {
-        int at = digit*(size+gap)*256-total*128;
+        int at = digit*(size+gap)*256+start;
         out[digit][2*i] = at+edge[i]*256;
         out[digit][2*i+1] = at+(edge[i+1]-thin)*256;
     }
@@ -636,16 +641,23 @@ static Terminal whole_terminal(const DockSettings *s, int n)
     Terminal t;
     int radius = even_radius(s,n), first = (n*8-radius+terminal_frame(radius)+15)/16;
     int room = n-2*first-2-n/48*2, cell = room*10/156, gap = cell > 1 ? cell*7/5 : 2, size = (room-gap)/2;
-    int tall = size*4/5 > 7 ? size*4/5 : 7, narrow = (tall*85+50)/100 > 7 ? (tall*85+50)/100 : 7, edge[8], wide, i;
+    int tall = size*4/5 > 7 ? size*4/5 : 7, narrow = (tall*85+50)/100 > 7 ? (tall*85+50)/100 : 7, edge[8], wide, thin, close, i;
     /* As a classic terminal's: a digit is about 0.8 as wide as tall. Strokes,
        two cells wide or one high, lose about a third. */
     cut_cells(narrow,columns,edge);
     wide = edge[1];
-    place_cells(n,edge[7],gap*3/2,wide < 3 ? 1 : (wide+1)/3,edge,t.x);
+    thin = wide < 3 ? 1 : (wide+1)/3;
+    /* 3 px of 36 between the digits, 5 of 68. A square case goes with half a
+       digit between them: it loses what they do. */
+    close = (n*79+500)/1000-thin;
+    t.slim = gap*3/2; t.slim -= (n-t.slim+thin)%2; t.slim = t.slim > close ? (t.slim-close)*128 : 0;
+    place_cells(n,edge[7],close,thin,edge,t.x);
     for (i = 0; i < 2; ++i) place_one(t.x[i],t.one[i]);
-    /* Hours and minutes stand apart by what a square digit would have more. */
+    /* Hours and minutes stand apart by what a square digit would have more, and
+       1 px of 36. */
     cut_cells(tall,rows,edge);
-    place_cells(n,edge[7],gap+(size-tall)/2,wide/3,edge,t.y);
+    gap += (size-tall)/2; gap -= (n-gap+wide/3)%2;
+    place_cells(n,edge[7],gap+(n+18)/36,wide/3,edge,t.y);
     return t;
 }
 
@@ -657,6 +669,7 @@ static Terminal place_terminal(const DockSettings *s, int n)
     Terminal t = whole_terminal(s,rest), end;
     if (full == rest) return t;
     end = whole_terminal(s,full);
+    t.slim += (end.slim-t.slim)*(n-rest)/(full-rest);
     for (i = 0; i < 28; ++i) {
         int *x = &t.x[i/14][i%14], *y = &t.y[i/14][i%14], *one = &t.one[i/14][i%14];
         *x += (end.x[i/14][i%14]-*x)*(n-rest)/(full-rest);
@@ -664,6 +677,15 @@ static Terminal place_terminal(const DockSettings *s, int n)
         *one += (end.one[i/14][i%14]-*one)*(n-rest)/(full-rest);
     }
     return t;
+}
+
+/* The case is slim/256 px narrower to each side than high, so that digits close
+   together have no more room beside them, and has them in its middle. */
+static void fit_case(Dial *d, const DockSettings *s)
+{
+    Terminal t = place_terminal(s,d->image->width);
+    d->slim = t.slim/16;
+    d->off_x = (t.x[0][0]+t.x[1][13])/32; d->off_y = (t.y[0][0]+t.y[1][13])/32;
 }
 
 /* How much of pixel i of n is between two places, 0..256. */
@@ -708,9 +730,10 @@ static int cell_centre(const int at[14], int i)
 }
 
 /* How much of column or row i is inside the frame, 0..256. */
-static int in_frame(const Dial *d, int i)
+static int in_frame(const Dial *d, int i, int across)
 {
-    return cover((d->radius-d->frame)*16-abs(i*256+128-d->centre*16));
+    int half = d->radius-(across ? d->slim : 0)-d->frame, middle = d->centre+(across ? d->off_x : d->off_y);
+    return cover(half*16-abs(i*256+128-middle*16));
 }
 
 /* The light round a digit: the cells blurred by 1 2 1 both ways, with even
@@ -731,7 +754,7 @@ static void paint_glow(const Dial *d, const unsigned char *cells, const int xs[1
         if (!(up[0]|up[1]|down[0]|down[1])) continue;
         /* Pixels whose centre is from this cell's to the next. */
         for (y = dock_clamp((top+middle+127)/256,0,n); y < n && y*256+128-middle < top+high; ++y) {
-            int part = y*256+128-middle-top, inner = in_frame(d,y), from, to, step, now;
+            int part = y*256+128-middle-top, inner = in_frame(d,y,0), from, to, step, now;
             unsigned char *p;
             if (part < 0 || !inner) continue;
             from = (up[0]+(down[0]-up[0])*part/high)*inner/256; to = (up[1]+(down[1]-up[1])*part/high)*inner/256;
@@ -741,7 +764,7 @@ static void paint_glow(const Dial *d, const unsigned char *cells, const int xs[1
             now = from*4096+(x*256+128-middle-left)*step/256;
             p = d->image->pixels+((size_t)y*n+x)*4;
             for (; x < n && x*256+128-middle < left+wide; ++x, p += 4, now += step)
-                if (now >= 4096 && p[3] == 255) dab(p,colour,now/4096*in_frame(d,x)/256,0);
+                if (now >= 4096 && p[3] == 255) dab(p,colour,now/4096*in_frame(d,x,1)/256,0);
         }
     }
 }
@@ -751,7 +774,7 @@ static void paint_scanlines(const Dial *d, const DockSettings *s, int opacity)
 {
     int n = d->image->width, full = dock_level_size(s,s->levels-1), step = full < 100 ? 3 : 4, x, y, k;
     for (y = 0; y < n && opacity; ++y) {
-        int inner = in_frame(d,y), line = 0, near = (y*256-n*128)*full/n/(step*256);
+        int inner = in_frame(d,y,0), line = 0, near = (y*256-n*128)*full/n/(step*256);
         if (!inner) continue;
         for (k = near-2; k <= near+2; ++k) {
             int top = k*step*256+full%2*128;
@@ -760,7 +783,7 @@ static void paint_scanlines(const Dial *d, const DockSettings *s, int opacity)
         line = line*inner/256*70/256*opacity/256;
         for (x = 0; x < n && line; ++x) {
             unsigned char *p = d->image->pixels+((size_t)y*n+x)*4;
-            if (p[3] == 255) dab(p,black,line*in_frame(d,x)/256,0);
+            if (p[3] == 255) dab(p,black,line*in_frame(d,x,1)/256,0);
         }
     }
 }

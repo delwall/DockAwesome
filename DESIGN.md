@@ -97,7 +97,8 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   choice from sketches: pale yellow, in shade towards the lower right, soft tan
   patches and a few small craters, a little deeper than the sketch because the
   owner's monitor lifts light tones.
-- **Terminal** is a dark square with digits on whole pixels at rest and at
+- **Terminal** is a dark panel, a little narrower than high, with digits close
+  together (3 px of 36, both ways) and on whole pixels at rest and at
   full zoom, growing evenly between the two, in the exact middle, hours over
   minutes, 24 hours, no seconds, digits about 0.8 as wide as tall, as a classic
   terminal's, each as wide as the others (the 1 has a foot from edge to edge),

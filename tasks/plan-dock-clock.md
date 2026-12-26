@@ -1037,7 +1037,11 @@ F23, 2026-12-26: Terminal's hours are the brighter row, its corners rounder
 foot from edge to edge and its stem in the middle, so both rows keep the same
 columns in the middle of the panel at any time (test T27). The margins
 are equal (6 and 6 px at 36, 12 and 12 at 68). Build 643 had the digits 1 px to
-the left at rest, at the owner's wish; it was too much, and they are back.
+the left at rest, at the owner's wish; it was too much, and they are back. The digits
+of a pair then came closer (3 px at 36, before 4; 5 at 68, before 6), the rows a
+pixel apart more, and the case lost what the pairs did: 29 by 31 px at 36, 57 by
+58 at 68. An odd width has no middle between two pixels: digits and case lie half
+a pixel before it together, so strokes stay whole and margins equal (T27).
 
 The seven-clock test dock's second hands went out from about 14 to 17 s of each
 minute. Its own fault, not the product's: it changes the face for each pin, and
