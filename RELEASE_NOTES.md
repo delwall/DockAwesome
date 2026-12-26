@@ -1,8 +1,9 @@
 # Release notes
 
-## 1.1 (draft)
+## 1.1
 
-Changes since 1.0. Checked so far on ApolloOS only.
+Changes since 1.0. Checked on ApolloOS, Coffin, AmigaOS 3.1.4.1,
+AmigaOS 3.2.3, AmigaOS 3.9 and AmiKit XE.
 
 **Clock**
 - An analog clock can sit in the dock. Turn it on with **Settings** >

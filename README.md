@@ -56,7 +56,7 @@ Found a bug? Include the version from **About** and the output of
 ```sh
 make host-test host-sanitize   # tests on the host
 make                           # build/DockAwesome for the 68080
-make release RELEASE="1.0"
+make release RELEASE="1.1"
 ```
 
 The default toolchain is `~/GitRepos/ApolloCrossDev/Compilers/GCC-6.50-Dev`;
