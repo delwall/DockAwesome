@@ -93,12 +93,12 @@ static void test_dial(void)
         for (y = 0; y < n; ++y) for (x = 0; x < n; ++x) {
             int full = at(&im,x,y)[3] == 255;
             opaque += full;
-            assert(full == (at(&im,last-x,y)[3] == 255) && full == (at(&im,x,last-y)[3] == 255) &&
+            if (face->shape <= DOCK_CLOCK_OCTAGON) assert(full == (at(&im,last-x,y)[3] == 255) && full == (at(&im,x,last-y)[3] == 255) &&
                 full == (at(&im,y,x)[3] == 255));
         }
-        /* pi*0.43^2 = 0.58 of the box, less the antialiased edge; a panel
-           is 0.82^2 = 0.67. */
-        if (face->marks == DOCK_CLOCK_MATRIX) assert(opaque > n*n*11/20 && opaque < n*n*7/10);
+        /* pi*0.43^2 = 0.58 of the box, less the antialiased edge; a square is
+           0.86^2 = 0.74, a pebble 0.53. */
+        if (face->shape) assert(opaque > n*n*9/20 && opaque < n*n*3/4);
         else assert(opaque > n*n/2 && opaque < n*n*3/5);
         /* The shadow falls down and fades out inside the box. */
         assert(at(&im,n/2,last-1)[3] >= at(&im,n/2,1)[3] && at(&im,n/2,last)[3] < 24);
@@ -112,18 +112,15 @@ static void test_colours(void)
 {
     static const unsigned char want[][4][4] = {
         {{230,230,232,255},{107,111,119,255},{216,218,222,255},{235,238,238,255}},
-        {{234,204,132,255},{132,97,45,255},{19,32,60,255},{64,80,110,255}},
-        {{129,132,141,255},{34,35,38,255},{20,21,24,255},{45,46,50,255}},
         {{236,211,141,255},{145,110,50,255},{240,231,210,255},{247,242,226,255}},
         {{234,104,88,255},{132,25,27,255},{19,20,26,255},{64,64,70,255}},
-        {{65,115,82,255},{20,52,34,255},{234,224,194,255},{242,236,212,255}},
         {{112,117,126,255},{31,32,35,255},{8,17,13,255},{23,37,30,255}}
     };
     static const unsigned char spot[4][2] = {{40,40},{151,151},{125,125},{100,62}};
     int f, i, c;
-    /* The ball and the matrixes, last, have their own tests below. */
+    /* The ball and the squares, last, have their own tests below. */
     const int rings = (int)(sizeof(want)/sizeof(*want));
-    assert(rings == dock_clock_face_count-3 && dock_clock_faces[rings].marks == DOCK_CLOCK_BALL);
+    assert(rings == dock_clock_face_index("boing") && dock_clock_faces[rings].picture == DOCK_CLOCK_BALL);
     for (f = 0; f < rings; ++f) {
         DockImage im = draw(&dock_clock_faces[f],192,-1,0,-1);
         for (i = 0; i < 4; ++i) {
@@ -134,7 +131,7 @@ static void test_colours(void)
                 assert(0);
             }
         }
-        if (dock_clock_faces[f].marks == DOCK_CLOCK_LINES || dock_clock_faces[f].marks == DOCK_CLOCK_DOTS)
+        if (dock_clock_faces[f].marks == DOCK_CLOCK_LINES)
             assert(!memcmp(at(&im,152,96),dock_clock_faces[f].mark,3) && at(&im,152,96)[3] == 255);
         free(im.pixels);
     }
@@ -159,39 +156,88 @@ static int same(const DockImage *a, const DockImage *b)
     return !memcmp(a->pixels,b->pixels,(size_t)a->width*a->height*4);
 }
 
-/* T14: the matrix shows the day's 24 hours in ten different digits, ignores
-   seconds, and its dots, hours over minutes, are in their colours. */
-static void test_matrix(void)
+/* T14: the terminal shows the day's 24 hours in ten different digits,
+   ignores seconds, and has the hours over the minutes, each in its exact
+   colour. It is green alone: hardly any red or blue is left in RGB565. */
+static void test_terminal(void)
 {
-    static const int boxes[] = {36,68,192};
-    const DockClockFace *neon = &dock_clock_faces[dock_clock_face_index("matrix-neon")];
+    static const int boxes[] = {32,36,68,192};
+    const DockClockFace *face = &dock_clock_faces[dock_clock_face_index("terminal")];
     size_t b;
     int i, j;
-    assert(neon->marks == DOCK_CLOCK_MATRIX);
+    assert(face->marks == DOCK_CLOCK_TERMINAL);
     for (b = 0; b < sizeof(boxes)/sizeof(*boxes); ++b) {
-        DockImage digit[10], one = draw(neon,boxes[b],1,0,-1), afternoon = draw(neon,boxes[b],13,0,-1);
+        int n = boxes[b], x, y, hours = 0, minutes = 0;
+        DockImage digit[10], one = draw(face,n,1,0,-1), other = draw(face,n,13,0,-1);
         for (i = 0; i < 10; ++i) {
-            digit[i] = draw(neon,boxes[b],0,i,i);
+            digit[i] = draw(face,n,0,i,i);
             for (j = 0; j < i; ++j) assert(!same(&digit[i],&digit[j]));
         }
-        assert(!same(&one,&afternoon) && !same(&one,&digit[0]));
-        free(afternoon.pixels);
-        afternoon = draw(neon,boxes[b],1,0,30);
-        assert(same(&one,&afternoon));
-        free(one.pixels); free(afternoon.pixels);
+        assert(!same(&one,&other) && !same(&one,&digit[0]));
+        free(other.pixels);
+        other = draw(face,n,1,0,30);
+        assert(same(&one,&other));
+        free(one.pixels); free(other.pixels);
         for (i = 0; i < 10; ++i) free(digit[i].pixels);
-    }
-    {
-        DockImage im = draw(neon,192,8,8,-1);
-        int x, y, hours = 0, minutes = 0;
-        for (y = 0; y < 192; ++y) for (x = 0; x < 192; ++x) {
-            const unsigned char *p = at(&im,x,y);
-            int blue = abs(p[0]-neon->mark[0])+abs(p[1]-neon->mark[1])+abs(p[2]-neon->mark[2]) < 12;
-            int pink = abs(p[0]-neon->hand[0])+abs(p[1]-neon->hand[1])+abs(p[2]-neon->hand[2]) < 12;
-            assert(!(blue && y >= 96) && !(pink && y < 96));
-            hours += blue; minutes += pink;
+        one = draw(face,n,8,8,-1);
+        for (y = 0; y < n; ++y) for (x = 0; x < n; ++x) {
+            const unsigned char *p = at(&one,x,y);
+            if (p[3] != 255) continue;
+            assert(p[0] < 8 && p[2] < 32 && p[2] <= p[1]);
+            if (!memcmp(p,face->mark,3)) { ++hours; assert(y < n/2); }
+            if (!memcmp(p,face->hand,3)) { ++minutes; assert(y >= n/2-1); }
         }
-        assert(hours > 500 && minutes > 500);
+        assert(hours > n*n/40 && minutes > n*n/40);
+        free(one.pixels);
+    }
+}
+
+/* T15: frames top and bottom, grounds high and low at 192 px, as in the
+   sketches; the desert has its sky and both dunes. */
+static void test_frames(void)
+{
+    static const struct { const char *key; unsigned char line[2], want[4][3]; } frames[] = {
+        {"midnight",{15,176},{{145,161,198},{72,86,120},{43,60,95},{5,15,40}}},
+        {"desert",{16,171},{{210,186,156},{127,98,80},{71,134,157},{113,48,45}}}
+    };
+    size_t i;
+    int k, c;
+    for (i = 0; i < sizeof(frames)/sizeof(*frames); ++i) {
+        DockImage im = draw(&dock_clock_faces[dock_clock_face_index(frames[i].key)],192,-1,0,-1);
+        for (k = 0; k < 4; ++k) {
+            const unsigned char *p = k < 2 ? at(&im,96,frames[i].line[k]) : at(&im,80,k == 2 ? 50 : 160);
+            for (c = 0; c < 3; ++c) if (abs(p[c]-frames[i].want[k][c]) > 20) {
+                fprintf(stderr,"%s, spot %d: %d,%d,%d\n",frames[i].key,k,p[0],p[1],p[2]);
+                assert(0);
+            }
+        }
+        free(im.pixels);
+    }
+}
+
+/* T16: every outline is its own: which corners of its square at 192 px are
+   filled (up left, up right, down left, down right) and how far it goes
+   up and to the right. */
+static void test_outlines(void)
+{
+    static const struct { const char *key; unsigned char shape, corner[4], top, right; } outlines[] = {
+        {"chrome",DOCK_CLOCK_ROUND,{0,0,0,0},14,177}, {"terminal",DOCK_CLOCK_SQUARE,{1,1,1,1},14,178},
+        {"midnight",DOCK_CLOCK_CUSHION,{0,0,0,0},15,178}, {"desert",DOCK_CLOCK_PEBBLE,{0,0,0,0},15,178},
+        {"sea-rings",DOCK_CLOCK_OCTAGON,{0,0,0,0},18,174}, {"seventies",DOCK_CLOCK_TV,{0,0,0,0},21,179},
+        {"colour-blocks",DOCK_CLOCK_LEAF,{0,1,1,0},18,174}, {"neutral",DOCK_CLOCK_ARCH,{0,0,1,1},16,171}
+    };
+    static const unsigned char spot[4][2] = {{25,25},{166,25},{25,166},{166,166}};
+    size_t i;
+    int k;
+    for (i = 0; i < sizeof(outlines)/sizeof(*outlines); ++i) {
+        const DockClockFace *face = &dock_clock_faces[dock_clock_face_index(outlines[i].key)];
+        DockImage im = draw(face,192,-1,0,-1);
+        assert(face->shape == outlines[i].shape);
+        for (k = 0; k < 4; ++k) assert((at(&im,spot[k][0],spot[k][1])[3] == 255) == outlines[i].corner[k]);
+        for (k = 0; at(&im,96,k)[3] != 255; ++k) {}
+        assert(abs(k-outlines[i].top) <= 1);
+        for (k = 191; at(&im,k,96)[3] != 255; --k) {}
+        assert(abs(k-outlines[i].right) <= 1);
         free(im.pixels);
     }
 }
@@ -280,9 +326,9 @@ static void test_hands(void)
     int f;
     for (f = 0; f < dock_clock_face_count; ++f) {
         const DockClockFace *face = &dock_clock_faces[f];
-        int plate = (256-face->ring)*82/256, light = face->hand[1] > 128, x, c, inner = 0, outer = 0;
+        int plate = face->shape ? face->shape == DOCK_CLOCK_TV || face->shape >= DOCK_CLOCK_ARCH ? 68 : 73 : (256-face->ring)*82/256, light = face->hand[1] > 128, x, c, inner = 0, outer = 0;
         DockImage im;
-        if (face->marks == DOCK_CLOCK_MATRIX) continue;
+        if (face->marks == DOCK_CLOCK_TERMINAL) continue;
         im = draw(face,192,9,30,-1); /* the minute hand down */
         for (x = 91; x < 102; ++x) {
             inner += !memcmp(at(&im,x,96+plate/2),face->hand,3);
@@ -458,7 +504,9 @@ int main(void)
     test_dial();
     test_colours();
     test_ball();
-    test_matrix();
+    test_terminal();
+    test_frames();
+    test_outlines();
     test_numerals();
     test_runs();
     test_hands();

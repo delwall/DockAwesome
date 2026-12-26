@@ -5,26 +5,30 @@
 
 /* The clock pin's dials. No OS calls and only 32-bit integer math. */
 
-enum { DOCK_CLOCK_LINES, DOCK_CLOCK_DOTS, DOCK_CLOCK_DIGITS, DOCK_CLOCK_ROMAN, DOCK_CLOCK_BALL,
-    DOCK_CLOCK_MATRIX };
+/* Marks: what tells the hours. The terminal has none but 24-hour digits,
+   hours over minutes, on a square panel: no hands and no second hand. */
+enum { DOCK_CLOCK_LINES, DOCK_CLOCK_DIGITS, DOCK_CLOCK_ROMAN, DOCK_CLOCK_NONE, DOCK_CLOCK_TERMINAL };
+/* Outlines. Round ones have a lit ring, the others a thin frame. */
+enum { DOCK_CLOCK_ROUND, DOCK_CLOCK_SQUARE, DOCK_CLOCK_OCTAGON, DOCK_CLOCK_TV, DOCK_CLOCK_LEAF,
+    DOCK_CLOCK_ARCH, DOCK_CLOCK_CUSHION, DOCK_CLOCK_PEBBLE };
+/* What is on the plate. The ball is a checkered one in the plate's two
+   colours, and is the whole dial, without a ring. */
+enum { DOCK_CLOCK_PLAIN, DOCK_CLOCK_BALL, DOCK_CLOCK_DUNES, DOCK_CLOCK_RINGS, DOCK_CLOCK_STRIPES,
+    DOCK_CLOCK_TILES };
 
-/* One dial, all of it data: a ring round a recessed plate under glass, with
-   marks, two hands, a second hand and a ball over their axis. A new one is
-   an entry in dock_clock_faces; preferences, Settings, the cache and the
-   painter go through the table. DOCK_CLOCK_BALL is another dial: a
-   checkered ball in the plate's two colours, no ring and no marks, flat
-   hands outlined in the mark's colour. DOCK_CLOCK_MATRIX is a square panel
-   of LEDs that shows 24-hour digits: rim is its frame, top and bottom, mark
-   the hours' colour and hand the minutes'; it has no second hand. */
+/* One dial, all of it data. A new one is an entry in dock_clock_faces;
+   preferences, Settings, the cache and the painter go through the table. */
 typedef struct {
     const char *key;            /* in the preferences: never change it; at most 31 characters */
     const char *name;           /* in Settings */
-    unsigned char rim[2][3];    /* up left and down right; its inner half is lit the other way */
+    unsigned char rim[2][3];    /* a ring's up left and down right, its inner half lit the
+                                   other way; or a frame's top and bottom */
     unsigned char plate[2][3];  /* top and bottom */
-    unsigned char mark[3], hand[3], second[3];
-    unsigned char ring;         /* its width, 1/256 of the radius */
-    unsigned char marks;        /* DOCK_CLOCK_... */
+    unsigned char mark[3], hand[3], second[3]; /* with digits: hours, minutes, none */
+    unsigned char ring;         /* its width, 1/256 of the radius; 0 with a frame */
+    unsigned char marks;
     unsigned char shine;        /* alpha of the reflection at the top */
+    unsigned char shape, picture;
 } DockClockFace;
 
 extern const DockClockFace dock_clock_faces[]; /* the first is the default */

@@ -59,14 +59,22 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   of that. The second hand and the cap are each dial's one accent.
 - Detail grows with the icon and fades in, only where it can be seen. At
   rest: hands and four bold marks. From about 50 px: the other hours,
-  numerals, a stronger checker, unlit diodes. From about 75 px: a line along
+  numerals, a stronger checker, the terminal's scanlines. From about 75 px: a line along
   the hands, then minute dots.
 - The faces with a lit ring and a recessed plate: **Chrome** (default),
-  **Brass**, **Black**, **Pocket Watch**, **Sport**, **Forest Green**,
-  **Phosphor**. **Boing** is a red and white checkered ball, toned down and
+  **Pocket Watch**, **Sport**, **Phosphor**. **Boing** is a red and white checkered ball, toned down and
   shaded from the top left so that its light hands are the brightest thing.
-  **Matrix Amber** and **Matrix Neon** are square panels of LEDs: 5 by 7
-  digits, hours over minutes, 24 hours, no seconds.
+- The faces with a thin frame each have an outline and a picture of their
+  own: **Midnight** (cushion, night blue), **Desert** (pebble, dunes),
+  **Sea Rings** (octagon, teal rings), **Seventies** (television, stripes),
+  **Colour Blocks** (leaf, four colours), **Neutral** (arch, pale grey).
+  Frame, marks and shadow follow the outline.
+- **Terminal** is a dark square with digits of whole pixels, hours over
+  minutes, 24 hours, no seconds, a slashed zero and a soft glow. Its greens
+  are pure and saturated: hours (0,132,12), minutes (0,210,20), ground
+  (0,16,2).
+- No two faces may look alike. A new one must differ from all others in
+  outline, colour or picture at 36 px.
 - All are opaque and centred exactly in the icon box; only the drop shadow
   falls down and to the right. Gradients are dithered for the overlay's RGB565.
 - Keep **Size**, **Scale**, position, **Clock**, **Second hand** and **Face**

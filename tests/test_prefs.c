@@ -534,7 +534,8 @@ static void test_clock(void)
         "  \"paths\": [\n    \"SYS:A\",\n    \"SYS:B\",\n    \"Work:\"\n  ],\n"
         "  \"sorts\": {\n    \"SYS:B\": \"date\"\n  },\n"
         "  \"clicks\": {\n    \"SYS:A\": \"folder\",\n    \"Work:\": \"stack\"\n  }\n}\n";
-    static const char *const faces[] = {"\"frosted\"","\"lens\"","\"racing\"","\"copper\"",
+    static const char *const faces[] = {"\"frosted\"","\"lens\"","\"racing\"","\"copper\"","\"matrix-neon\"","\"brass\"",
+        "\"black\"","\"forest\"",
         "\"chrome\"","\"a face of tomorrow\"","\"\"","7","null",
         "{\"a\":[1]}","\"a name longer than any face of this build will ever have, by a good margin\""};
     static const char *const names[3] = {"SYS:A","SYS:B","Work:"};
@@ -580,8 +581,9 @@ static void test_clock(void)
     assert(read_text("{\"version\":1,\"clock\":0}",&prefs));
     assert(prefs.count == 1 && !strcmp(prefs.paths[0],DOCK_CLOCK_PATH));
     assert(!prefs.clock_face);
-    /* The face: a missing key (above), a name this build lacks (frosted, lens,
-       racing and copper were in test builds) and a value that is no string are the default, and cost no pin. */
+    /* The face: a missing key (above), a name this build lacks (test
+       builds had those from frosted to forest) and a value that is no string are
+       the default, and cost no pin. */
     for (k = 0; k < sizeof(faces)/sizeof(*faces); ++k) {
         snprintf(json,sizeof(json),"{\"version\":1,\"clock_face\":%s,\"clock\":0,\"paths\":[\"SYS:A\"]}",faces[k]);
         assert(read_text(json,&prefs));

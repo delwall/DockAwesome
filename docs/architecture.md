@@ -211,9 +211,10 @@ The clock is a pin of kind `PIN_CLOCK` with the reserved path "Clock"
 nothing and the status worker is not asked about it. It is on while that
 pin exists. Its dials are the table `dock_clock_faces` in `dock_clock.c`,
 each a row of data: a key for the preferences, a name for Settings, colours,
-ring width, kind of marks and the strength of its reflection. The kind also
-selects the ball and the LED matrix. To add a face of a kind there is, add a row; Settings, the preferences,
-the cache and the tests go through the table. Numerals are drawn from line
+ring width, kind of marks, strength of its reflection, outline and picture.
+`inside_dial` gives the distance to an outline; frame, marks, support and
+shadow all follow from it. To add a face made of parts that exist, add a
+row; Settings, the preferences, the cache and the tests go through the table. Numerals are drawn from line
 segments, no font. `detail` fades each finer part in from a dial radius of
 its own, so ticks stand in for numerals on small icons and nothing pops up
 during a zoom.
@@ -228,8 +229,8 @@ and asks for a frame only when the minute (or, with the second hand, the
 second) has changed. `clock_show` brings a level to that time just before it
 is shown and restamps the cache so the renderer sees it. While the dock idles,
 `clock_prebuild` draws one more level's hour and minute hands per live tick,
-off screen, so a hover only adds the second hand and the cap. The matrix faces draw
-their lit dots in the hands' place and ignore seconds. A cache swapped
+off screen, so a hover only adds the second hand and the cap. The terminal draws
+its digits in the hands' place and ignores seconds. A cache swapped
 in by Settings has another stamp, so all its levels are drawn as they are
 shown. The input handler hit-tests these pixels while the main task rewrites
 them. It reads only whether alpha is 0, which the still dial alone decides.

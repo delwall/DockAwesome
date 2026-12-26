@@ -6127,3 +6127,33 @@ On the 68080, 33 levels: ms to draw a face, us for a level's new minute.
 - [x] F11, after the owner's second photo: slimmer, softer hands. Tests,
       sanitizer and Amiga build pass without warnings; build 614 installed and
       running with Boing. The times above are build 613's.
+
+## Twelve faces, each its own (branch dock-clock, 2026-12-26)
+
+- [x] Midnight, Desert, Sea Rings, Seventies, Colour Blocks, Neutral and
+      Terminal added; Brass, Black, Forest Green, Matrix Amber and Matrix
+      Neon removed with the code only they used (plan F12).
+- [x] The faces that stay are byte for byte as in build 614 (36, 68, 128 px).
+- [x] All twelve looked at on one sheet: distinct. The closest pair is Chrome
+      and Neutral at 36 px, told apart by the outline.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round, no
+      sweep, as asked.
+- [x] Build 618 installed and running; Terminal chosen and saved in Settings.
+- [ ] The owner looks at the faces on the monitor.
+
+ms to draw a face on the 68080, 33 levels, and us for a level's new minute
+(measured with Terminal's glow at twice its final strength, the same work):
+
+| | 32-64 px | minute | 72-144 px | minute |
+| --- | --- | --- | --- | --- |
+| Chrome | 639 | 2045 | 3259 | 10356 |
+| Terminal | 661 | 5530 | 3382 | 23189 |
+| Midnight | 1029 | 1568 | 5298 | 7969 |
+| Desert | 1103 | 1477 | 5813 | 7696 |
+| Sea Rings | 711 | 1522 | 3773 | 7909 |
+| Seventies | 1181 | 1492 | 6201 | 7787 |
+| Colour Blocks | 795 | 1507 | 4146 | 7969 |
+| Neutral | 661 | 1492 | 3430 | 7795 |
+
+Terminal's first glow, a dot a cell, took 11727 and 63636 us a minute; it is
+now one touch a pixel.

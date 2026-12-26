@@ -943,3 +943,11 @@ little too bright. Half-widths are two thirds of that (22 and 16 of 256 of
 the radius, the second hand 6, the rim 8), the lengths stay. Light hands and
 rims take the soft control tone, accents are toned down, and Boing's shaded
 side is a little lighter.
+
+F12 Change, 2026-12-26, the owner's wishes. Faces with a thin frame and an
+outline of their own are added: Midnight, Desert, Sea Rings, Seventies,
+Colour Blocks, Neutral; and Terminal, green 24-hour digits of 7 by 7 cells
+cut to whole pixels. `DockClockFace` gets an outline and a picture. Then
+every face that repeated another went: Brass, Black, Forest Green and both
+LED matrixes with their code. Twelve remain. The keys of removed faces read
+as Chrome.
