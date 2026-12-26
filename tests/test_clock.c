@@ -1,4 +1,5 @@
 #include "dock_clock.h"
+#include "dock_compose.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,10 +21,10 @@ static DockImage draw(const DockClockFace *face, int box, int hour, int minute, 
     DockImage im = {box,box,malloc((size_t)box*box*4)};
     assert(im.pixels);
     memset(im.pixels,0x5a,(size_t)box*box*4); /* every pixel is written */
-    face->dial(&im,art_of(box));
+    dock_clock_dial(face,&im,art_of(box));
     if (hour >= 0) {
-        face->hands(&im,art_of(box),hour,minute);
-        face->second(&im,art_of(box),second);
+        dock_clock_hands(face,&im,art_of(box),hour,minute);
+        dock_clock_second(face,&im,art_of(box),second);
     }
     return im;
 }
@@ -93,47 +94,141 @@ static void test_geometry(void)
     }
 }
 
-/* Within a dither step and rounding of a colour. */
-static void expect_about(const DockImage *im, int x, int y, int r, int g, int b)
-{
-    const unsigned char *p = at(im,x,y);
-    if (abs(p[0]-r) > 9 || abs(p[1]-g) > 9 || abs(p[2]-b) > 9 || p[3] != 255) {
-        fprintf(stderr,"%d px dial, pixel %d,%d: %d,%d,%d,%d, expected about %d,%d,%d\n",im->width,x,y,
-            p[0],p[1],p[2],p[3],r,g,b);
-        assert(0);
-    }
-}
-
-/* T3: the disc's centre is the box's at both parities, and the ring's bevel
-   and the face have the sketch's colours. R is 82.6 at 192 px. */
+/* T3: the disc's centre is the box's at both parities. */
 static void test_dial(void)
 {
-    DockImage im;
-    int n;
-    for (n = 32; n <= 192; ++n) {
-        int last = n-1, x, y, opaque = 0;
-        im = draw(chrome,n,-1,0,-1);
+    int f, n;
+    for (f = 0; f < dock_clock_face_count; ++f) for (n = 32; n <= 192; ++n) {
+        const DockClockFace *face = &dock_clock_faces[f];
+        DockImage im = draw(face,n,-1,0,-1);
+        int last = n-1, x, y, opaque = 0, glass = face->plate[0][3] < 255;
         assert(!at(&im,0,0)[3] && !at(&im,last,0)[3] && !at(&im,0,last)[3] && !at(&im,last,last)[3]);
-        for (y = 0; y < n; ++y) for (x = 0; x < n; ++x) {
-            int full = at(&im,x,y)[3] == 255;
-            opaque += full;
-            assert(full == (at(&im,last-x,y)[3] == 255) && full == (at(&im,x,last-y)[3] == 255) &&
-                full == (at(&im,y,x)[3] == 255));
+        if (!glass) {
+            for (y = 0; y < n; ++y) for (x = 0; x < n; ++x) {
+                int full = at(&im,x,y)[3] == 255;
+                opaque += full;
+                assert(full == (at(&im,last-x,y)[3] == 255) && full == (at(&im,x,last-y)[3] == 255) &&
+                    full == (at(&im,y,x)[3] == 255));
+            }
+            /* pi*0.43^2 = 0.58 of the box, less the antialiased edge. */
+            assert(opaque > n*n/2 && opaque < n*n*3/5);
         }
-        /* pi*0.43^2 = 0.58 of the box, less the antialiased edge. */
-        assert(opaque > n*n/2 && opaque < n*n*3/5);
         /* The shadow falls down and fades out inside the box. */
         assert(at(&im,n/2,last-1)[3] >= at(&im,n/2,1)[3] && at(&im,n/2,last)[3] < 24);
         free(im.pixels);
     }
-    im = draw(chrome,192,-1,0,-1);
-    /* 0.96 R and 0.885 R from the centre, up left and down right. */
-    expect_about(&im,40,40,229,229,232);
-    expect_about(&im,151,151,106,110,118);
-    expect_about(&im,44,44,111,116,124);
-    expect_about(&im,147,147,224,225,226);
-    expect_about(&im,96,96,225,227,230);
-    free(im.pixels);
+}
+
+/* T10: ring up left and down right, face low and high, at 192 px as the
+   sketches have them; alpha 255 where theirs is 235 or more. */
+static void test_colours(void)
+{
+    static const unsigned char want[][4][4] = {
+        {{230,230,232,255},{107,111,119,255},{216,218,222,255},{235,238,238,255}},
+        {{200,202,210,200},{93,94,103,200},{48,48,55,184},{108,110,118,192}},
+        {{234,204,132,255},{132,97,45,255},{19,32,60,255},{64,80,110,255}},
+        {{129,132,141,255},{34,35,38,255},{20,21,24,255},{45,46,50,255}},
+        {{233,175,141,255},{128,71,48,255},{226,211,187,255},{239,227,210,255}},
+        {{210,213,218,255},{97,103,110,255},{10,60,43,255},{31,90,69,255}},
+        {{236,211,141,255},{145,110,50,255},{240,231,210,255},{247,242,226,255}},
+        {{234,104,88,255},{132,25,27,255},{19,20,26,255},{64,64,70,255}},
+        {{237,237,241,204},{149,157,175,176},{214,220,232,112},{242,243,248,157}},
+        {{65,115,82,255},{20,52,34,255},{234,224,194,255},{242,236,212,255}},
+        {{112,117,126,255},{31,32,35,255},{8,17,13,255},{23,37,30,255}}
+    };
+    static const unsigned char spot[4][2] = {{40,40},{151,151},{125,125},{100,62}};
+    int f, i, c;
+    assert((int)(sizeof(want)/sizeof(*want)) == dock_clock_face_count);
+    for (f = 0; f < dock_clock_face_count; ++f) {
+        DockImage im = draw(&dock_clock_faces[f],192,-1,0,-1);
+        for (i = 0; i < 4; ++i) {
+            const unsigned char *p = at(&im,spot[i][0],spot[i][1]);
+            for (c = 0; c < 4; ++c) if (abs(p[c]-want[f][i][c]) > (p[3] < 255 ? 16 : 10)) {
+                fprintf(stderr,"%s, pixel %d,%d: %d,%d,%d,%d, expected about %d,%d,%d,%d\n",dock_clock_faces[f].key,
+                    spot[i][0],spot[i][1],p[0],p[1],p[2],p[3],want[f][i][0],want[f][i][1],want[f][i][2],want[f][i][3]);
+                assert(0);
+            }
+        }
+        if (dock_clock_faces[f].marks == DOCK_CLOCK_LINES || dock_clock_faces[f].marks == DOCK_CLOCK_DOTS)
+            assert(!memcmp(at(&im,152,96),dock_clock_faces[f].mark,3) && at(&im,152,96)[3] == 255);
+        free(im.pixels);
+    }
+}
+
+/* T11: numerals have the mark's exact colour somewhere in their place when
+   they fit, are centred on the vertical axis, and are gone at rest size. */
+static void test_numerals(void)
+{
+    int f, place;
+    for (f = 0; f < dock_clock_face_count; ++f) {
+        const DockClockFace *face = &dock_clock_faces[f];
+        DockImage im;
+        if (face->marks != DOCK_CLOCK_DIGITS && face->marks != DOCK_CLOCK_ROMAN) continue;
+        im = draw(face,192,-1,0,-1);
+        for (place = 0; place < 2; ++place) {
+            int left = 192, right = -1, x, y, first = place ? 130 : 30;
+            for (y = first; y < first+32; ++y) for (x = 72; x < 120; ++x) {
+                const unsigned char *p = at(&im,x,y);
+                /* Closer to the mark than to the face under it. */
+                if (abs(p[1]-face->mark[1]) < abs(p[1]-(face->plate[0][1]+face->plate[1][1])/2)) {
+                    if (x < left) left = x;
+                    if (x > right) right = x;
+                }
+            }
+            assert(right-left >= 6 && abs(left+right-191) <= 2);
+        }
+        free(im.pixels);
+        /* At 36 px the quarters are ticks: as narrow as the ones of Chrome. */
+        im = draw(face,36,-1,0,-1);
+        {
+            int x, wide = 0;
+            for (x = 10; x < 26; ++x) {
+                const unsigned char *p = at(&im,x,28);
+                wide += abs(p[1]-face->mark[1]) < abs(p[1]-(face->plate[0][1]+face->plate[1][1])/2);
+            }
+            assert(wide >= 1 && wide <= 3);
+        }
+        free(im.pixels);
+    }
+}
+
+static void render(DockImage *canvas, const DockImage *back, const DockSettings *s,
+    const DockCache *const *icon, const DockPlacement *p)
+{
+    dock_render_oriented_mask(canvas,back,icon,p,1,s,NULL,NULL,NULL,0,DOCK_EDGE_BOTTOM,NULL,NULL);
+}
+
+/* T12: the dial's runs stay right under any hands: a dock drawn with them
+   equals one drawn by scanning each pixel. */
+static void test_runs(void)
+{
+    int f, l, t;
+    for (f = 0; f < dock_clock_face_count; ++f) {
+        DockSettings s = dock_settings_default();
+        const DockClockFace *face = &dock_clock_faces[f];
+        DockCache cache;
+        assert(dock_clock_cache_build(&cache,face,&s));
+        for (l = 0; l < s.levels; l += 8) for (t = 0; t < 720; t += 41) {
+            const DockCache *icon = &cache;
+            DockPlacement p;
+            DockImage a = {96,96,malloc(96*96*4)}, b = {96,96,malloc(96*96*4)}, back = {96,96,malloc(96*96*4)};
+            uint16_t *runs = cache.runs[l];
+            int i;
+            assert(a.pixels && b.pixels && back.pixels);
+            for (i = 0; i < 96*96*4; ++i) back.pixels[i] = (unsigned char)(i%4 == 3 ? 255 : i*37);
+            memset(&p,0,sizeof(p));
+            p.x = p.y = 8; p.level = l; p.size = cache.image[l].width;
+            assert(dock_clock_cache_hands(&cache,face,&s,l,t/60,t%60));
+            assert(dock_clock_cache_show(&cache,face,&s,l,t%60));
+            render(&a,&back,&s,&icon,&p);
+            cache.runs[l] = NULL;
+            render(&b,&back,&s,&icon,&p);
+            cache.runs[l] = runs;
+            assert(!memcmp(a.pixels,b.pixels,96*96*4));
+            free(a.pixels); free(b.pixels); free(back.pixels);
+        }
+        dock_cache_free(&cache);
+    }
 }
 
 /* T4: at 192 px the hour hand is 4.8 px and the second hand 1.5 px to
@@ -149,7 +244,7 @@ static void test_hands(void)
     free(im.pixels);
 }
 
-/* Hands leave the support alone, and without glass the opaque pixels too. */
+/* Hands leave the support alone, and on an opaque dial the opaque pixels. */
 static void expect_support(const DockImage *im, const DockImage *bare, int glass)
 {
     int i;
@@ -171,12 +266,12 @@ static void test_support(void)
             DockImage bare = draw(face,boxes[i],-1,0,-1);
             for (minute = 0; minute < 720; minute += boxes[i] > 64 ? 7 : 1) {
                 DockImage im = draw(face,boxes[i],minute/60,minute%60,minute%61-1);
-                expect_support(&im,&bare,face->glass);
+                expect_support(&im,&bare,face->plate[0][3] < 255);
                 free(im.pixels);
             }
             for (second = 0; second < 60; ++second) {
                 DockImage im = draw(face,boxes[i],10,9,second);
-                expect_support(&im,&bare,face->glass);
+                expect_support(&im,&bare,face->plate[0][3] < 255);
                 free(im.pixels);
             }
             free(bare.pixels);
@@ -187,45 +282,23 @@ static void expect_level(const DockCache *cache, int level, const DockClockFace 
     int hour, int minute, int second)
 {
     const DockImage *im = &cache->image[level];
-    DockImage fresh = draw(face,im->width,hour,minute,second);
-    uint16_t *runs = dock_image_runs(&fresh);
+    DockImage fresh = draw(face,im->width,hour,minute,second), bare = draw(face,im->width,-1,0,-1);
+    uint16_t *runs = dock_image_runs(&bare);
     assert(!memcmp(im->pixels,fresh.pixels,(size_t)im->width*im->width*4));
     assert(runs && cache->runs[level]);
     assert(!memcmp(runs,cache->runs[level],((size_t)im->width+1+(size_t)runs[im->width]*2)*sizeof(*runs)));
-    free(runs); free(fresh.pixels);
+    free(runs); free(fresh.pixels); free(bare.pixels);
 }
 
-/* A face of the test's own: a flat glass square whose hands raise alpha. */
-static void square_dial(DockImage *im, int art)
-{
-    int x, y, first = (im->width-art)/2;
-    memset(im->pixels,0,(size_t)im->width*im->height*4);
-    for (y = first; y < first+art; ++y) for (x = first; x < first+art; ++x)
-        memset(im->pixels+((size_t)y*im->width+x)*4,100,4);
-}
-static void square_hands(DockImage *im, int art, int hour, int minute)
-{
-    (void)art;
-    memset(im->pixels+((size_t)im->width/2*im->width+im->width/2-hour%12)*4,255,4);
-    memset(im->pixels+((size_t)(im->width/2+1)*im->width+im->width/2-minute/6)*4,255,4);
-}
-static void square_second(DockImage *im, int art, int second)
-{
-    (void)art;
-    if (second >= 0) memset(im->pixels+((size_t)(im->width/2+2)*im->width+im->width/2-second/6)*4,255,4);
-}
-static const DockClockFace square = {"square","Square",square_dial,square_hands,square_second,1};
-
-/* T6 and T7: a level shows exactly the image and runs of a dial drawn
-   afresh, whatever it showed before, for any face. */
+/* T6 and T7: a level shows exactly the image of a dial drawn afresh,
+   whatever it showed before, with the bare dial's runs. */
 static void test_cache(void)
 {
     static const DockCache empty;
-    const DockClockFace *const faces[] = {chrome,&square};
     int f, l;
-    for (f = 0; f < 2; ++f) {
+    for (f = 0; f < dock_clock_face_count; ++f) {
         DockSettings s = dock_settings_default();
-        const DockClockFace *face = faces[f];
+        const DockClockFace *face = &dock_clock_faces[f];
         DockCache cache;
         assert(dock_clock_cache_build(&cache,face,&s));
         assert(cache.levels == s.levels && cache.bytes == dock_cache_bytes(&s) && cache.stamp);
@@ -263,7 +336,7 @@ static void test_registry(void)
     assert(dock_clock_face_count >= 1 && !strcmp(dock_clock_faces[0].key,"chrome"));
     for (i = 0; i < dock_clock_face_count; ++i) {
         const DockClockFace *f = &dock_clock_faces[i];
-        assert(f->key[0] && f->name[0] && f->dial && f->hands && f->second);
+        assert(f->key[0] && strlen(f->key) < 32 && f->name[0]);
         for (j = 0; j < i; ++j) assert(strcmp(f->key,dock_clock_faces[j].key));
         assert(dock_clock_face_index(f->key) == i);
     }
@@ -289,27 +362,27 @@ static void test_dither(void)
     free(im.pixels);
 }
 
-/* DOCK_CLOCK_SHEET=<file>: the dial at five sizes, without and with the
-   second hand, over a dark and a light ground, as a PPM to look at. */
+/* DOCK_CLOCK_SHEET=<file>: every face at five sizes with the second hand,
+   over a dark and a light ground, as a PPM to look at. */
 static void write_sheet(const char *path)
 {
-    static const int sizes[] = {32,48,64,96,128};
+    static const int sizes[] = {36,52,68,96,128};
     static const unsigned char ground[2][3] = {{86,90,98},{200,204,210}};
-    enum { GAP = 16, WIDTH = 32+48+64+96+128+6*GAP, ROW = 128+2*GAP, ROWS = 4 };
-    unsigned char *sheet = malloc((size_t)WIDTH*ROW*ROWS*3);
+    enum { GAP = 12, HALF = 36+52+68+96+128+6*GAP, WIDTH = 2*HALF, ROW = 128+GAP };
+    int height = ROW*dock_clock_face_count, f, side, i, x, y, c;
+    unsigned char *sheet = malloc((size_t)WIDTH*height*3);
     FILE *file;
-    int row, i, x, y, c;
     assert(sheet);
-    for (y = 0; y < ROW*ROWS; ++y) for (x = 0; x < WIDTH; ++x)
-        memcpy(sheet+((size_t)y*WIDTH+x)*3,ground[y/ROW/2],3);
-    for (row = 0; row < ROWS; ++row) {
-        int left = GAP;
+    for (y = 0; y < height; ++y) for (x = 0; x < WIDTH; ++x)
+        memcpy(sheet+((size_t)y*WIDTH+x)*3,ground[x/HALF],3);
+    for (f = 0; f < dock_clock_face_count; ++f) for (side = 0; side < 2; ++side) {
+        int left = side*HALF+GAP;
         for (i = 0; i < 5; left += sizes[i++]+GAP) {
             int n = sizes[i];
-            DockImage im = draw(chrome,n,10,9,row&1 ? 36 : -1);
+            DockImage im = draw(&dock_clock_faces[f],n,10,9,36);
             for (y = 0; y < n; ++y) for (x = 0; x < n; ++x) {
                 const unsigned char *p = at(&im,x,y);
-                unsigned char *q = sheet+((size_t)(row*ROW+(ROW-n)/2+y)*WIDTH+left+x)*3;
+                unsigned char *q = sheet+((size_t)(f*ROW+(ROW-n)/2+y)*WIDTH+left+x)*3;
                 for (c = 0; c < 3; ++c) q[c] = (unsigned char)((p[c]*p[3]+q[c]*(255-p[3])+127)/255);
             }
             free(im.pixels);
@@ -317,8 +390,8 @@ static void write_sheet(const char *path)
     }
     file = fopen(path,"wb");
     assert(file);
-    fprintf(file,"P6\n%d %d\n255\n",WIDTH,ROW*ROWS);
-    assert(fwrite(sheet,3,(size_t)WIDTH*ROW*ROWS,file) == (size_t)WIDTH*ROW*ROWS);
+    fprintf(file,"P6\n%d %d\n255\n",WIDTH,height);
+    assert(fwrite(sheet,3,(size_t)WIDTH*height,file) == (size_t)WIDTH*height);
     assert(!fclose(file));
     free(sheet);
 }
@@ -329,6 +402,9 @@ int main(void)
     test_sine();
     test_geometry();
     test_dial();
+    test_colours();
+    test_numerals();
+    test_runs();
     test_hands();
     test_support();
     test_cache();

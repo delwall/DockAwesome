@@ -864,3 +864,57 @@ Preferences: the key's round trip, unknown, missing and wrongly typed.
 E9 Hardware: 4.5 again on the new face, 4.6 with clock off, on, and on with
 the second hand; banding judged on a `--pip-dump` truncated to 565, as the
 dump itself is 24-bit.
+
+## 11. Addendum: eleven faces (2026-12-26)
+
+The owner picked the dials to have under Face, by the sketches' numbers: 6,
+7, 8, 10, 11, 13, 15, 16, 17, then 22 and 24. This replaces E1's functions
+per face, the `glass` flag and E5's constants; E2-E9 stand.
+
+| No. | Sketch | Key | Name | Marks |
+| --- | --- | --- | --- | --- |
+| 7 | Kromring | chrome | Chrome (default) | lines |
+| 6 | Glaslins | lens | Glass Lens | lines, translucent |
+| 8 | Mässingsur | brass | Brass | dots |
+| 10 | Svart urtavla | black | Black | lines |
+| 11 | Kopparur | copper | Copper | lines |
+| 13 | Racinggrön | racing | Racing Green | 12 3 6 9 |
+| 15 | Fickur | pocket | Pocket Watch | XII III VI IX |
+| 16 | Sportur | sport | Sport | 12 3 6 9 |
+| 17 | Frostat glas | frosted | Frosted Glass | lines, translucent |
+| 22 | Skogsgrön | forest | Forest Green | 12 3 6 9 |
+| 24 | Fosfor | phosphor | Phosphor | lines |
+
+F1 A face is data: `DockClockFace` holds key, name, colours, ring width,
+kind of marks and the strength of inner shadow, dome light and reflection.
+One painter draws every row of the table. A new face of this family is one
+row and no code.
+
+F2 Colours and strengths are the sketches'. As in E5 a face with alpha 235
+or more in the sketch is opaque here. Lens and Frosted keep theirs. Colours
+are laid over what is there by alpha, so a mark on glass has no fringe.
+
+F3 No `glass` flag, no runs rebuilt. The runs are the dial's, built once.
+Hands only raise alpha inside the support, so an opaque run stays opaque;
+a pixel that turned opaque inside a translucent run is blended, and blending
+at alpha 255 gives the source exactly. `build_runs` goes back to 1.0's code:
+the clock was the reason for its change, and no longer calls it per redraw.
+
+F4 Numerals are drawn from line segments, no font. Each is centred by its
+bounding box. The cap height is the sketch's share of the radius, but at
+least 6 px (Roman 5.5): at the sketch's share they would be 4 px high in a
+dock at its default size. Below a radius of 21 px they are replaced by the
+quarter ticks of the other faces; from 21 to 25 px one fades into the other,
+so nothing pops during a zoom.
+
+F5 Dither: every gradient, with the step divided by the pixel's alpha on
+glass. Marks and hands are drawn over the dither and stay flat.
+
+F6 Tests, before the code: T3, T5, T6 for every face; T10 colours of ring,
+face and marks against the sketches at 192 px; T11 the numerals: present at
+192 px, absent at 36 px, the bounding box of 12 and 6 (XII, VI) centred on
+the axis; T12 a dock drawn with the dial's runs equals one drawn by
+scanning the pixels, for the glass faces at several times.
+
+F7 Hardware: every face chosen in Settings, one dump each, judged at 565;
+the sweep of 4.6 with the slowest face. The dock is left with Chrome.
