@@ -4,7 +4,7 @@ FINAL PR - no further kickoff.
 
 ## Open for the owner
 
-Accept the look of the fifteen faces on the monitor, and the speed. The PR
+Accept the look of the fourteen faces on the monitor, and the speed. The PR
 stays a draft until then.
 
 Zoom sweep, build 607, average frame, 24 interleaved runs, no stall:
@@ -20,20 +20,20 @@ The plan's limit is 1.0 + 3%: met with Chrome, missed with
 the second hand, by 0.11 ms of a 20 ms field. That was with the thin
 hands of build 607. F10 made the hands thicker: a new minute then cost 3 to 4
 ms a level at the default size (1.1 before) and 16 to 21 ms at 72-144 px.
-The sweep was not repeated since. In build 621 a new
-minute costs 1.5 to 2 ms a level (Terminal 7), and 8 to 10 ms at 72-144 px
-(Terminal 29).
+The sweep was not repeated since. In build 622 a new
+minute costs about 2 ms a level (Terminal 7), and 8 to 11 ms at 72-144 px
+(Terminal 27).
 
 ## Implemented
 
 D1-D15, the addendum E1-E9 (plan section 10: selectable faces, layers) and
-the addendum F1-F13 (section 11: faces as data, one painter). The
+the addendum F1-F14 (section 11: faces as data, one painter). The
 smoked glass dial of D4 is gone. D16 was not built, as planned.
 
-Faces: Chrome (default), Pocket Watch, Sport, Phosphor, Boing, Terminal,
+Faces: Chrome (default), Pocket Watch, Sport, Boing, Terminal,
 Midnight, Desert, Sea Rings, Seventies, Blocks Nordic, Blocks Sunset, Blocks
 Pastel, Blocks Forest, Blocks Two-Tone. Others were
-removed at the owner's wish (F8-F10, F12, F13); their keys read as Chrome. To add
+removed at the owner's wish (F8-F10, F12-F14); their keys read as Chrome. To add
 one made of parts that exist: one row in `dock_clock_faces` (`src/dock_clock.c`), and its
 expected colours in `tests/test_clock.c`. Never change a key once released.
 
@@ -71,7 +71,7 @@ expected colours in `tests/test_clock.c`. Never change a key once released.
 - Hardware (4.5, E9 without the sweep, F7) on ApolloOS: pass. The gestures were checked on
   build 604 and are unchanged; every face was started, dumped and chosen in
   Settings on build 607. No bands in the dumps truncated to RGB565.
-- Drawing a face takes 0.6 to 1.2 s at start or Save at the default size.
+- Drawing a face takes 0.9 to 1.7 s at start or Save at the default size.
 - Commands and numbers: tasks/todo.md, "Dock clock" (the first dial),
   "Clock faces", "Eleven clock faces", "Frosted Glass removed" and
   "Glass Lens and Racing Green removed" and "Boing, two LED matrix faces...".
@@ -94,10 +94,10 @@ only the owner can see PiP.
 
 ## On the Amiga (ApolloOS)
 
-Build 621 is installed; the owner's preferences have the clock on, Terminal,
+Build 622 is installed; the owner's preferences have the clock on, Terminal,
 no second hand. A throwaway dock with all faces may be running from RAM:
 instead: quit it and start SYS:WBStartup/DockAwesome. After the next boot delete the files
-`SYS:WBStartup/Disabled/DockAwesome-locked-delete*` (builds 602-618).
+`SYS:WBStartup/Disabled/DockAwesome-locked-delete*` (older builds, up to 621).
 
 ## Delivery
 

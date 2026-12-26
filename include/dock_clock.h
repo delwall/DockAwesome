@@ -7,14 +7,14 @@
 
 /* Marks: what tells the hours. The terminal has none but 24-hour digits,
    hours over minutes, on a square panel: no hands and no second hand. */
-enum { DOCK_CLOCK_LINES, DOCK_CLOCK_DIGITS, DOCK_CLOCK_ROMAN, DOCK_CLOCK_NONE, DOCK_CLOCK_TERMINAL };
+enum { DOCK_CLOCK_LINES, DOCK_CLOCK_DIGITS, DOCK_CLOCK_ROMAN, DOCK_CLOCK_STUDS, DOCK_CLOCK_TERMINAL };
 /* Outlines. With a ring they have a lit bevel, else a thin frame. */
-enum { DOCK_CLOCK_ROUND, DOCK_CLOCK_SQUARE, DOCK_CLOCK_OCTAGON, DOCK_CLOCK_TV, DOCK_CLOCK_CUSHION,
-    DOCK_CLOCK_PEBBLE, DOCK_CLOCK_TILE };
+enum { DOCK_CLOCK_ROUND, DOCK_CLOCK_SQUARE, DOCK_CLOCK_OCTAGON, DOCK_CLOCK_TV, DOCK_CLOCK_PEBBLE, DOCK_CLOCK_TILE };
 /* What is on the plate. The ball is a checkered one in the plate's two
    colours, and is the whole dial, without a ring. The last ones are four
    blocks of colour, one kind a palette. */
-enum { DOCK_CLOCK_PLAIN, DOCK_CLOCK_BALL, DOCK_CLOCK_DUNES, DOCK_CLOCK_RINGS, DOCK_CLOCK_STRIPES,
+enum { DOCK_CLOCK_PLAIN, DOCK_CLOCK_BALL, DOCK_CLOCK_SUNRAY, DOCK_CLOCK_GUILLOCHE, DOCK_CLOCK_TRACK,
+    DOCK_CLOCK_GLASS, DOCK_CLOCK_DUNES, DOCK_CLOCK_RINGS, DOCK_CLOCK_STRIPES, DOCK_CLOCK_NIGHT,
     DOCK_CLOCK_NORDIC, DOCK_CLOCK_SUNSET, DOCK_CLOCK_PASTEL, DOCK_CLOCK_FOREST, DOCK_CLOCK_TWO_TONE };
 
 /* One dial, all of it data. A new one is an entry in dock_clock_faces;
@@ -26,10 +26,11 @@ typedef struct {
                                    other way; or a frame's top and bottom */
     unsigned char plate[2][3];  /* top and bottom; not used by blocks */
     unsigned char mark[3], hand[3], second[3]; /* with digits: hours, minutes, none; blocks choose their marks' */
-    unsigned char ring;         /* its or the frame's width, 1/256 of the radius; 0: a thin frame */
+    unsigned char ring;         /* its or the frame's width, 1/256 of the radius; 0: the ball, which has none */
     unsigned char marks;
     unsigned char shine;        /* alpha of the reflection at the top */
     unsigned char shape, picture;
+    unsigned char inlay[3];     /* in raised marks */
 } DockClockFace;
 
 extern const DockClockFace dock_clock_faces[]; /* the first is the default */

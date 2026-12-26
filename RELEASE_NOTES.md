@@ -7,9 +7,9 @@ Changes since 1.0. Checked so far on ApolloOS only.
 **Clock**
 - An analog clock can sit in the dock. Turn it on with **Settings** >
   **Clock**; **Second hand** adds one. Both are off until you turn them on.
-- **Face** chooses between fifteen dials: Chrome, Pocket Watch, Sport,
-  Phosphor, Boing (a checkered ball), Terminal (green 24-hour digits; it
-  shows no seconds), Midnight, Desert, Sea Rings, Seventies, and five
+- **Face** chooses between fourteen dials: Chrome, Pocket Watch, Sport,
+  Boing (a checkered ball), Terminal (green 24-hour digits; it
+  shows no seconds), Midnight (a moon over mountains), Desert, Sea Rings, Seventies, and five
   square ones in four blocks of colour: Blocks Nordic, Sunset, Pastel,
   Forest and Two-Tone.
 - A dial is plain at rest and gains marks, numerals and texture as the

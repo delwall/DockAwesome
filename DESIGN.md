@@ -61,20 +61,26 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   rest: hands and four bold marks. From about 50 px: the other hours,
   numerals, a stronger checker, the terminal's scanlines. From about 75 px: a line along
   the hands, then minute dots.
-- The faces with a lit ring and a recessed plate: **Chrome** (default),
-  **Pocket Watch**, **Sport**, **Phosphor**. **Boing** is a bright red and white checkered ball,
-  shaded from the top left, with slimmer hands parted from it by their rim.
-- The faces with a thin frame each have an outline and a picture of their
-  own: **Midnight** (cushion, night blue), **Desert** (pebble, dunes),
-  **Sea Rings** (octagon, teal rings), **Seventies** (television, stripes).
+- Every face has the same finish: a lit bevel, a set-in plate with an inner
+  shadow, gloss and cast shadows. Zoomed in, the hour marks become raised,
+  with minute ticks between, and the plate gains a texture of its own; at rest it is
+  plain. Boing and Terminal have this in their own form.
+- The round faces: **Chrome** (default; brushed rays), **Pocket Watch** (gold
+  numerals, an engraved rosette), **Sport** (luminous marks, a minute
+  track). **Boing** is a bright red and white checkered ball, shaded from the
+  top left, with small gold studs when zoomed in and slimmer hands parted
+  from it by their rim.
+- The faces with a picture: **Midnight** (rounded square, gold rim; a moon
+  over two ranges of mountains, stars when zoomed in), **Desert** (pebble;
+  dunes, a sun when zoomed in), **Sea Rings** (octagon; engraved teal rings),
+  **Seventies** (television; raised stripes).
   Frame, marks and shadow follow the outline.
-- The five **Blocks** faces are rounded squares in four colours each, with
-  the round faces' depth: a lit bevel, a set-in plate, a soft dome and gloss.
-  Zoomed in, the hour marks become raised batons, with an inlay of the accent
-  at the quarters and minute ticks between; at rest they are plain.
+- The five **Blocks** faces are rounded squares in four colours each, softly
+  domed, with an inlay of the accent in the raised marks.
 - **Terminal** is a dark square with digits on whole pixels at rest and at
   full zoom, growing evenly between the two, hours over
-  minutes, 24 hours, no seconds, a slashed zero and a soft glow. Its greens
+  minutes, 24 hours, no seconds, a slashed zero, a soft glow, a green
+  bevel and, when large, a small prompt between the rows. Its greens
   are pure and saturated: hours (0,132,12), minutes (0,210,20), ground
   (0,16,2).
 - No two faces may look alike. A new one must differ from all others in

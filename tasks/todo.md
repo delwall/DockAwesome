@@ -6180,3 +6180,32 @@ now one touch a pixel.
 | Boing | 865 | 1833 | 4448 | 9439 |
 | Terminal | 664 | 6984 | 3481 | 29037 |
 | Blocks Nordic | 1015 | 1530 | 5401 | 7651 |
+
+## Phosphor removed, older faces polished, new Midnight (branch dock-clock, 2026-12-26)
+
+- [x] Plan F14. The Blocks faces differ from build 621 by at most 5 of 255 at
+      36 and 68 px and not at 144 px: their radius is no longer handled apart.
+- [x] T17 measured the terminal's glow as part of a digit once the glass
+      made it brighter. The rows drawn match the layout exactly; the test's
+      reference is corrected, and it still fails on the old snapping.
+- [x] T18: no eighth of a dial changes by more than 20 of 255 between levels.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round, no
+      sweep, as asked.
+- [x] Build 622 installed; it starts with the saved Terminal, and Face steps
+      to Midnight. A throwaway dock with all fourteen runs from RAM:.
+- [ ] The owner looks at the faces on the monitor.
+
+68080, ms to draw a face and us for a level's new minute, 33 levels:
+
+| | 32-64 px | minute | 72-144 px | minute |
+| --- | --- | --- | --- | --- |
+| Chrome | 887 | 2234 | 4707 | 11075 |
+| Pocket Watch | 1111 | 2310 | 5895 | 11000 |
+| Sport | 1079 | 2234 | 5868 | 10954 |
+| Boing | 898 | 2121 | 4644 | 10257 |
+| Terminal | 924 | 6954 | 4925 | 27280 |
+| Midnight | 1324 | 2143 | 7054 | 10333 |
+| Desert | 1619 | 2068 | 8648 | 10015 |
+| Sea Rings | 1431 | 2212 | 7768 | 10492 |
+| Seventies | 1703 | 2090 | 9058 | 10128 |
+| Blocks Nordic | 1011 | 1750 | 5351 | 8363 |

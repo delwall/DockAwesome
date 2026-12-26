@@ -918,3 +918,11 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
 - A sketch's flat look is not the wish: the owner likes depth (bevel, inner
   shadow, gloss, cast shadows) and detail that grows with the zoom. Give a
   new face both from the start.
+
+## A failing measurement: compare it with the exact values first (2026-12-26)
+- T17 failed after the glass was added. I took scanlines for the cause and
+  had begun to widen its tolerance; without scanlines it failed too. The
+  layout's exact edges beside the drawn rows showed the real cause at once:
+  the test's reference for the glow was out of date.
+- Rule: before a tolerance is widened, print the exact value beside the
+  measured one and prove the cause by removing it.

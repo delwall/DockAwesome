@@ -960,3 +960,13 @@ dock's settings instead of the artwork's extent for that. Neutral, too like
 Chrome, and the leaf-shaped Colour Blocks are removed. Five square Blocks
 faces come instead, with the lit ring's painter for any outline, and hour
 marks that gain detail with the size. Fifteen faces.
+
+F14 Change, 2026-12-26, the owner's wishes. Phosphor is removed (reads as
+Chrome). The older faces get the finish of the Blocks faces: lit bevel, inner
+shadow, dome or gloss, raised marks with an inlay (`inlay` in
+`DockClockFace`), minute ticks and a texture each, fading in with the size.
+Midnight, too dull, keeps its key and becomes a moon over mountains, chosen
+from four sketches. With it the last flat face is gone, so the thin frame's
+painter, the cushion outline and the radius in whole pixels are removed: one
+painter for every plate. Test T18 bounds the change from level to level.
+Fourteen faces.

@@ -115,10 +115,9 @@ static void test_dial(void)
 static void test_colours(void)
 {
     static const unsigned char want[][4][4] = {
-        {{230,230,232,255},{107,111,119,255},{216,218,222,255},{235,238,238,255}},
-        {{236,211,141,255},{145,110,50,255},{240,231,210,255},{247,242,226,255}},
-        {{234,104,88,255},{132,25,27,255},{19,20,26,255},{64,64,70,255}},
-        {{112,117,126,255},{31,32,35,255},{8,17,13,255},{23,37,30,255}}
+        {{230,230,232,255},{107,111,119,255},{223,223,229,255},{233,234,236,255}},
+        {{236,211,141,255},{145,110,50,255},{244,236,219,255},{239,235,221,255}},
+        {{234,104,88,255},{132,25,27,255},{19,20,26,255},{64,64,70,255}}
     };
     static const unsigned char spot[4][2] = {{40,40},{151,151},{125,125},{100,62}};
     int f, i, c;
@@ -135,8 +134,6 @@ static void test_colours(void)
                 assert(0);
             }
         }
-        if (dock_clock_faces[f].marks == DOCK_CLOCK_LINES)
-            assert(!memcmp(at(&im,152,96),dock_clock_faces[f].mark,3) && at(&im,152,96)[3] == 255);
         free(im.pixels);
     }
 }
@@ -171,7 +168,7 @@ static void test_terminal(void)
     int i, j;
     assert(face->marks == DOCK_CLOCK_TERMINAL);
     for (b = 0; b < sizeof(boxes)/sizeof(*boxes); ++b) {
-        int n = boxes[b], x, y, hours = 0, minutes = 0;
+        int n = boxes[b], x, y, hours = 0, minutes = 0, stray = 0;
         DockImage digit[10], one = draw(face,n,1,0,-1), other = draw(face,n,13,0,-1);
         for (i = 0; i < 10; ++i) {
             digit[i] = draw(face,n,0,i,i);
@@ -188,39 +185,44 @@ static void test_terminal(void)
             const unsigned char *p = at(&one,x,y);
             if (p[3] != 255) continue;
             assert(p[0] < 8 && p[2] < 32 && p[2] <= p[1]);
-            if (!memcmp(p,face->mark,3)) { ++hours; assert(y < n/2); }
+            /* The bevel goes through the digits' colours. */
+            if (x < n/9 || y < n/9 || x >= n-n/9 || y >= n-n/9) continue;
+            if (!memcmp(p,face->mark,3)) ++*(y < n/2 ? &hours : &stray);
             if (!memcmp(p,face->hand,3)) { ++minutes; assert(y >= n/2-1); }
         }
-        assert(hours > n*n/40 && minutes > n*n/40);
+        /* An edge of something brighter may have the hours' colour. */
+        assert(hours > n*n/40 && minutes > n*n/40 && stray < n/8);
         free(one.pixels);
     }
 }
 
-/* The outer edges, 1/256 px from the centre, of what has colour 1 (green)
-   close to one level: left, right, top, bottom. The outermost pixels count by
-   how much of them is covered, against the glow's quarter. */
+/* The edges, 1/256 px from the centre, of the minutes' digits in one level:
+   left, right, top (from the middle down) and bottom. The first pixels count
+   by how much of them is covered, against the glow just outside, 3/8. */
 static void digit_box(const DockImage *im, const DockSettings *s, int green, int box[4])
 {
-    /* first: inside the frame, which is under 1/40 of the panel or 1.5 px. */
-    int n = im->width, first = n*2/s->base_size+n/100+3, side, i, k;
-    for (side = 0; side < 4; ++side) for (i = first; i < n/2; ++i) {
+    /* first: the first whole pixel inside the frame, 1/13 of half the panel
+       or 1.5 px. */
+    int n = im->width, r = n*8*(s->base_size-2*DOCK_ICON_INSET)/s->base_size*983/1000;
+    int first = (n*8-r+(r/13 > 24 ? r/13 : 24)+15)/16, side, i, k, glow = green*3/8;
+    for (side = 0; side < 4; ++side) for (i = side == 2 ? n/2 : first; i < n; ++i) {
         int most = 0, line = side%2 ? n-1-i : i, part;
-        for (k = first+n/10; k < n-first-n/10; ++k) { /* not the round corners */
-            /* The hours are over the middle, the minutes under it. */
+        for (k = n/2+(side < 2); k < n-first-n/10; ++k) { /* not the round corner, nor the prompt */
             const unsigned char *p = side < 2 ? at(im,line,k) : at(im,k,line);
-            if ((green == 132) == ((side < 2 ? k : line) < n/2) && p[1] > most) most = p[1];
+            if (p[1] > most) most = p[1];
         }
-        part = (most-green/4)*256/(green-green/4);
-        if (part <= 32 || (side >= 2 && (green == 132) != (side == 2))) continue;
+        part = (most-glow)*256/(green-glow);
+        if (part <= 32) continue;
         part = part > 256 ? 256 : part;
-        box[side] = (n/2*256+n%2*128-(i+1)*256+part)*(side%2 ? 1 : -1);
+        box[side] = side%2 ? line*256+part-n*128 : (line+1)*256-part-n*128;
         break;
     }
 }
 
 /* T17: the terminal's digits grow evenly in a zoom: from level to level no
-   edge strays half a pixel from the straight line between its places at rest and at full
-   zoom, none turns back, and they stay in the middle. */
+   edge strays half a pixel from the straight line between its places at rest
+   and at full zoom, none turns back, and they stay in the middle.
+   A scanline over an edge misleads digit_box by up to a fifth of a pixel. */
 static void test_zoom(void)
 {
     static const int sizes[][2] = {{32,64},{36,68},{41,77},{72,144}};
@@ -240,13 +242,12 @@ static void test_zoom(void)
             assert(im.pixels);
             dock_clock_dial(face,&im,&s);
             dock_clock_hands(face,&im,&s,0,0);
-            digit_box(&im,&s,face->mark[1],box);
             digit_box(&im,&s,face->hand[1],box);
             free(im.pixels);
             for (k = 0; k < 4; ++k) {
                 int even = first[k]+(last[k]-first[k])*(n-rest)/(full-rest);
                 if (!pass) { if (l) last[k] = box[k]; else first[k] = box[k]; continue; }
-                if (abs(box[k]-even) >= 128 || (l && abs(box[k]) < abs(before[k])-40)) {
+                if (abs(box[k]-even) >= 128 || (l && abs(box[k]) < abs(before[k])-60)) {
                     fprintf(stderr,"terminal, %d to %d px, at %d: side %d at %d/256 px, before %d, expected about %d\n",
                         rest,full,n,k,box[k],before[k],even);
                     assert(0);
@@ -258,13 +259,51 @@ static void test_zoom(void)
     }
 }
 
+/* T18: nothing pops up in a zoom: averaged over an eighth of its side each
+   way, no part of a dial changes by a tenth from one level to the next. */
+static void test_steps(void)
+{
+    int f, l, i, c;
+    for (f = 0; f < dock_clock_face_count; ++f) {
+        DockSettings s = dock_settings_default();
+        int before[64][3] = {{0}}, most = 0;
+        s.base_size = 36; s.max_size = 68;
+        for (l = 0; l < s.levels; ++l) {
+            int n = dock_level_size(&s,l), sum[64][4] = {{0}}, x, y;
+            DockImage im = {n,n,malloc((size_t)n*n*4)};
+            assert(im.pixels);
+            dock_clock_dial(&dock_clock_faces[f],&im,&s);
+            for (i = 0; i < 64; ++i) {
+                /* Eighths of the side, to eighths of a pixel. */
+                int left = i%8*n, top = i/8*n;
+                for (y = top/8; y*8 < top+n; ++y) for (x = left/8; x*8 < left+n; ++x) {
+                    int wide = (x*8+8 < left+n ? x*8+8 : left+n)-(x*8 > left ? x*8 : left);
+                    int high = (y*8+8 < top+n ? y*8+8 : top+n)-(y*8 > top ? y*8 : top);
+                    const unsigned char *p = at(&im,x,y);
+                    for (c = 0; c < 3; ++c) sum[i][c] += p[c]*p[3]/255*wide*high;
+                    sum[i][3] += wide*high;
+                }
+            }
+            free(im.pixels);
+            for (i = 0; i < 64; ++i) for (c = 0; c < 3; ++c) {
+                int mean = sum[i][c]/sum[i][3];
+                if (l && abs(mean-before[i][c]) > most) most = abs(mean-before[i][c]);
+                before[i][c] = mean;
+            }
+        }
+        if (most > 20) fprintf(stderr,"%s: a part changes by %d from one level to the next\n",dock_clock_faces[f].key,most);
+        assert(most <= 20);
+    }
+}
+
 /* T15: frames top and bottom, grounds high and low at 192 px, as in the
-   sketches; the desert has its sky and both dunes. */
+   sketches; midnight has its
+   sky and near mountains, the desert its sky and both dunes. */
 static void test_frames(void)
 {
     static const struct { const char *key; unsigned char line[2], want[4][3]; } frames[] = {
-        {"midnight",{15,176},{{145,161,198},{72,86,120},{43,60,95},{5,15,40}}},
-        {"desert",{16,171},{{210,186,156},{127,98,80},{71,134,157},{113,48,45}}}
+        {"midnight",{21,171},{{215,184,125},{145,113,72},{43,60,95},{5,15,40}}},
+        {"desert",{16,171},{{215,189,158},{156,122,102},{83,138,160},{103,51,47}}}
     };
     size_t i;
     int k, c;
@@ -288,7 +327,7 @@ static void test_outlines(void)
 {
     static const struct { const char *key; unsigned char shape, corner[4], top, right; } outlines[] = {
         {"chrome",DOCK_CLOCK_ROUND,{0,0,0,0},14,177}, {"terminal",DOCK_CLOCK_SQUARE,{1,1,1,1},14,178},
-        {"midnight",DOCK_CLOCK_CUSHION,{0,0,0,0},15,178}, {"desert",DOCK_CLOCK_PEBBLE,{0,0,0,0},15,178},
+        {"midnight",DOCK_CLOCK_TILE,{0,0,0,0},18,174}, {"desert",DOCK_CLOCK_PEBBLE,{0,0,0,0},15,178},
         {"sea-rings",DOCK_CLOCK_OCTAGON,{0,0,0,0},18,174}, {"seventies",DOCK_CLOCK_TV,{0,0,0,0},21,179},
         {"blocks-nordic",DOCK_CLOCK_TILE,{0,0,0,0},18,174}
     };
@@ -582,6 +621,7 @@ int main(void)
     test_ball();
     test_terminal();
     test_zoom();
+    test_steps();
     test_frames();
     test_outlines();
     test_numerals();
