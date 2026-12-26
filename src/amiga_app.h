@@ -740,13 +740,16 @@ static inline int clock_index(const App *app)
 /* Adds the clock pin at the end of the row: index+1, also when it is
    there already; -1 without room (dock_items_fit) or memory. */
 int clock_add(App *app);
-/* A cache with the chosen face's bare dial at every level; 0 without memory. */
-int clock_build(DockCache *cache, const DockSettings *settings);
+/* A cache with a face's bare dial at every level; 0 without memory. */
+int clock_build(DockCache *cache, const DockSettings *settings, int face);
 /* The chosen face, an index of dock_clock_faces, also while the clock is off. */
 int clock_face(void);
 /* 1 when the choice changed, and the pin's cache with it; -1 without
    memory: the old face stays. */
 int clock_set_face(App *app, int choice);
+/* The choice alone, for a caller that swaps in a cache built with it.
+   Returns the old one. */
+int clock_swap_face(int choice);
 int clock_seconds(void);
 /* 1 when the choice changed; the next frame shows it. */
 int clock_set_seconds(int on);

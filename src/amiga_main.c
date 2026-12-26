@@ -2619,7 +2619,7 @@ int apply_preferences(App *app, const DockUIPrefs *prefs)
     DockEdge previous_edge = app->edge;
     DockCache *swap = NULL;
     int i, changed_sizes, ok, old_count = app->count;
-    int previous_scale = app->scale_percent, scale;
+    int previous_scale = app->scale_percent, scale, face = prefs->clock_face;
     /* The same rules as the Settings Size slider (ui_fit). */
     if (!draft_settings(app,prefs,prefs->size,&next,&scale)) {
         message("Zoom exceeds 192 px. Lower Size or Scale.");
@@ -2645,7 +2645,7 @@ int apply_preferences(App *app, const DockUIPrefs *prefs)
             /* Rebuilding takes seconds at large sizes: show progress. */
             snprintf(status,sizeof(status),"Resizing icons %d/%d...",i+1,app->count);
             dock_ui_set_busy(app->ui,status);
-            if (app->items[i].kind == PIN_CLOCK) ok = clock_build(&swap[i],&next);
+            if (app->items[i].kind == PIN_CLOCK) ok = clock_build(&swap[i],&next,face);
             else ok = (app->items[i].stack && !disk_pin(&app->items[i]) ?
                 load_stack_icon(app,app->items[i].path,&image) :
                 load_icon(app,app->items[i].path,&image,NULL)) && dock_cache_build(&swap[i],&image,&next);
@@ -2665,6 +2665,7 @@ int apply_preferences(App *app, const DockUIPrefs *prefs)
     if (swap) for (i = 0; i < app->count; ++i) {
         DockCache old = app->items[i].cache; app->items[i].cache = swap[i]; swap[i] = old;
     }
+    if (swap) face = clock_swap_face(face);
     app->settings = next; app->edge = (DockEdge)prefs->edge;
     app->scale_percent = scale;
     ok = open_surface(app);
@@ -2674,6 +2675,7 @@ int apply_preferences(App *app, const DockUIPrefs *prefs)
         if (swap) for (i = 0; i < app->count; ++i) {
             DockCache failed = app->items[i].cache; app->items[i].cache = swap[i]; swap[i] = failed;
         }
+        if (swap) clock_swap_face(face);
         app->settings = previous; app->edge = previous_edge;
         app->scale_percent = previous_scale;
         if (!open_surface(app))
@@ -2692,8 +2694,15 @@ int apply_preferences(App *app, const DockUIPrefs *prefs)
    added last in the row or removed. 1 when the preferences changed. */
 static int apply_clock(App *app, const DockUIPrefs *prefs, int *recreate)
 {
-    int face = clock_set_face(app,prefs->clock_face), index = clock_index(app), changed = face > 0;
+    int index = clock_index(app), changed = 0, face;
+    if (!prefs->clock && index >= 0 && remove_pin(app,app->items[index].pin_id)) {
+        *recreate = !rest_after_pin_change(app,app->count+1);
+        changed = 1;
+    }
+    /* After a removal, before an addition: one cache built at most. */
+    face = clock_set_face(app,prefs->clock_face);
     if (face < 0) message("Not enough memory for the clock's face.");
+    if (face > 0) changed = 1;
     if (prefs->clock && index < 0) {
         int before = app->count;
         if (clock_add(app) > 0) {
@@ -2701,9 +2710,6 @@ static int apply_clock(App *app, const DockUIPrefs *prefs, int *recreate)
             if (!*recreate) app->placement[app->count-1] = app->target[app->count-1];
             changed = 1;
         } else message("Not enough memory for the clock.");
-    } else if (!prefs->clock && index >= 0 && remove_pin(app,app->items[index].pin_id)) {
-        *recreate = !rest_after_pin_change(app,app->count+1);
-        changed = 1;
     }
     return clock_set_seconds(prefs->clock_seconds) || changed;
 }

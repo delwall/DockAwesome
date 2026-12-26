@@ -34,9 +34,9 @@ static int read_time(void)
     return (int)(now.tv_secs%43200/60)*64+(state.seconds ? 1+(int)(now.tv_secs%60) : 0);
 }
 
-int clock_build(DockCache *cache, const DockSettings *settings)
+int clock_build(DockCache *cache, const DockSettings *settings, int choice)
 {
-    return dock_clock_cache_build(cache,face(),settings);
+    return dock_clock_cache_build(cache,&dock_clock_faces[choice],settings);
 }
 
 int clock_add(App *app)
@@ -45,7 +45,7 @@ int clock_add(App *app)
     int index = clock_index(app);
     if (index >= 0) return index+1;
     if (!dock_items_fit(&app->settings,app->count+1,viewport_limit(app,app->edge)) ||
-        !clock_build(&cache,&app->settings)) return -1;
+        !clock_build(&cache,&app->settings,state.face)) return -1;
     input_invalidate(app);
     append_item(app,DOCK_CLOCK_PATH,PIN_CLOCK,&cache);
     return app->count;
@@ -70,20 +70,27 @@ int clock_face(void)
     return state.face;
 }
 
+int clock_swap_face(int choice)
+{
+    int old = state.face;
+    state.face = choice;
+    return old;
+}
+
 int clock_set_face(App *app, int choice)
 {
-    int index = clock_index(app), old = state.face;
-    if (choice < 0 || choice >= dock_clock_face_count || choice == old) return 0;
-    state.face = choice;
+    int index = clock_index(app);
+    if (choice < 0 || choice >= dock_clock_face_count || choice == state.face) return 0;
     if (index >= 0) {
         DockCache cache;
-        if (!clock_build(&cache,&app->settings)) { state.face = old; return -1; }
+        if (!clock_build(&cache,&app->settings,choice)) return -1;
         /* Its own stamp: every level is drawn before it is shown. */
         input_invalidate(app);
         dock_cache_free(&app->items[index].cache);
         app->items[index].cache = cache;
         state.now = -1; /* the next live tick draws it */
     }
+    state.face = choice;
     return 1;
 }
 

@@ -214,7 +214,8 @@ each a row of data: a key for the preferences, a name for Settings, colours,
 ring width, kind of marks and the strength of its lights and shadows. One
 painter draws them all. To add a face, add a row; Settings, the preferences,
 the cache and the tests go through the table. Numerals are drawn from line
-segments, no font, and give way to ticks on icons under 54 px.
+segments, no font, and give way to ticks where the dial's radius is under
+23 px (icons under 53 px at Size 36).
 
 Each zoom level's allocation holds three images: the one shown
 (`DockCache.image`), the dial, and the dial with hour and minute hands.

@@ -246,7 +246,7 @@ static int numeral_segments(Segment *out, const char *text, int cap)
 static void paint_numeral(const Dial *d, const Segment *s, int count, int x, int y,
     const unsigned char *colour, int opacity, int soft)
 {
-    int n = d->image->width, wide = 0, tall = 0, left, right, top, bottom, i, col, line;
+    int n = d->image->width, wide = 0, tall = 0, left, right, top, bottom, i, col, line, reach2[SEGMENT_MAX];
     x += d->centre; y += d->centre;
     for (i = 0; i < count; ++i) {
         int a = abs(s[i].x), b = abs(s[i].x+s[i].dx);
@@ -254,6 +254,8 @@ static void paint_numeral(const Dial *d, const Segment *s, int count, int x, int
         a = abs(s[i].y); b = abs(s[i].y+s[i].dy);
         if ((a > b ? a : b)+s[i].half > tall) tall = (a > b ? a : b)+s[i].half;
     }
+    /* Farther from a segment than this, nothing of it shows. */
+    for (i = 0; i < count; ++i) reach2[i] = (s[i].half+soft/8+1)*(s[i].half+soft/8+1);
     wide = wide/2+soft/16; tall = tall/2+soft/16;
     left = dock_clamp((x-wide)/16,0,n-1); right = dock_clamp((x+wide)/16,0,n-1);
     top = dock_clamp((y-tall)/16,0,n-1); bottom = dock_clamp((y+tall)/16,0,n-1);
@@ -266,6 +268,7 @@ static void paint_numeral(const Dial *d, const Segment *s, int count, int x, int
                 int along = (px-s[i].x)*s[i].dx+(py-s[i].y)*s[i].dy, fx, fy, part;
                 along = along <= 0 ? 0 : along >= s[i].length2 ? 256 : along/(s[i].length2/256+1);
                 fx = px-s[i].x-s[i].dx*along/256; fy = py-s[i].y-s[i].dy*along/256;
+                if (fx*fx+fy*fy >= reach2[i]) continue;
                 part = ((s[i].half-square_root(fx*fx+fy*fy))*8+soft)*128/soft;
                 if (part > best) best = part;
             }

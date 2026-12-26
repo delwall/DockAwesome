@@ -903,7 +903,7 @@ the clock was the reason for its change, and no longer calls it per redraw.
 F4 Numerals are drawn from line segments, no font. Each is centred by its
 bounding box. The cap height is the sketch's share of the radius, but at
 least 6 px (Roman 5.5): at the sketch's share they would be 4 px high in a
-dock at its default size. Below a radius of 23 px (a 54 px icon) the quarter ticks of the
+dock at its default size. Below a radius of 23 px (a 53 px icon at Size 36) the quarter ticks of the
 other faces stand in for them. No fade between the two: it was tried, and a
 dock that rests at such a size showed a numeral on top of a tick.
 

@@ -61,8 +61,8 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   **Copper**, **Racing Green**, **Pocket Watch**, **Sport**, **Frosted
   Glass**, **Forest Green**, **Phosphor**. Only the two of glass are
   translucent; the others are copied like artwork.
-- Numerals are never smaller than about 6 px; on icons under 54 px ticks
-  stand in for them. Gradients are dithered for the overlay's RGB565.
+- Numerals are never smaller than about 6 px; on icons under about 50 to
+  60 px (by Size) ticks stand in for them. Gradients are dithered for the overlay's RGB565.
 - Keep **Size**, **Scale**, position, **Clock**, **Second hand** and **Face**
   in a compact native window: the clock's two as GadTools check boxes on one
   row, its face as a cycle gadget below. **Second hand** and **Face** are
