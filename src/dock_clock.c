@@ -499,6 +499,80 @@ static Stroke rim_of(const Stroke *s)
     return rim;
 }
 
+/* A ring this far along an angle, between two radii: in 1/256 px, the place
+   in 1/16 px. What it goes round shows through. */
+static void paint_ring(const Dial *d, int angle, int along, int move_x, int move_y, int outer, int hole,
+    const unsigned char *colour, int opacity, int soft)
+{
+    int n = d->image->width, reach = (outer+soft)/16+1, x, y;
+    int centre_x = d->centre+move_x+along*dock_clock_sin(angle)/16384;
+    int centre_y = d->centre+move_y-along*dock_clock_sin(angle+180)/16384;
+    int left = dock_clamp((centre_x-reach)/16,0,n-1), right = dock_clamp((centre_x+reach)/16,0,n-1);
+    int top = dock_clamp((centre_y-reach)/16,0,n-1), bottom = dock_clamp((centre_y+reach)/16,0,n-1);
+    for (y = top; y <= bottom; ++y) {
+        int py = y*16+8-centre_y, row = shine_row(d,y*16+8-d->centre);
+        unsigned char *p = d->image->pixels+((size_t)y*n+left)*4;
+        for (x = left; x <= right; ++x, p += 4) {
+            int px = x*16+8-centre_x, away, part, open;
+            if (p[3] != 255) continue;
+            away = square_root((px*px+py*py)*256);
+            part = dock_clamp((outer-away+soft)*128/soft,0,256); open = dock_clamp((away-hole+soft)*128/soft,0,256);
+            if (open < part) part = open;
+            if (part) dab(p,colour,part*opacity/256,shine_at(d,row,x*16+8-d->centre,y*16+8-d->centre));
+        }
+    }
+}
+
+/* A pocket watch's hand, its tip reach/256 of the radius out: a round
+   counterweight, a slim shaft, a ring and a short point beyond it. On a small
+   dial it is a plain pointed hand; the ring opens as the dial grows. */
+typedef struct { short half, least, ring, outer, hole; } WatchHand;
+
+static void paint_watch_hand(const Dial *d, const WatchHand *h, int angle, int reach, int move_x, int move_y,
+    const unsigned char *colour, int opacity, int soft)
+{
+    int grown = detail(d,18), at = reach-h->ring, middle = (h->outer+h->hole)/2*grown/256;
+    int half = h->half*d->radius/16, outer = h->outer*d->radius/16, hole = h->hole*d->radius/16;
+    int tail = -20-grown*16/256;
+    Stroke weight = {0,0,13,240}, shaft, tip;
+    if (half < h->least) half = h->least;
+    weight.from = weight.to = shaft.from = (short)tail;
+    shaft.half = tip.half = h->half; shaft.least = tip.least = h->least;
+    shaft.to = (short)(at-middle); tip.from = (short)(at+middle); tip.to = (short)(reach-3);
+    paint(d,&weight,angle,move_x,move_y,colour,opacity,soft);
+    paint(d,&shaft,angle,move_x,move_y,colour,opacity,soft);
+    paint_blade(d,&tip,angle,move_x,move_y,colour,NULL,half-60,tip.from*100/tip.to,opacity,soft);
+    if (grown) paint_ring(d,angle,at*d->radius/256,move_x,move_y,mix(half,outer,grown),mix(-soft,hole,grown),colour,opacity,soft);
+}
+
+static void paint_watch_hands(const Dial *d, const DockClockFace *face, int hour, int minute)
+{
+    static const WatchHand hand[2] = {{12,270,46,29,16}, {9,215,50,24,13}};
+    int n = d->image->width, reach = 256-face->ring-HAND_RIM, i;
+    for (i = 0; i < 2; ++i) {
+        int angle = i ? minute*12 : (hour%12)*60+minute, to = i ? reach : reach*62/100;
+        paint_watch_hand(d,&hand[i],angle,to,n*16*22*6/10000,n*16*22/1000,black,84,shadow_soft(d));
+        paint_watch_hand(d,&hand[i],angle,to,0,0,face->hand,256,128);
+    }
+}
+
+/* Its thin second hand, with a counterweight too, and the gold hub. */
+static void paint_watch_second(const Dial *d, const DockClockFace *face, int second)
+{
+    static const unsigned char gold[3] = {226,188,100}, bronze[3] = {120,86,30};
+    static const Stroke weight = {-50,-50,10,230}, edge = {0,0,25,400}, cap = {0,0,21,340}, eye = {0,0,9,150};
+    if (second >= 0) {
+        Stroke hand = {-50,0,4,150};
+        hand.to = (short)(256-face->ring-HAND_RIM-hand.half);
+        shadow(d,&hand,second*12,30,80);
+        paint(d,&weight,second*12,0,0,face->second,256,128);
+        paint(d,&hand,second*12,0,0,face->second,256,128);
+    }
+    paint(d,&edge,0,0,0,bronze,256,128);
+    paint(d,&cap,0,0,0,gold,256,128);
+    paint(d,&eye,0,0,0,face->hand,256,128);
+}
+
 /* Terminal digits of 7 by 7 cells, the zero slashed. A row's leftmost cell
    is bit 6. */
 static const unsigned char terminal_digit[10][7] = {
@@ -1163,8 +1237,12 @@ void dock_clock_hands(const DockClockFace *face, DockImage *image, const DockSet
         paint_panel(&d,face,hour,minute);
         return;
     }
+    if (face->picture == DOCK_CLOCK_ENAMEL) {
+        paint_watch_hands(&d,face,hour,minute);
+        return;
+    }
     /* Checks, blocks and mountains are busy enough. */
-    if (face->picture != DOCK_CLOCK_SUNRAY && face->picture != DOCK_CLOCK_ENAMEL) {
+    if (face->picture != DOCK_CLOCK_SUNRAY) {
         hand[0].half = 16; hand[0].least = has_blades(face) ? 280 : 256; hand[1].half = 12; hand[1].least = has_blades(face) ? 220 : 200;
     }
     /* The minute hand's rim ends at the plate's edge. */
@@ -1225,6 +1303,10 @@ void dock_clock_second(const DockClockFace *face, DockImage *image, const DockSe
         if (second < 0) return;
         bloom(&d,&needle,second*12,face->second,28,100);
         paint_needle(&d,face,&needle,second*12);
+        return;
+    }
+    if (face->picture == DOCK_CLOCK_ENAMEL) {
+        paint_watch_second(&d,face,second);
         return;
     }
     /* A light second hand has a dark rim even beside dark hands. */

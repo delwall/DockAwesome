@@ -6311,5 +6311,6 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
 - [x] make host-test, host-sanitize, amiga (no warnings). No review round.
 - [x] F21: Blocks Pop's hands marginally clearer at rest; T24 fails on 637.
 - [x] Night Panel's second hand is a needle; T25 fails on 637, cost measured.
-- [x] Build 639 installed; the test dock with all seven runs from RAM:.
+- [x] F22: Pocket Watch's hands with a ring; T26 fails on 639.
+- [x] Build 640 installed; the test dock with all seven runs from RAM:.
 - [ ] The owner looks at sizes and digits on the monitor.

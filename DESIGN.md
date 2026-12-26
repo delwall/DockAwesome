@@ -72,7 +72,9 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   so the round faces are 3.8 % larger and Midnight and Blocks Pop 2 % smaller.
   No shadow may be cut off at the image's border.
 - The round faces: **Chrome** (default; a darker ring for the hours),
-  **Pocket Watch** (gold numerals, a warm middle in a gold line). Their plates
+  **Pocket Watch** (gold numerals, a warm middle in a gold line; slim blue hands
+  with a round counterweight, an open ring near the tip and a short point, plain
+  at rest; a thin red second hand with its own counterweight; a gold hub). Their plates
   are smooth: fine texture reads as scratches or dirt. **Boing** is a
   bright, saturated red and white checkered ball, shaded from the top left, with slimmer,
   shorter hands parted from it by their rim and no marks.

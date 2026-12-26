@@ -1025,3 +1025,9 @@ changes from about 56 px up (test T24). Night Panel's second hand is a third
 needle, thin, hot inside, with one weak halo, in place of a pale bar with a
 dark rim (test T25, a whole revolution). A new second costs 0.71 ms a level at
 32-64 px, before 0.87; the other faces' take 0.98 to 1.18.
+
+F22, 2026-12-26: Pocket Watch's hands after the owner's choice of three
+sketches: a ring near the tip, through which the dial shows, a short point and a
+round counterweight; same reach, slimmer, no light rim. The ring opens as the
+dial grows, from a plain pointed hand at rest (test T26). Its second hand has a
+counterweight too, and the hub is gold.

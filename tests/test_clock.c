@@ -209,6 +209,51 @@ static void test_panel_second(void)
     dock_cache_free(&cache);
 }
 
+/* T26: Pocket Watch's hands have a ring, and the dial shows through it, from
+   the owner's full zoom up; at rest they are plain. Whatever a level showed
+   before, no part of a hand, ring or second hand is left behind. */
+static void test_watch_hands(void)
+{
+    static const int boxes[] = {68,144,192};
+    const DockClockFace *face = &dock_clock_faces[dock_clock_face_index("pocket")];
+    /* A hole has the hand's soft shadow in it. 1/256 of the radius: the rings' middles, and the middle of their walls. */
+    static const int middle[2] = {81,156}, wall[2] = {22,18};
+    DockSettings s = dock_settings_default();
+    DockCache cache;
+    int b, i, c, side, level, minute;
+    for (b = 0; b < (int)(sizeof(boxes)/sizeof(*boxes)); ++b) for (i = 0; i < 2; ++i) {
+        /* The hour hand to 8, the minute hand to 20: no numeral there. */
+        int n = boxes[b], angle = i ? 240 : 480, radius = n*86/192;
+        DockImage bare = draw(face,n,-1,0,-1), im = i ? draw(face,n,12,20,-1) : draw(face,n,8,0,-1);
+        for (side = -1; side <= 1; ++side) {
+            int along = radius*256*middle[i]/256, across = radius*side*wall[i];
+            int x = (n*128+(along*(dock_clock_sin(angle)/64)-across*(dock_clock_sin(angle+180)/64))/256)/256;
+            int y = (n*128-(along*(dock_clock_sin(angle+180)/64)+across*(dock_clock_sin(angle)/64))/256)/256;
+            const unsigned char *p = at(&im,x,y), *q = at(&bare,x,y);
+            int off = 0;
+            for (c = 0; c < 3; ++c) if (abs(p[c]-q[c]) > off) off = abs(p[c]-q[c]);
+            if (side ? off < 120 : off > 100) fprintf(stderr,"%d px, hand %d, side %d: %d off the dial\n",n,i,side,off);
+            assert(side ? off >= 120 : off <= 100);
+        }
+        free(bare.pixels); free(im.pixels);
+    }
+    assert(dock_clock_cache_build(&cache,face,&s));
+    for (level = 0; level < s.levels; level += s.levels > 8 ? 8 : 1)
+        for (minute = 0; minute < 720; minute += 7) {
+            int n = dock_level_size(&s,level);
+            DockImage fresh = {n,n,malloc((size_t)n*n*4)};
+            assert(fresh.pixels);
+            assert(dock_clock_cache_hands(&cache,face,&s,level,minute/60,minute%60));
+            assert(dock_clock_cache_show(&cache,face,&s,level,minute%60));
+            dock_clock_dial(face,&fresh,&s);
+            dock_clock_hands(face,&fresh,&s,minute/60,minute%60);
+            dock_clock_second(face,&fresh,&s,minute%60);
+            assert(!memcmp(fresh.pixels,cache.image[level].pixels,(size_t)n*n*4));
+            free(fresh.pixels);
+        }
+    dock_cache_free(&cache);
+}
+
 /* T10: ring up left and down right, face low and high, at 192 px as the
    sketches have them; alpha 255 where theirs is 235 or more. */
 static void test_colours(void)
@@ -658,6 +703,11 @@ static int on_hand(const unsigned char *p, const DockClockFace *face)
 static int reach_down(const DockImage *im, const DockClockFace *face)
 {
     int x, y, found = 1;
+    /* The hole in a pocket watch's hand is not its end. */
+    if (face->picture == DOCK_CLOCK_ENAMEL) {
+        for (y = 185; y > 118; --y) for (x = 91; x < 102; ++x) if (on_hand(at(im,x,y),face)) return y-96;
+        return 0;
+    }
     for (y = 118; found; ++y) for (x = 91, found = 0; x < 102; ++x) found |= on_hand(at(im,x,y),face);
     return y-1-96;
 }
@@ -928,6 +978,7 @@ int main(void)
     test_balance();
     test_dark_hands();
     test_panel_second();
+    test_watch_hands();
     test_colours();
     test_ball();
     test_terminal();
