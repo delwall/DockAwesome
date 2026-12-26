@@ -182,7 +182,7 @@ static void test_numerals(void)
         im = draw(face,36,-1,0,-1);
         {
             int x, wide = 0;
-            for (x = 10; x < 26; ++x) {
+            for (x = 14; x < 22; ++x) {
                 const unsigned char *p = at(&im,x,28);
                 wide += abs(p[1]-face->mark[1]) < abs(p[1]-(face->plate[0][1]+face->plate[1][1])/2);
             }

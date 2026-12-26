@@ -209,11 +209,12 @@ or timer signals.
 The clock is a pin of kind `PIN_CLOCK` with the reserved path "Clock"
 (`DOCK_CLOCK_PATH`), which is never treated as a file: a click launches
 nothing and the status worker is not asked about it. It is on while that
-pin exists. Its dials are the table `dock_clock_faces` in `dock_clock.c`: a
-key for the preferences, a name for Settings, and three functions that draw
-the still dial, the hour and minute hands, and the second hand with what lies
-over all hands. To add a face, add an entry and its functions; Settings, the
-preferences, the cache and the tests go through the table.
+pin exists. Its dials are the table `dock_clock_faces` in `dock_clock.c`,
+each a row of data: a key for the preferences, a name for Settings, colours,
+ring width, kind of marks and the strength of its lights and shadows. One
+painter draws them all. To add a face, add a row; Settings, the preferences,
+the cache and the tests go through the table. Numerals are drawn from line
+segments, no font, and give way to ticks on icons under 54 px.
 
 Each zoom level's allocation holds three images: the one shown
 (`DockCache.image`), the dial, and the dial with hour and minute hands.
@@ -229,8 +230,9 @@ off screen, so a hover only adds the second hand and the ball. A cache swapped
 in by Settings has another stamp, so all its levels are drawn as they are
 shown. The input handler hit-tests these pixels while the main task rewrites
 them. It reads only whether alpha is 0, which the still dial alone decides.
-An opaque dial also keeps its runs whatever the hands show; a face whose
-hands raise alpha says so (`glass`) and has them rebuilt. The dragged clock
+The dial's runs are built once: hands never lower an alpha, so an
+opaque run stays opaque, and a pixel a hand made opaque inside a translucent
+run is blended to the same bytes a copy gives. The dragged clock
 keeps the time it was picked up with. The state is static in
 `amiga_clock.c`, so `App` keeps its size and field offsets.
 

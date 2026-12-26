@@ -903,9 +903,9 @@ the clock was the reason for its change, and no longer calls it per redraw.
 F4 Numerals are drawn from line segments, no font. Each is centred by its
 bounding box. The cap height is the sketch's share of the radius, but at
 least 6 px (Roman 5.5): at the sketch's share they would be 4 px high in a
-dock at its default size. Below a radius of 21 px they are replaced by the
-quarter ticks of the other faces; from 21 to 25 px one fades into the other,
-so nothing pops during a zoom.
+dock at its default size. Below a radius of 23 px (a 54 px icon) the quarter ticks of the
+other faces stand in for them. No fade between the two: it was tried, and a
+dock that rests at such a size showed a numeral on top of a tick.
 
 F5 Dither: every gradient, with the step divided by the pixel's alpha on
 glass. Marks and hands are drawn over the dither and stay flat.

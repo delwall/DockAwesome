@@ -51,14 +51,18 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   and label, the title, the page count and the empty/error notice. File
   names under the icons keep the menu text colour; the buttons' disc keeps
   its faint tint of the menu text.
-- The clock's default face, **Chrome**: a bevelled chrome ring lit from the
-  top left, a recessed near-white face, black ticks and hands with a thin
-  highlight, a steel ball over the axis, soft shadows and a faint reflection
-  of glass; no numerals. The second hand is red (#d72d28), the dial's one
-  accent. Its centre is the exact centre of the icon box; only its drop
-  shadow falls down and to the right.
-- A clock face is opaque inside its rim, so it is copied like artwork, and
-  dithers its gradients for the overlay's RGB565.
+- The clock's faces are one family: a ring lit from the top left, a recessed
+  plate, marks and hands with a thin highlight, a steel ball over the axis,
+  soft shadows and a faint reflection of glass. They differ in colour, ring
+  width and marks (ticks, dots, 12 3 6 9 or XII III VI IX). The second hand
+  is each dial's one accent. The centre is the exact centre of the icon box;
+  only the drop shadow falls down and to the right.
+- The faces: **Chrome** (default), **Glass Lens**, **Brass**, **Black**,
+  **Copper**, **Racing Green**, **Pocket Watch**, **Sport**, **Frosted
+  Glass**, **Forest Green**, **Phosphor**. Only the two of glass are
+  translucent; the others are copied like artwork.
+- Numerals are never smaller than about 6 px; on icons under 54 px ticks
+  stand in for them. Gradients are dithered for the overlay's RGB565.
 - Keep **Size**, **Scale**, position, **Clock**, **Second hand** and **Face**
   in a compact native window: the clock's two as GadTools check boxes on one
   row, its face as a cycle gadget below. **Second hand** and **Face** are

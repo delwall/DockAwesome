@@ -5927,7 +5927,7 @@ Plan: tasks/plan-dock-clock.md, section 10 (E1-E9).
 - [x] Opus (clean), Codex (one fix).
 - [x] Hardware checks, banding, sweep, on the rebooted Amiga.
 - [x] Fable (no blocking finding; document errors fixed); handover; push.
-- [ ] Owner: accept the Chrome face on the monitor, and the speed.
+- [x] Owner: wants eleven faces; see "Eleven clock faces".
 
 The dial was compared with the sketch side by side at 160, 96, 68, 52, 48,
 36 and 32 px on two grounds, plain and truncated to RGB565: no bands. The
@@ -5994,3 +5994,21 @@ Build 604 itself:
 - Installed and running on the owner's own preferences, not edited: they
   already had the clock at slot 8 with the second hand on.
 Not run: `clock_set_face` without memory; the cases listed for build 602.
+
+## Eleven clock faces (branch dock-clock, 2026-12-26)
+
+Plan: tasks/plan-dock-clock.md, section 11 (F1-F7).
+
+- [x] Addendum and tests before the code (own commit).
+- [x] Faces as data and one painter; numerals; no runs rebuilt; build_runs
+      back to 1.0's code.
+- [x] make host-test, host-sanitize, amiga (no warnings); no 64-bit or float
+      in dock_clock.c.
+- [ ] Opus, Codex.
+- [ ] Hardware: every face, banding, sweep.
+- [ ] Fable; handover; one push.
+- [ ] Owner: accept the faces on the monitor, and the speed.
+
+Every face was compared with its sketch side by side at 160, 96, 68, 52 and
+36 px, and looked at for seven more times of day. Numerals are larger than
+the sketches' below about 100 px, on purpose (F4).

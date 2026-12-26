@@ -80,6 +80,23 @@ static int shine_at(const Dial *d, int row, int px, int py)
    in 1/256 px. */
 typedef struct { short from, to, half, least; } Stroke;
 
+/* The weight (0..256) of a layer covering part of 256 in the colour it
+   gives over one of this alpha: all of part when that is opaque, more the
+   more transparent it is. */
+static int over(int alpha, int part)
+{
+    return alpha == 255 ? part : part ? part*255/mix(alpha,255,part) : 0;
+}
+
+/* Paint a colour under the reflection on a pixel of alpha above 0: alpha
+   never falls. white: shine_at there. */
+static void dab(unsigned char *p, const unsigned char *colour, int part, int white)
+{
+    int weight = over(p[3],part), c;
+    for (c = 0; c < 3; ++c) p[c] = (unsigned char)mix(p[c],mix(colour[c],255,white),weight);
+    if (p[3] != 255) p[3] = (unsigned char)mix(p[3],255,part);
+}
+
 static int square_root(int v)
 {
     int root = 0, bit = 1<<24;
@@ -93,8 +110,7 @@ static int square_root(int v)
 
 /* Paint a stroke moved by (move_x, move_y) (1/16 px) in a colour under the
    reflection: opacity 0..256, edges soft over soft (1/256 px; 128 is plain
-   antialiasing). Mixing the colour and raising alpha by the same coverage
-   keeps every alpha above 0, and pixels of alpha 0 are left alone. */
+   antialiasing). Pixels of alpha 0 are left alone. */
 static void paint(const Dial *d, const Stroke *s, int angle, int move_x, int move_y,
     const unsigned char *colour, int opacity, int soft)
 {
@@ -130,7 +146,7 @@ static void paint(const Dial *d, const Stroke *s, int angle, int move_x, int mov
         row = shine_row(d,y*16+8-d->centre);
         p = d->image->pixels+((size_t)y*n+x)*4;
         for (; x <= last; ++x, p += 4, along += 16*sine_a, across += 16*cosine_a) {
-            int distance = abs(across)/1024, end, part, white, c;
+            int distance = abs(across)/1024, end, part;
             if (distance >= reach || !p[3]) continue;
             end = along/1024;
             end = end < from ? from-end : end > to ? end-to : 0;
@@ -139,145 +155,293 @@ static void paint(const Dial *d, const Stroke *s, int angle, int move_x, int mov
             if (distance >= reach) continue;
             part = (reach-distance)*128/soft;
             if (part > most) part = most;
-            part = part*opacity/256;
-            white = shine_at(d,row,x*16+8-d->centre,y*16+8-d->centre);
-            for (c = 0; c < 3; ++c) p[c] = (unsigned char)mix(p[c],mix(colour[c],255,white),part);
-            if (p[3] != 255) p[3] = (unsigned char)mix(p[3],255,part);
+            dab(p,colour,part*opacity/256,shine_at(d,row,x*16+8-d->centre,y*16+8-d->centre));
         }
     }
 }
 
-/* "Chrome": a bevelled ring round a recessed, near-white face under glass.
-   Fractions of the image's side are out of 1000, of the radius out of 256. */
-enum { FACE = 218 /* the face's radius */, BEVEL = 235 /* where the ring turns */ };
-static const unsigned char ink[3] = {30,32,38}, ink_light[3] = {100,102,108};
-static const unsigned char red[3] = {215,45,40}, red_light[3] = {255,115,110}, black[3] = {0,0,0};
+/* The dial's parts. Fractions of the image's side are out of 1000, of the
+   radius out of 256. */
+static const unsigned char black[3] = {0,0,0};
 
-static Dial chrome_dial(DockImage *image, int art)
+static Dial make_dial(const DockClockFace *face, DockImage *image, int art)
 {
-    Dial d = {image,image->width*8,art*8*983/1000,0,0,0,80};
-    int face = d.radius*FACE/256;
-    d.shine_x = face*15/100; d.shine_y = face*78/100; d.shine_radius = face*5/4;
+    Dial d = {image,image->width*8,art*8*983/1000,0,0,0,face->shine};
+    int plate = d.radius*(256-face->ring)/256;
+    d.shine_x = plate*15/100; d.shine_y = plate*78/100; d.shine_radius = plate*5/4;
     return d;
 }
 
-/* The black shadow of a stroke lying down/1000 of the image above the face. */
-static void chrome_shadow(const Dial *d, const Stroke *s, int angle, int down, int alpha)
+/* The softness of a shadow close to the plate, in 1/256 px. */
+static int shadow_soft(const Dial *d)
 {
-    int n = d->image->width, soft = n*256*24/1000;
-    paint(d,s,angle,n*16*down*6/10000,n*16*down/1000,black,alpha*256/255,soft > 128 ? soft : 128);
+    int soft = d->image->width*256*24/1000;
+    return soft > 128 ? soft : 128;
 }
 
-static void chrome_ticks(const Dial *d)
+/* The black shadow of a stroke lying down/1000 of the image above the plate. */
+static void shadow(const Dial *d, const Stroke *s, int angle, int down, int alpha)
 {
-    static const Stroke quarter = {159,189,10,230}, other = {174,189,6,230};
-    int i;
-    for (i = 0; i < 12; ++i) chrome_shadow(d,i%3 ? &other : &quarter,i*60,8,80);
-    for (i = 0; i < 12; ++i) paint(d,i%3 ? &other : &quarter,i*60,0,0,ink,256,128);
+    int n = d->image->width;
+    paint(d,s,angle,n*16*down*6/10000,n*16*down/1000,black,alpha*256/255,shadow_soft(d));
 }
 
-static void chrome_hand(const Dial *d, const Stroke *s, int angle, int down,
-    const unsigned char *colour, const unsigned char *light)
+/* Numerals, as polylines in a cap height of 100 with y down: for each line
+   its half-width and its number of points (0: the end), then the points. */
+static const unsigned char glyph_1[] = {10,3, 22,31, 45,12, 45,90, 0,0};
+static const unsigned char glyph_2[] = {10,11, 13,33, 16,20, 25,12, 38,10, 51,12, 60,21, 61,34, 55,46, 41,60,
+    15,90, 62,90, 0,0};
+static const unsigned char glyph_3[] = {10,8, 14,27, 22,14, 36,10, 51,13, 59,24, 57,37, 48,45, 34,47,
+    10,8, 34,47, 51,50, 61,60, 62,73, 54,85, 38,90, 22,86, 13,73, 0,0};
+static const unsigned char glyph_6[] = {10,17, 60,25, 52,13, 39,10, 25,15, 16,30, 13,50, 15,70, 23,84, 37,90, 51,87,
+    61,77, 63,65, 57,53, 45,46, 32,47, 21,54, 15,65, 0,0};
+static const unsigned char glyph_9[] = {10,17, 16,75, 24,87, 37,90, 51,85, 60,70, 63,50, 61,30, 53,16, 39,10, 25,13,
+    15,23, 13,35, 19,47, 31,54, 44,53, 55,46, 61,35, 0,0};
+/* The Roman ones have serifs, and thick and thin strokes. */
+static const unsigned char glyph_i[] = {10,2, 25,8, 25,92, 4,2, 8,4, 42,4, 4,2, 8,96, 42,96, 0,0};
+static const unsigned char glyph_v[] = {10,2, 20,8, 50,90, 5,2, 79,6, 51,92, 4,2, 4,4, 37,4, 4,2, 65,4, 94,4, 0,0};
+static const unsigned char glyph_x[] = {10,2, 21,8, 77,92, 5,2, 77,6, 21,94, 4,2, 5,4, 38,4, 4,2, 62,4, 93,4,
+    4,2, 5,96, 36,96, 4,2, 61,96, 95,96, 0,0};
+
+typedef struct { char letter; unsigned char advance; const unsigned char *lines; } Glyph;
+static const Glyph glyphs[] = {
+    {'1',66,glyph_1}, {'2',76,glyph_2}, {'3',76,glyph_3}, {'6',76,glyph_6}, {'9',76,glyph_9},
+    {'I',50,glyph_i}, {'V',98,glyph_v}, {'X',98,glyph_x}
+};
+
+/* A segment of a numeral, in 1/32 px from the numeral's centre. */
+typedef struct { int x, y, dx, dy, length2, half; } Segment;
+enum { SEGMENT_MAX = 24 }; /* 6 and 9 have 16, the most */
+
+/* The segments of a text cap high (1/32 px), centred by its bounding box. */
+static int numeral_segments(Segment *out, const char *text, int cap)
+{
+    int count = 0, pen = 0, low = 1<<20, high = 0, i;
+    for (; *text; ++text) {
+        const Glyph *g = glyphs;
+        const unsigned char *p;
+        while (g->letter != *text) ++g;
+        for (p = g->lines; p[1]; p += 2+2*p[1]) {
+            int half = p[0]*cap/100;
+            for (i = 0; i < p[1]; ++i) {
+                int x = (pen+p[2+2*i])*cap/100, y = (p[3+2*i]-50)*cap/100;
+                if (x-half < low) low = x-half;
+                if (x+half > high) high = x+half;
+                if (i && count < SEGMENT_MAX) {
+                    Segment *s = &out[count++];
+                    s->x = (pen+p[2*i])*cap/100; s->y = (p[1+2*i]-50)*cap/100;
+                    s->dx = x-s->x; s->dy = y-s->y; s->half = half < 14 ? 14 : half;
+                    s->length2 = s->dx*s->dx+s->dy*s->dy;
+                }
+            }
+        }
+        pen += g->advance;
+    }
+    for (i = 0; i < count; ++i) out[i].x -= (low+high)/2;
+    return count;
+}
+
+/* A numeral centred at (x, y) from the dial's centre, 1/16 px, as one shape:
+   the nearest segment counts. opacity and soft as in paint. */
+static void paint_numeral(const Dial *d, const Segment *s, int count, int x, int y,
+    const unsigned char *colour, int opacity, int soft)
+{
+    int n = d->image->width, wide = 0, tall = 0, left, right, top, bottom, i, col, line;
+    x += d->centre; y += d->centre;
+    for (i = 0; i < count; ++i) {
+        int a = abs(s[i].x), b = abs(s[i].x+s[i].dx);
+        if ((a > b ? a : b)+s[i].half > wide) wide = (a > b ? a : b)+s[i].half;
+        a = abs(s[i].y); b = abs(s[i].y+s[i].dy);
+        if ((a > b ? a : b)+s[i].half > tall) tall = (a > b ? a : b)+s[i].half;
+    }
+    wide = wide/2+soft/16; tall = tall/2+soft/16;
+    left = dock_clamp((x-wide)/16,0,n-1); right = dock_clamp((x+wide)/16,0,n-1);
+    top = dock_clamp((y-tall)/16,0,n-1); bottom = dock_clamp((y+tall)/16,0,n-1);
+    for (line = top; line <= bottom; ++line) {
+        int py = (line*16+8-y)*2, row = shine_row(d,line*16+8-d->centre);
+        unsigned char *p = d->image->pixels+((size_t)line*n+left)*4;
+        for (col = left; col <= right; ++col, p += 4) {
+            int px = (col*16+8-x)*2, best = 0;
+            for (i = 0; i < count; ++i) {
+                int along = (px-s[i].x)*s[i].dx+(py-s[i].y)*s[i].dy, fx, fy, part;
+                along = along <= 0 ? 0 : along >= s[i].length2 ? 256 : along/(s[i].length2/256+1);
+                fx = px-s[i].x-s[i].dx*along/256; fy = py-s[i].y-s[i].dy*along/256;
+                part = ((s[i].half-square_root(fx*fx+fy*fy))*8+soft)*128/soft;
+                if (part > best) best = part;
+            }
+            if (best > 256) best = 256;
+            if (best && p[3]) dab(p,colour,best*opacity/256,shine_at(d,row,col*16+8-d->centre,line*16+8-d->centre));
+        }
+    }
+}
+
+/* The marks: a quarter's and another hour's stroke for each kind. */
+static const Stroke quarter_mark[] = {{159,189,10,230}, {179,179,14,230}, {159,189,10,230}, {159,189,10,230}};
+static const Stroke other_mark[] = {{174,189,6,230}, {179,179,7,230}, {182,189,4,230}, {182,189,4,230}};
+
+static void paint_marks(const Dial *d, const DockClockFace *face)
+{
+    static const char *const text[2][4] = {{"12","3","6","9"}, {"XII","III","VI","IX"}};
+    const Stroke *quarter = &quarter_mark[face->marks], *other = &other_mark[face->marks];
+    int roman = face->marks == DOCK_CLOCK_ROMAN, n = d->image->width, i, pass;
+    /* Numerals need a radius of 23 px: below, the quarters are ticks. */
+    int numerals = (roman || face->marks == DOCK_CLOCK_DIGITS) && d->radius >= 23*16;
+    /* All shadows first: none falls on a mark. */
+    for (pass = 0; pass < 2; ++pass) {
+        for (i = 0; i < 12; ++i) {
+            const Stroke *s = i%3 ? other : quarter;
+            if (numerals && !(i%3)) continue;
+            if (pass) paint(d,s,i*60,0,0,face->mark,256,128);
+            else shadow(d,s,i*60,8,80);
+        }
+        for (i = 0; i < 4 && numerals; ++i) {
+            Segment segments[SEGMENT_MAX];
+            int cap = d->radius*2*(roman ? 13 : 16)/100, least = roman ? 176 : 192, count;
+            int away = d->radius*(roman ? 63 : 61)/100;
+            int x = away*dock_clock_sin(i*180)/16384, y = -away*dock_clock_sin(i*180+180)/16384;
+            count = numeral_segments(segments,text[roman][i],cap > least ? cap : least);
+            if (pass) paint_numeral(d,segments,count,x,y,face->mark,256,128);
+            else paint_numeral(d,segments,count,x+n*16*48/10000,y+n*16*8/1000,black,80*256/255,shadow_soft(d));
+        }
+    }
+}
+
+static void paint_hand(const Dial *d, const Stroke *s, int angle, int down, const unsigned char *colour)
 {
     /* The highlight: a thin line two fifths of the half-width to the side. */
     Stroke line = {s->from,s->to,0,0};
-    int side = s->half*d->radius/16*2/5, half = s->half*d->radius/16*11/40;
+    int side = s->half*d->radius/16*2/5, half = s->half*d->radius/16*11/40, c;
+    unsigned char light[3];
+    for (c = 0; c < 3; ++c) light[c] = (unsigned char)(colour[c] > 185 ? 255 : colour[c]+70);
     line.least = (short)half;
-    chrome_shadow(d,s,angle,down,120);
+    shadow(d,s,angle,down,120);
     paint(d,s,angle,0,0,colour,256,128);
     paint(d,&line,angle,-side*dock_clock_sin(angle+180)/16384/16,-side*dock_clock_sin(angle)/16384/16,light,256,128);
+}
+
+/* Lay grey (0 or 255) over a colour with alpha. */
+static void lay(int colour[4], int grey, int part)
+{
+    int weight = over(colour[3],part), c;
+    for (c = 0; c < 3; ++c) colour[c] = mix(colour[c],grey,weight);
+    colour[3] = mix(colour[3],255,part);
 }
 
 /* Ordered dither for RGB565, which truncates: 0..7, half of it for green. */
 static const unsigned char dither[4][4] = {{0,4,1,5},{6,2,7,3},{1,5,0,4},{7,3,6,2}};
 
-static void chrome_face(DockImage *image, int art)
+void dock_clock_dial(const DockClockFace *face, DockImage *image, int art)
 {
-    static const short light[3] = {255,255,255}, dark[3] = {80,85,95};
-    static const short high[3] = {255,255,252}, low[3] = {196,200,208};
-    Dial d = chrome_dial(image,art);
-    int n = image->width, r = d.radius, face = r*FACE/256, bevel = r*BEVEL/256;
-    int shadow_x = n*16*12/1000, shadow_y = n*16*4/100, shadow_soft = n*256*56/1000;
-    int inner_x = shadow_x, inner_y = n*16*35/1000, inner_soft = n*256*4/100, x, y, c;
+    Dial d = make_dial(face,image,art);
+    int n = image->width, r = d.radius, plate_r = r*(256-face->ring)/256;
+    int bevel = face->bevel ? r*(256-(face->ring*141+128)/256)/256 : 0;
+    int drop_x = n*16*12/1000, drop_y = n*16*4/100, drop_soft = n*256*56/1000;
+    int inner_x = drop_x, inner_y = n*16*35/1000, inner_soft = n*256*4/100;
+    int dome_x = plate_r*22/100, dome_y = plate_r*30/100, dome_r = plate_r*55/100, dome_soft = n*256*22/100;
+    int x, y, c;
     unsigned char *p = image->pixels;
     for (y = 0; y < n; ++y) {
         int py = y*16+8-d.centre, row = shine_row(&d,py);
         for (x = 0; x < n; ++x, p += 4) {
             int px = x*16+8-d.centre;
-            int disc = cover(inside(px,py,r)), shadow = 0, colour[3] = {0,0,0}, alpha;
+            int disc = cover(inside(px,py,r)), drop = 0, colour[4] = {0,0,0,0}, alpha;
             if (disc < 256) {
                 /* The nearest side of the image: the shadow ends there. */
                 int side = d.centre-(abs(px) > abs(py) ? abs(px) : abs(py)), room = d.centre-r;
-                shadow = 135*soft_cover(inside(px-shadow_x,py-shadow_y,r),shadow_soft)/256;
-                if (side < room) shadow = shadow*side/room;
+                drop = 135*soft_cover(inside(px-drop_x,py-drop_y,r),drop_soft)/256;
+                if (side < room) drop = drop*side/room;
             }
             if (disc) {
-                int on_face = cover(inside(px,py,face)), on_inner = cover(inside(px,py,bevel));
+                int on_plate = cover(inside(px,py,plate_r));
                 /* 0..256 down the gradients; 217/256 of it over the image. */
                 int bend = dock_clamp(128+(px+py)*181/256*217/(16*n),0,256);
                 int fall = dock_clamp(128+(px*88+py*241)/256*217/(16*n),0,256);
-                int recess = soft_cover(inside(px,py,face),inner_soft)-
-                    soft_cover(inside(px-inner_x,py-inner_y,face),inner_soft);
-                int white = shine_at(&d,row,px,py);
-                recess = recess > 0 ? recess*140/255 : 0;
-                for (c = 0; c < 3; ++c) {
-                    int ring = mix(mix(light[c],dark[c],bend),mix(dark[c],light[c],bend),on_inner);
-                    int plate = mix(mix(mix(high[c],low[c],fall),0,recess),255,white);
-                    colour[c] = mix(ring,plate,on_face);
+                int turned = bevel ? cover(inside(px,py,bevel)) : 0;
+                int recess = soft_cover(inside(px,py,plate_r),inner_soft)-
+                    soft_cover(inside(px-inner_x,py-inner_y,plate_r),inner_soft);
+                for (c = 0; c < 4; ++c) colour[c] = mix(face->plate[0][c],face->plate[1][c],fall);
+                if (recess > 0) lay(colour,0,recess*face->inner/255);
+                if (face->dome) lay(colour,255,soft_cover(inside(px+dome_x,py+dome_y,dome_r),dome_soft)*face->dome/255);
+                lay(colour,255,shine_at(&d,row,px,py));
+                for (c = 0; c < 4; ++c) {
+                    int from = face->rim[0][c], to = face->rim[1][c];
+                    colour[c] = mix(mix(mix(from,to,bend),mix(to,from,bend),turned),colour[c],on_plate);
+                }
+                if (disc == 256) for (c = 0; c < 3; ++c) {
+                    int step = dither[y&3][x&3]*255/colour[3];
+                    colour[c] += c == 1 ? step/2 : step;
+                    if (colour[c] > 255) colour[c] = 255;
                 }
             }
-            alpha = disc*255+(256-disc)*shadow;
-            for (c = 0; c < 3; ++c) p[c] = alpha ? (unsigned char)(colour[c]*disc*255/alpha) : 0;
+            alpha = disc*colour[3]+(256-disc)*drop;
+            for (c = 0; c < 3; ++c) p[c] = alpha ? (unsigned char)(colour[c]*disc*colour[3]/alpha) : 0;
             /* Only the disc is opaque, however dark the shadow at its edge. */
             alpha = (alpha+128)/256;
             p[3] = (unsigned char)(disc < 256 && alpha > 254 ? 254 : alpha);
             if (!p[3]) p[0] = p[1] = p[2] = 0;
         }
     }
-    chrome_ticks(&d);
-    /* Last, so the ticks' soft shadows are dithered too. */
-    for (p = image->pixels, y = 0; y < n; ++y) for (x = 0; x < n; ++x, p += 4)
-        if (p[3] == 255 && p[0] > ink[0]) for (c = 0; c < 3; ++c) {
-            int v = p[c]+(c == 1 ? dither[y&3][x&3]/2 : dither[y&3][x&3]);
-            p[c] = (unsigned char)(v > 255 ? 255 : v);
-        }
+    paint_marks(&d,face);
 }
 
-static void chrome_hands(DockImage *image, int art, int hour, int minute)
+void dock_clock_hands(const DockClockFace *face, DockImage *image, int art, int hour, int minute)
 {
     static const Stroke hour_hand = {0,118,15,230}, minute_hand = {0,169,11,230};
-    Dial d = chrome_dial(image,art);
-    chrome_hand(&d,&hour_hand,(hour%12)*60+minute,22,ink,ink_light);
-    chrome_hand(&d,&minute_hand,minute*12,30,ink,ink_light);
+    Dial d = make_dial(face,image,art);
+    paint_hand(&d,&hour_hand,(hour%12)*60+minute,22,face->hand);
+    paint_hand(&d,&minute_hand,minute*12,30,face->hand);
 }
 
-/* The ball over the hands' axis, lit from the top left. */
-static void chrome_ball(const Dial *d)
+/* The steel ball over the hands' axis, lit from the top left. */
+static void paint_ball(const Dial *d)
 {
     static const Stroke ball = {0,0,22,320};
-    int n = d->image->width, r = 22*d->radius/256, first, last, x, y, c;
+    int n = d->image->width, r = 22*d->radius/256, first, last, x, y;
     if (r < 20) r = 20;
-    chrome_shadow(d,&ball,0,20,120);
+    shadow(d,&ball,0,20,120);
     first = (d->centre-r-8)/16; last = (d->centre+r+8)/16;
     for (y = first; y <= last; ++y) for (x = first; x <= last; ++x) {
-        static const unsigned char dark[3] = {90,90,95};
-        unsigned char *p = d->image->pixels+((size_t)y*n+x)*4;
         int px = x*16+8-d->centre, py = y*16+8-d->centre, part = cover(inside(px,py,r));
         int fall = dock_clamp(128+(px+py)*66/r,0,256);
-        if (part) for (c = 0; c < 3; ++c) p[c] = (unsigned char)mix(p[c],mix(255,dark[c],fall),part);
+        unsigned char steel[3];
+        steel[0] = steel[1] = (unsigned char)mix(255,90,fall); steel[2] = (unsigned char)mix(255,95,fall);
+        if (part) dab(d->image->pixels+((size_t)y*n+x)*4,steel,part,0);
     }
 }
 
-static void chrome_second(DockImage *image, int art, int second)
+void dock_clock_second(const DockClockFace *face, DockImage *image, int art, int second)
 {
     static const Stroke second_hand = {-41,184,5,230};
-    Dial d = chrome_dial(image,art);
-    if (second >= 0) chrome_hand(&d,&second_hand,second*12,42,red,red_light);
-    chrome_ball(&d);
+    Dial d = make_dial(face,image,art);
+    if (second >= 0) paint_hand(&d,&second_hand,second*12,42,face->second);
+    paint_ball(&d);
 }
 
+/* Key, name, ring's two colours, plate's two, marks, hands, second hand;
+   ring width, bevel, kind of marks; inner shadow, dome, reflection. */
 const DockClockFace dock_clock_faces[] = {
-    {"chrome","Chrome",chrome_face,chrome_hands,chrome_second,0}
+    {"chrome","Chrome",{{255,255,255,255},{80,85,95,255}},{{255,255,252,255},{196,200,208,255}},
+        {30,32,38},{30,32,38},{215,45,40},38,1,DOCK_CLOCK_LINES,140,0,80},
+    {"lens","Glass Lens",{{225,228,235,200},{70,72,80,200}},{{80,84,96,170},{24,24,30,190}},
+        {230,233,240},{222,226,233},{255,159,10},18,0,DOCK_CLOCK_LINES,140,70,110},
+    {"brass","Brass",{{255,226,150,255},{110,74,26,255}},{{40,66,110,255},{8,16,36,255}},
+        {236,204,134},{226,194,128},{230,100,75},41,1,DOCK_CLOCK_DOTS,140,0,75},
+    {"black","Black",{{150,154,164,255},{12,12,14,255}},{{52,54,60,255},{6,6,8,255}},
+        {245,245,245},{235,235,238},{255,60,50},33,1,DOCK_CLOCK_LINES,140,0,65},
+    {"copper","Copper",{{255,196,160,255},{105,48,28,255}},{{250,240,224,255},{214,196,170,255}},
+        {92,46,28},{92,46,28},{30,120,110},38,1,DOCK_CLOCK_LINES,140,0,70},
+    {"racing","Racing Green",{{235,238,242,255},{70,76,84,255}},{{26,104,72,255},{4,40,30,255}},
+        {240,236,214},{240,236,214},{255,170,40},33,1,DOCK_CLOCK_DIGITS,140,0,75},
+    {"pocket","Pocket Watch",{{255,232,160,255},{125,88,30,255}},{{255,252,240,255},{232,222,196,255}},
+        {30,32,38},{28,44,100},{175,40,40},36,1,DOCK_CLOCK_ROMAN,140,0,65},
+    {"sport","Sport",{{255,120,100,255},{110,8,14,255}},{{48,50,58,255},{6,6,10,255}},
+        {245,245,245},{245,245,245},{255,214,30},38,1,DOCK_CLOCK_DIGITS,140,0,75},
+    {"frosted","Frosted Glass",{{255,255,255,210},{130,140,160,170}},{{255,255,255,125},{190,200,218,100}},
+        {30,32,38},{30,32,38},{225,50,45},20,0,DOCK_CLOCK_LINES,80,110,130},
+    {"forest","Forest Green",{{74,128,92,255},{10,38,24,255}},{{250,244,222,255},{226,216,180,255}},
+        {20,56,36},{20,56,36},{190,55,35},41,1,DOCK_CLOCK_DIGITS,140,0,55},
+    {"phosphor","Phosphor",{{130,136,146,255},{12,12,14,255}},{{20,38,28,255},{2,8,5,255}},
+        {110,255,150},{120,255,160},{235,245,240},33,1,DOCK_CLOCK_LINES,140,0,60}
 };
 const int dock_clock_face_count = (int)(sizeof(dock_clock_faces)/sizeof(*dock_clock_faces));
 
@@ -308,7 +472,7 @@ int dock_clock_cache_build(DockCache *out, const DockClockFace *face, const Dock
         size_t size = (size_t)n*n*4;
         im->width = im->height = n;
         if (!(im->pixels = malloc(3*size))) goto fail;
-        face->dial(im,dock_art_extent(s,n));
+        dock_clock_dial(face,im,dock_art_extent(s,n));
         memcpy(im->pixels+size,im->pixels,size);
         memcpy(im->pixels+2*size,im->pixels,size);
         if (!(out->runs[l] = dock_image_runs(im))) goto fail;
@@ -329,7 +493,7 @@ int dock_clock_cache_hands(DockCache *cache, const DockClockFace *face, const Do
     if (level < 0 || level >= cache->levels) return 0;
     dial = layer(cache,level,1); hands = layer(cache,level,2);
     memcpy(hands.pixels,dial.pixels,(size_t)dial.width*dial.height*4);
-    face->hands(&hands,dock_art_extent(s,hands.width),hour,minute);
+    dock_clock_hands(face,&hands,dock_art_extent(s,hands.width),hour,minute);
     return 1;
 }
 
@@ -340,10 +504,6 @@ int dock_clock_cache_show(DockCache *cache, const DockClockFace *face, const Doc
     if (level < 0 || level >= cache->levels) return 0;
     shown = &cache->image[level]; hands = layer(cache,level,2);
     memcpy(shown->pixels,hands.pixels,(size_t)hands.width*hands.height*4);
-    face->second(shown,dock_art_extent(s,shown->width),second);
-    if (face->glass) {
-        free(cache->runs[level]);
-        cache->runs[level] = dock_image_runs(shown);
-    }
+    dock_clock_second(face,shown,dock_art_extent(s,shown->width),second);
     return 1;
 }
