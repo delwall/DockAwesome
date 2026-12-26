@@ -37,6 +37,18 @@ static int level_size(const DockSettings *s, int level)
     return s->base_size + (s->max_size - s->base_size) * level / (s->levels - 1);
 }
 
+int dock_level_size(const DockSettings *s, int level)
+{
+    return level_size(s, level);
+}
+
+/* cache_build's w and h for square artwork at full fill. */
+int dock_art_extent(const DockSettings *s, int n)
+{
+    int extent = (n*(s->base_size-2*DOCK_ICON_INSET)+s->base_size/2)/s->base_size;
+    return extent < 1 ? 1 : extent;
+}
+
 /* Resting spacing is unchanged. Compact each enlarged pair by at most two
    pixels, using actual sizes so constrained layouts and animation agree. */
 static int pair_gap(const DockSettings *s, int left_size, int right_size)

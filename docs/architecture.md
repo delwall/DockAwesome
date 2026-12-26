@@ -20,6 +20,7 @@ Pointer -> layout -> renderer -> frame -> native window or PiP2
 | `dock_interaction.c` | Button pairs, drag state, and pin actions |
 | `dock_renderer.c` | Pixel backend selection, damage tracking, and damaged PiP conversion |
 | `dock_prefs.c` | JSON preferences |
+| `dock_clock.c` | The clock pin's faces: a table of dials drawn in integer math, and the layered cache that shows them |
 | `dock_sort.c` | Folder Stack orders: name, date modified, kind |
 | `dock_text.c` | Text rules without OS calls: window titles that name a document, Shell quoting, text detection |
 | `dock_profile.c` | Feature choice from probed capabilities, and why PiP cannot run |
@@ -29,6 +30,7 @@ Pointer -> layout -> renderer -> frame -> native window or PiP2
 | `amiga_surface_pip.c` | PiP backend: buffers and lease, live capture, coverage masks, conversion and present |
 | `amiga_input_handler.c` | The `input.device` handler, its hit snapshots and button queue |
 | `amiga_status.c` | Workbench status worker, window list, window actions and Shell targets |
+| `amiga_clock.c` | The clock pin: its face and time, and which cache levels show it |
 | `amiga_workbench.c` | `screennotify.library` client: release and reacquire the Workbench screen |
 | `amiga_ui.c` | Menus, labels, Settings, About, and Folder Stack |
 | `about_font.c` | Prerendered Vera Sans glyphs for About (generated) |
@@ -204,6 +206,41 @@ temporary default tool icon labeled with its task name. Clicking a running
 icon focuses its attributed window. The main task waits for input, messages,
 or timer signals.
 
+The clock is a pin of kind `PIN_CLOCK` with the reserved path "Clock"
+(`DOCK_CLOCK_PATH`), which is never treated as a file: a click launches
+nothing and the status worker is not asked about it. It is on while that
+pin exists. Its dials are the table `dock_clock_faces` in `dock_clock.c`,
+each a row of data: a key for the preferences, a name for Settings, colours,
+ring width, kind of marks, strength of its reflection, outline and picture.
+`inside_dial` gives the distance to an outline; frame, marks, support and
+shadow all follow from it. To add a face made of parts that exist, add a
+row; Settings, the preferences, the cache and the tests go through the table. Numerals are drawn from line
+segments, no font. `detail` fades each finer part in from a dial radius of
+its own, so ticks stand in for numerals on small icons and nothing pops up
+during a zoom.
+
+Each zoom level's allocation holds three images: the one shown
+(`DockCache.image`), the dial, and the dial with hour and minute hands.
+Freeing or swapping the cache carries all three. The cache budget counts the
+clock as one ordinary pin, so its other two images come on top of it (0.6 MB
+at the default size). The dial is drawn once, when
+the cache is built. `clock_tick` reads timer.device's time on the live timer
+and asks for a frame only when the minute (or, with the second hand, the
+second) has changed. `clock_show` brings a level to that time just before it
+is shown and restamps the cache so the renderer sees it. While the dock idles,
+`clock_prebuild` draws one more level's hour and minute hands per live tick,
+off screen, so a hover only adds the second hand and the cap. The terminal draws
+its digits in the hands' place and ignores seconds. `whole_terminal` lays
+them out on whole pixels for the rest and the full size, and `place_terminal`
+moves every edge evenly between those two. A cache swapped
+in by Settings has another stamp, so all its levels are drawn as they are
+shown. The input handler hit-tests these pixels while the main task rewrites
+them. It reads only whether alpha is 0, which the still dial alone decides.
+The dial's runs are built once: hands paint only opaque
+pixels and leave every alpha as it is. The dragged clock
+keeps the time it was picked up with. The state is static in
+`amiga_clock.c`, so `App` keeps its size and field offsets.
+
 As a `screennotify.library` Workbench client, the dock releases its windows,
 UI, PiP, and screen lock before Workbench resets and reopens afterwards.
 
@@ -260,6 +297,16 @@ reads as the path's default. 1.0 beta 5 skips both keys. 1.0 beta 6 reads
 and drops it at its next save; every path is kept (checked on the host
 with both tags' readers). Both follow the pin's `Item` through reorder, removal and
 `save_config`, and are matched by path, not by position.
+
+`"clock"` is the clock pin's place in the row (before that entry of
+`"paths"`; at or past the end: last) and is written only while the clock is
+on. In memory the clock is an entry of `paths`; in the file it never is, so
+1.0 skips the key and keeps every pin. `"clock_seconds": true` turns its
+second hand on, and `"clock_face"` holds the key of its dial (written with a
+clock pin, or when it is not the default; a name this build does not know
+reads as the default). A row that already has 32 paths drops the clock. Save in
+Settings first applies size, scale and position, then adds the clock last
+in the row or removes it.
 
 Every pinned drawer that is a directory and not a volume root is a Folder
 Stack: a click opens its box, and the pin moves and is removed like any

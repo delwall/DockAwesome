@@ -25,6 +25,8 @@ Use
   to make a click open the drawer as a window (Open Folder). A click on a
   pinned disk opens its window; right-click it and choose Show Stack to
   make it a Folder Stack too.
+  Settings can also put a clock in the dock: tick Clock, choose a Face and
+  add Second hand if you want one. It moves like any other pin.
   Programs with a window on screen get a dot under their pin, or a
   temporary icon while they run.
 

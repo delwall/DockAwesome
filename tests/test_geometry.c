@@ -706,8 +706,44 @@ static void test_menu_step(void)
     assert(!dock_menu_step(&w,0,-1,-1,1,1));
 }
 
+/* The Settings dialog opens wherever version 1.0's four rows did, with the
+   clock's rows wherever they fit, and looks the same where there is room. */
+static void test_dialog_rows(void)
+{
+    DockDialogRows r;
+    int line, room;
+    assert(dock_dialog_rows(8,600,1,&r) && r.row == 18 && r.gap == 6 && r.margin == 12 && r.clock && r.height == 168);
+    /* 640x200 with an 11 px font: the bars leave about 168 rows. */
+    assert(dock_dialog_rows(11,168,1,&r) && r.clock && r.height <= 168);
+    for (line = 8; line <= 40; ++line) for (room = 60; room <= 400; ++room) {
+        int row = line+8 > 18 ? line+8 : 18, before = 4*row+48, opens = dock_dialog_rows(line,room,1,&r);
+        assert(opens || room < before);
+        if (opens) assert(r.height <= room && r.row >= line+4 && r.row >= 11 && (r.clock || room < 6*(line+4)+20));
+        if (room >= 6*row+60) assert(r.row == row && r.gap == 6 && r.margin == 12 && r.clock);
+        /* Too wide for the clock: as before. */
+        assert(dock_dialog_rows(line,room,0,&r) == (room >= before));
+        if (room >= before) assert(!r.clock && r.height == before);
+    }
+}
+
+/* Clock on and off again gives back the Size; a full row refuses it. */
+static void test_clock_draft_size(void)
+{
+    int size = dock_clock_draft_size(1,48,48,40);
+    assert(size == 40 && dock_clock_draft_size(0,size,48,52) == 48);
+    /* Fewer fit by now (another edge or Scale), or the slider moved since. */
+    assert(dock_clock_draft_size(0,size,48,44) == 44);
+    assert(dock_clock_draft_size(0,30,30,52) == 30);
+    assert(dock_clock_draft_size(1,36,36,60) == 36);
+    assert(dock_clock_draft_size(1,36,36,DOCK_MIN_ICON_SIZE) == DOCK_MIN_ICON_SIZE);
+    assert(!dock_clock_draft_size(1,36,36,0));
+    assert(dock_clock_draft_size(0,36,36,0) == DOCK_MIN_ICON_SIZE);
+}
+
 int main(void)
 {
+    test_dialog_rows();
+    test_clock_draft_size();
     test_layout_and_baseline();
     test_interaction();
     test_panel_rect();

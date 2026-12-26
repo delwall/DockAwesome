@@ -21,6 +21,17 @@ dragging, context menus and Settings on each edge. Check the glass while
 moving a Workbench window behind it. Check the corners on the physical
 display because screenshots of the native screen can omit PiP.
 
+The clock tests check the sine table and, for every face, that the disc is
+exactly centred at every box size, known colours of ring and plate, the
+numerals, that no time changes which pixels are transparent, that a redrawn
+level equals a fresh one, and that a dock drawn with the dial's runs equals
+one drawn by scanning the pixels; also that gradients show no bands after
+truncation to RGB565. `--pip-dump` writes the 24-bit canvas: truncate it to
+565 before judging gradients. To look at the faces, write a contact sheet
+(all of them from 36 to 128 px, on a dark and a light ground): `DOCK_CLOCK_SHEET=sheet.ppm build/test_clock`. With the clock on,
+`--profile` prints `Clock: renders=N avg_us=A max_us=M seconds=0|1`, the number of level
+redraws and their cost.
+
 The core tests compare render checksums of 384 scenarios against values
 generated with the full-frame renderer, and replay 20,400 random frames
 (pointer walks and jumps, pressed and centered plates, item counts, dots

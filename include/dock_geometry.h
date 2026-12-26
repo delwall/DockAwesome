@@ -13,6 +13,17 @@ typedef struct { int left, top, right, bottom; } DockRect;
 
 enum { DOCK_DESKTOP_GAP = 3 };
 
+/* The rows of the Settings dialog, for a font line of line pixels and room
+   pixels of inner height: the normal spacing if it fits, else a tight one,
+   else the normal one without the clock's two rows (also when clock_fits
+   says that they are too wide). 0: not even that fits. */
+typedef struct { int row, gap, margin, clock, height; } DockDialogRows;
+int dock_dialog_rows(int line, int room, int clock_fits, DockDialogRows *out);
+/* The Size a Settings draft gets when its clock is turned on or off: as
+   shown (size) but no larger than fits (fit; below the least size: nothing
+   does); turned off, again the Size asked for. 0: no room for the clock. */
+int dock_clock_draft_size(int on, int size, int asked, int fit);
+
 int dock_panel_thickness(const DockSettings *settings);
 void dock_panel_cross_bounds(const DockSettings *settings, int extent, int *inner, int *outer);
 

@@ -12,6 +12,8 @@ typedef struct DockUI DockUI;
 /* edge uses DOCK_EDGE_* from dock_geometry.h. UI edits remain a draft. */
 typedef struct {
     int size, scale_percent, edge;
+    int clock, clock_seconds; /* the clock pin, and its second hand */
+    int clock_face;           /* its dial, an index of dock_clock_faces */
 } DockUIPrefs;
 enum {
     DOCK_UI_NONE, DOCK_UI_SETTINGS, DOCK_UI_ABOUT, DOCK_UI_QUIT,
@@ -22,7 +24,8 @@ enum {
     DOCK_UI_SORT_NAME, DOCK_UI_SORT_DATE, DOCK_UI_SORT_KIND,
     /* A Folder Stack's menu: what its left click does; minus
        DOCK_UI_CLICK_STACK a DockClick. */
-    DOCK_UI_CLICK_STACK, DOCK_UI_CLICK_FOLDER
+    DOCK_UI_CLICK_STACK, DOCK_UI_CLICK_FOLDER,
+    DOCK_UI_NO_CLOCK /* Settings: no room for the clock just checked */
 };
 typedef struct {
     int type;
@@ -40,7 +43,8 @@ DockUI *dock_ui_create(struct Screen *screen, int window_shapes, int glass, int 
 void dock_ui_set_converters(DockUI *ui, DockConvertRGB24 encode, DockConvertRGB565 decode,
     DockConvertRGB565 encode565, DockMixHalf mix_half);
 /* Returns the largest Size the dock can show for a draft (its edge and
-   scale). Settings never offer a larger Size. */
+   scale), 0 when not even the least fits. Settings never offer a larger
+   Size. */
 typedef int (*DockUIFit)(void *context, const DockUIPrefs *draft);
 /* Shows work in progress in the open dialog: a busy pointer and the status
    as its title. NULL restores the normal pointer and title. */
