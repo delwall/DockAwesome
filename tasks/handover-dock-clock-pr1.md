@@ -46,8 +46,13 @@ expected colours in `tests/test_clock.c`. Never change a key once released.
   an idle dock has them: it has no live timer.
 - `clock_prebuild` draws the hour and minute layer of one level per idle
   live tick; the second hand and the ball are drawn when a level is shown.
+- 4.6, the sweep's limit of 1.0 + 3%, is missed by the two glass faces and
+  with the second hand (table above). For the owner to accept or refuse.
 - 4.4, the impeccable pass, was not run again for the faces: the owner chose
   each from a picture, and each was compared with it side by side instead.
+- Tests: the mirror check of the disc (T3) covers the nine opaque faces, the
+  dither test (T9) Chrome only, without E8's mean. The glass faces share the
+  painter; their dither was judged on the hardware dumps.
 - Numerals are larger than the sketches' at dock sizes, and ticks replace
   them under a radius of 23 px (F4): at the sketches' size they were 4 px
   high in a dock at its default size.
@@ -60,7 +65,7 @@ expected colours in `tests/test_clock.c`. Never change a key once released.
   The grep of 4.1 prints nothing. dock_compose.c, dock_renderer.c and
   amiga_input_handler.c are untouched.
 - Going back to 1.0 (4.3): v1.0's reader keeps every pin, in order.
-- Hardware (4.5, E9, F7) on ApolloOS: pass. The gestures were checked on
+- Hardware (4.5, E9 without the sweep, F7) on ApolloOS: pass. The gestures were checked on
   build 604 and are unchanged; every face was started, dumped and chosen in
   Settings on build 607. No bands in the dumps truncated to RGB565.
 - Drawing a face takes 0.6 to 0.7 s at start or Save at the default size.

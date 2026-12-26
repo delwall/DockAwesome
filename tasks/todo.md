@@ -6006,7 +6006,7 @@ Plan: tasks/plan-dock-clock.md, section 11 (F1-F7).
       in dock_clock.c.
 - [x] Opus (three P2 fixed, second round clean), Codex (nothing new).
 - [x] Hardware: every face, banding, sweep.
-- [ ] Fable; handover; one push.
+- [x] Fable (no blocking finding; document errors fixed); handover; push.
 - [ ] Owner: accept the faces on the monitor, and the speed.
 
 Every face was compared with its sketch side by side at 160, 96, 68, 52 and
@@ -6025,7 +6025,7 @@ Drawing time on the 68080, sizes 32 to 68, 33 levels: a face 614 (Brass) to
 715 ms (Glass Lens); hour and minute hands 1.05-1.19 ms a level, second hand
 and ball 0.84-0.95 ms. The two glass faces are the slowest.
 
-Sweep, build 607, ApolloOS R9.5, 1280x720x16, size 36, `--bench-sweep 8
+Sweep, build 607, the Vampire, ApolloOS R9.5, 1280x720x16, size 36, `--bench-sweep 8
 --profile`, render_us_avg, 24 runs interleaved, no stalled frame:
 
 | | runs | average | against clock off | against 1.0 |
@@ -6041,11 +6041,11 @@ Sweep, build 607, ApolloOS R9.5, 1280x720x16, size 36, `--bench-sweep 8
 
 - The limit of 4.6 (1.0 + 3%): met with Chrome; missed by a little with the
   glass faces, and with the second hand on any face. The worst is 0.54 ms of
-  a 20 ms field. The other opaque faces draw at Chrome's speed (table above
-  the sweep) and were not swept.
+  a 20 ms field. The other opaque faces were not swept; that they
+  are as fast as Chrome is inferred from the drawing times above.
 - In the day's first session 1.0 averaged 7547, and Chrome met the limit
   with the second hand too. 1.0's figure moves between sessions; this one,
-  close to the day before's (6509, 6529), is the one to go by.
+  close to the day before's (6509 and 6529), is the one to go by.
 
 Checks on build 607:
 - Every face started from the file, one composed dump each with the pointer
@@ -6057,3 +6057,11 @@ Checks on build 607:
   face kept). frames=226 compose_mismatch=0 convert_mismatch=0.
 Not run: no memory for a new face; the busy text was not seen, only its
 code read; the cases listed for build 602.
+
+Build 607 is installed and running on the owner's own preferences, not
+edited: clock at slot 6, Chrome, no second hand, as the owner had left them
+since build 604's installation. RAM: is clean.
+
+Fable's code notes, kept: a Save that changes Size and unchecks Clock still
+draws a clock it then discards (0.7 s; D7's deviation). A colour's alpha in
+the table must be at least 1; the header now says so.

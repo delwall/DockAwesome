@@ -15,7 +15,7 @@ enum { DOCK_CLOCK_LINES, DOCK_CLOCK_DOTS, DOCK_CLOCK_DIGITS, DOCK_CLOCK_ROMAN };
 typedef struct {
     const char *key;            /* in the preferences: never change it; at most 31 characters */
     const char *name;           /* in Settings */
-    unsigned char rim[2][4];    /* RGBA, up left and down right */
+    unsigned char rim[2][4];    /* RGBA, up left and down right; every alpha at least 1 */
     unsigned char plate[2][4];  /* RGBA, top and bottom */
     unsigned char mark[3], hand[3], second[3];
     unsigned char ring;         /* its width, 1/256 of the radius */
