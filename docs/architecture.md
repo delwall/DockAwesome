@@ -217,7 +217,9 @@ preferences, the cache and the tests go through the table.
 
 Each zoom level's allocation holds three images: the one shown
 (`DockCache.image`), the dial, and the dial with hour and minute hands.
-Freeing or swapping the cache carries all three. The dial is drawn once, when
+Freeing or swapping the cache carries all three. The cache budget counts the
+clock as one ordinary pin, so its other two images come on top of it (0.6 MB
+at the default size). The dial is drawn once, when
 the cache is built. `clock_tick` reads timer.device's time on the live timer
 and asks for a frame only when the minute (or, with the second hand, the
 second) has changed. `clock_show` brings a level to that time just before it

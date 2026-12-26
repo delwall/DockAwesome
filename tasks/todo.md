@@ -5925,10 +5925,18 @@ Plan: tasks/plan-dock-clock.md, section 10 (E1-E9).
 - [x] make host-test, host-sanitize, amiga (no warnings); no 64-bit or float
       in dock_clock.c.
 - [x] 1.0's reader keeps every pin with "clock_face" in the file.
-- [ ] Opus, Codex.
+- [x] Opus (clean), Codex (one fix).
 - [ ] Hardware checks, banding, sweep: need a rebooted Amiga.
 - [ ] Fable; documents; handover; push.
 
 The dial was compared with the sketch side by side at 160, 96, 68, 52, 48,
 36 and 32 px on two grounds, plain and truncated to RGB565: no bands. The
 band test fails with the dither taken out, as it should.
+
+Opus on the faces: clean.
+Codex: P3 build_runs formed a pointer past its buffer: fixed. P2 the clock's
+two extra images are outside the cache budget: by design (E3), now stated in
+docs/architecture.md; the budget is a quarter of the free memory, they are
+0.6 MB at the default size. P2 Settings does not open on a 640x200 screen
+with a 13 px font: kept, no tested system comes near it. Two repeats (two
+writes in one Save, a relative path "Clock"): answered above.
