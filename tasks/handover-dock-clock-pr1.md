@@ -4,7 +4,7 @@ FINAL PR - no further kickoff.
 
 ## Open for the owner
 
-Accept the look of the eight faces on the monitor, and the speed. The PR
+Accept the look of the ten faces on the monitor, and the speed. The PR
 stays a draft until then.
 
 Zoom sweep, build 607, average frame, 24 interleaved runs, no stall:
@@ -17,18 +17,20 @@ Zoom sweep, build 607, average frame, 24 interleaved runs, no stall:
 | Chrome, second hand | 7047 | +4.7% |
 
 The plan's limit is 1.0 + 3%: met with Chrome, missed with
-the second hand, by 0.11 ms of a 20 ms field. Not swept again after the
-removals (F8, F9): the faces left draw the same bytes.
+the second hand, by 0.11 ms of a 20 ms field. That was with the thin
+hands of build 607. F10 made the hands thicker: a new minute now costs 3 to 4
+ms a level at the default size (1.1 before) and 16 to 21 ms at 72-144 px.
+The sweep was not repeated for the new hands.
 
 ## Implemented
 
 D1-D15, the addendum E1-E9 (plan section 10: selectable faces, layers) and
-the addendum F1-F9 (section 11: faces as data, one painter). The
+the addendum F1-F10 (section 11: faces as data, one painter). The
 smoked glass dial of D4 is gone. D16 was not built, as planned.
 
-Faces: Chrome (default), Brass, Black, Copper, Pocket Watch, Sport,
-Forest Green, Phosphor. Frosted Glass (F8), Glass Lens and Racing Green (F9)
-were removed at the owner's wish; their keys read as Chrome. To add one of
+Faces: Chrome (default), Brass, Black, Pocket Watch, Sport, Forest Green,
+Phosphor, Boing, Matrix Amber, Matrix Neon. Frosted Glass (F8), Glass Lens
+and Racing Green (F9) and Copper (F10) were removed at the owner's wish; their keys read as Chrome. To add one of
 this family: one row in `dock_clock_faces` (`src/dock_clock.c`), and its
 expected colours in `tests/test_clock.c`. Never change a key once released.
 
@@ -45,7 +47,7 @@ expected colours in `tests/test_clock.c`. Never change a key once released.
 - `bench_sweep` calls `clock_tick` and starts with the levels prebuilt, as
   an idle dock has them: it has no live timer.
 - `clock_prebuild` draws the hour and minute layer of one level per idle
-  live tick; the second hand and the ball are drawn when a level is shown.
+  live tick; the second hand and the cap are drawn when a level is shown.
 - 4.6, the sweep's limit of 1.0 + 3%, is missed with the second
   hand (table above). For the owner to accept or refuse.
 - 4.4, the impeccable pass, was not run again for the faces: the owner chose
@@ -53,8 +55,7 @@ expected colours in `tests/test_clock.c`. Never change a key once released.
 - Tests: the mirror check of the disc (T3) covers every face, the
   dither test (T9) Chrome only, without E8's mean.
 - Numerals are larger than the sketches' at dock sizes, and ticks replace
-  them under a radius of 23 px (F4): at the sketches' size they were 4 px
-  high in a dock at its default size.
+  them on small icons: at the sketches' size they were 4 px high.
 - A clock's two extra image layers per level (0.6 MB at the default size)
   are outside the cache budget, which counts it as one ordinary pin.
 
@@ -70,7 +71,7 @@ expected colours in `tests/test_clock.c`. Never change a key once released.
 - Drawing a face takes 0.6 to 0.7 s at start or Save at the default size.
 - Commands and numbers: tasks/todo.md, "Dock clock" (the first dial),
   "Clock faces", "Eleven clock faces", "Frosted Glass removed" and
-  "Glass Lens and Racing Green removed".
+  "Glass Lens and Racing Green removed" and "Boing, two LED matrix faces...".
 
 ## Reviews
 
@@ -90,9 +91,8 @@ only the owner can see PiP.
 
 ## On the Amiga (ApolloOS)
 
-Build 610 is installed but has not been started: the owner was looking at a
-test dock in RAM:. Its Face list, look and start on the Amiga are not
-checked. After the next boot delete the files
+Build 613 is installed and running on the owner's preferences: clock on,
+Boing, no second hand. After the next boot delete the files
 `SYS:WBStartup/Disabled/DockAwesome-locked-delete*` (builds 602-608).
 
 ## Delivery

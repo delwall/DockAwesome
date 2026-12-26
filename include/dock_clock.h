@@ -5,12 +5,17 @@
 
 /* The clock pin's dials. No OS calls and only 32-bit integer math. */
 
-enum { DOCK_CLOCK_LINES, DOCK_CLOCK_DOTS, DOCK_CLOCK_DIGITS, DOCK_CLOCK_ROMAN };
+enum { DOCK_CLOCK_LINES, DOCK_CLOCK_DOTS, DOCK_CLOCK_DIGITS, DOCK_CLOCK_ROMAN, DOCK_CLOCK_BALL,
+    DOCK_CLOCK_MATRIX };
 
 /* One dial, all of it data: a ring round a recessed plate under glass, with
    marks, two hands, a second hand and a ball over their axis. A new one is
    an entry in dock_clock_faces; preferences, Settings, the cache and the
-   painter go through the table. */
+   painter go through the table. DOCK_CLOCK_BALL is another dial: a
+   checkered ball in the plate's two colours, no ring and no marks, flat
+   hands outlined in the mark's colour. DOCK_CLOCK_MATRIX is a square panel
+   of LEDs that shows 24-hour digits: rim is its frame, top and bottom, mark
+   the hours' colour and hand the minutes'; it has no second hand. */
 typedef struct {
     const char *key;            /* in the preferences: never change it; at most 31 characters */
     const char *name;           /* in Settings */

@@ -5,8 +5,8 @@
 #include "amiga_app.h"
 #include "dock_clock.h"
 
-/* Times are keys: minute of the twelve hours * 64, plus 1+second with the
-   second hand. -1: none (the bare dial). Static here, so App keeps its
+/* Times are keys: minute of the day * 64, plus 1+second with a second
+   hand (the matrix faces have none). -1: none (the bare dial). Static here, so App keeps its
    size. */
 typedef struct {
     unsigned long stamp;         /* the pin's cache stamp after the last redraw */
@@ -31,7 +31,7 @@ static int read_time(void)
 {
     struct timeval now;
     GetSysTime(&now);
-    return (int)(now.tv_secs%43200/60)*64+(state.seconds ? 1+(int)(now.tv_secs%60) : 0);
+    return (int)(now.tv_secs%86400/60)*64+(state.seconds && face()->marks != DOCK_CLOCK_MATRIX ? 1+(int)(now.tv_secs%60) : 0);
 }
 
 int clock_build(DockCache *cache, const DockSettings *settings, int choice)

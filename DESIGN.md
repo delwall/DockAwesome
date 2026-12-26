@@ -51,17 +51,23 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   and label, the title, the page count and the empty/error notice. File
   names under the icons keep the menu text colour; the buttons' disc keeps
   its faint tint of the menu text.
-- The clock's faces are one family: a ring lit from the top left, a recessed
-  plate, marks and hands with a thin highlight, a steel ball over the axis,
-  soft shadows and a faint reflection of glass. They differ in colour, ring
-  width and marks (ticks, dots, 12 3 6 9 or XII III VI IX). The second hand
-  is each dial's one accent. The centre is the exact centre of the icon box;
-  only the drop shadow falls down and to the right.
-- The faces: **Chrome** (default), **Brass**, **Black**, **Copper**,
-  **Pocket Watch**, **Sport**, **Forest Green**, **Phosphor**. All are
-  opaque and copied like artwork.
-- Numerals are never smaller than about 6 px; on icons under about 50 to
-  60 px (by Size) ticks stand in for them. Gradients are dithered for the overlay's RGB565.
+- The clock's hands come first: at every size they are long, thick, of the
+  strongest contrast to their dial, and clearly on top. A rim, dark round
+  light hands and light round dark ones, parts them from what is behind. The
+  minute hand reaches the plate's edge, the hour hand under three quarters
+  of that. The second hand and the cap are each dial's one accent.
+- Detail grows with the icon and fades in, only where it can be seen. At
+  rest: hands and four bold marks. From about 50 px: the other hours,
+  numerals, a line along the hands, a stronger checker, unlit diodes. From
+  about 90 px: minute dots.
+- The faces with a lit ring and a recessed plate: **Chrome** (default),
+  **Brass**, **Black**, **Pocket Watch**, **Sport**, **Forest Green**,
+  **Phosphor**. **Boing** is a red and white checkered ball, toned down and
+  shaded from the top left so that its white hands are the brightest thing.
+  **Matrix Amber** and **Matrix Neon** are square panels of LEDs: 5 by 7
+  digits, hours over minutes, 24 hours, no seconds.
+- All are opaque and centred exactly in the icon box; only the drop shadow
+  falls down and to the right. Gradients are dithered for the overlay's RGB565.
 - Keep **Size**, **Scale**, position, **Clock**, **Second hand** and **Face**
   in a compact native window: the clock's two as GadTools check boxes on one
   row, its face as a cycle gadget below. **Second hand** and **Face** are

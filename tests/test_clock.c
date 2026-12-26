@@ -6,9 +6,6 @@
 #include <string.h>
 
 static const DockClockFace *const chrome = &dock_clock_faces[0];
-static const unsigned char body[4] = {30,32,38,255}, highlight[4] = {100,102,108,255};
-static const unsigned char accent[4] = {215,45,40,255};
-
 static int art_of(int box)
 {
     DockSettings s = dock_settings_default();
@@ -32,16 +29,6 @@ static DockImage draw(const DockClockFace *face, int box, int hour, int minute, 
 static const unsigned char *at(const DockImage *im, int x, int y)
 {
     return im->pixels+((size_t)y*im->width+x)*4;
-}
-
-static void expect(const DockImage *im, int x, int y, const unsigned char *colour)
-{
-    const unsigned char *p = at(im,x,y);
-    if (memcmp(p,colour,4)) {
-        fprintf(stderr,"%d px dial, pixel %d,%d: %d,%d,%d,%d, expected %d,%d,%d,%d\n",im->width,x,y,
-            p[0],p[1],p[2],p[3],colour[0],colour[1],colour[2],colour[3]);
-        assert(0);
-    }
 }
 
 /* T1 */
@@ -109,8 +96,10 @@ static void test_dial(void)
             assert(full == (at(&im,last-x,y)[3] == 255) && full == (at(&im,x,last-y)[3] == 255) &&
                 full == (at(&im,y,x)[3] == 255));
         }
-        /* pi*0.43^2 = 0.58 of the box, less the antialiased edge. */
-        assert(opaque > n*n/2 && opaque < n*n*3/5);
+        /* pi*0.43^2 = 0.58 of the box, less the antialiased edge; a panel
+           is 0.82^2 = 0.67. */
+        if (face->marks == DOCK_CLOCK_MATRIX) assert(opaque > n*n*11/20 && opaque < n*n*7/10);
+        else assert(opaque > n*n/2 && opaque < n*n*3/5);
         /* The shadow falls down and fades out inside the box. */
         assert(at(&im,n/2,last-1)[3] >= at(&im,n/2,1)[3] && at(&im,n/2,last)[3] < 24);
         free(im.pixels);
@@ -125,7 +114,6 @@ static void test_colours(void)
         {{230,230,232,255},{107,111,119,255},{216,218,222,255},{235,238,238,255}},
         {{234,204,132,255},{132,97,45,255},{19,32,60,255},{64,80,110,255}},
         {{129,132,141,255},{34,35,38,255},{20,21,24,255},{45,46,50,255}},
-        {{233,175,141,255},{128,71,48,255},{226,211,187,255},{239,227,210,255}},
         {{236,211,141,255},{145,110,50,255},{240,231,210,255},{247,242,226,255}},
         {{234,104,88,255},{132,25,27,255},{19,20,26,255},{64,64,70,255}},
         {{65,115,82,255},{20,52,34,255},{234,224,194,255},{242,236,212,255}},
@@ -133,8 +121,10 @@ static void test_colours(void)
     };
     static const unsigned char spot[4][2] = {{40,40},{151,151},{125,125},{100,62}};
     int f, i, c;
-    assert((int)(sizeof(want)/sizeof(*want)) == dock_clock_face_count);
-    for (f = 0; f < dock_clock_face_count; ++f) {
+    /* The ball and the matrixes, last, have their own tests below. */
+    const int rings = (int)(sizeof(want)/sizeof(*want));
+    assert(rings == dock_clock_face_count-3 && dock_clock_faces[rings].marks == DOCK_CLOCK_BALL);
+    for (f = 0; f < rings; ++f) {
         DockImage im = draw(&dock_clock_faces[f],192,-1,0,-1);
         for (i = 0; i < 4; ++i) {
             const unsigned char *p = at(&im,spot[i][0],spot[i][1]);
@@ -146,6 +136,62 @@ static void test_colours(void)
         }
         if (dock_clock_faces[f].marks == DOCK_CLOCK_LINES || dock_clock_faces[f].marks == DOCK_CLOCK_DOTS)
             assert(!memcmp(at(&im,152,96),dock_clock_faces[f].mark,3) && at(&im,152,96)[3] == 255);
+        free(im.pixels);
+    }
+}
+
+/* T13: the ball is lit from the top left and stays well under the white
+   hands; its checks are red and grey. */
+static void test_ball(void)
+{
+    DockImage im = draw(&dock_clock_faces[dock_clock_face_index("boing")],192,-1,0,-1);
+    const unsigned char *lit = at(&im,60,120), *dark = at(&im,140,90), *red = at(&im,105,62), *low = at(&im,110,150);
+    int i, c;
+    for (c = 0; c < 3; ++c) assert(lit[c] > dark[c]+15);
+    assert(abs(lit[0]-lit[1]) < 20 && abs(dark[0]-dark[1]) < 20);
+    assert(red[0] > red[1]+50 && low[0] > low[1]+20 && red[0] > low[0]+30);
+    for (i = 0; i < 192*192; ++i) if (im.pixels[i*4+3] == 255) assert(im.pixels[i*4+1] < 215);
+    free(im.pixels);
+}
+
+static int same(const DockImage *a, const DockImage *b)
+{
+    return !memcmp(a->pixels,b->pixels,(size_t)a->width*a->height*4);
+}
+
+/* T14: the matrix shows the day's 24 hours in ten different digits, ignores
+   seconds, and its dots, hours over minutes, are in their colours. */
+static void test_matrix(void)
+{
+    static const int boxes[] = {36,68,192};
+    const DockClockFace *neon = &dock_clock_faces[dock_clock_face_index("matrix-neon")];
+    size_t b;
+    int i, j;
+    assert(neon->marks == DOCK_CLOCK_MATRIX);
+    for (b = 0; b < sizeof(boxes)/sizeof(*boxes); ++b) {
+        DockImage digit[10], one = draw(neon,boxes[b],1,0,-1), afternoon = draw(neon,boxes[b],13,0,-1);
+        for (i = 0; i < 10; ++i) {
+            digit[i] = draw(neon,boxes[b],0,i,i);
+            for (j = 0; j < i; ++j) assert(!same(&digit[i],&digit[j]));
+        }
+        assert(!same(&one,&afternoon) && !same(&one,&digit[0]));
+        free(afternoon.pixels);
+        afternoon = draw(neon,boxes[b],1,0,30);
+        assert(same(&one,&afternoon));
+        free(one.pixels); free(afternoon.pixels);
+        for (i = 0; i < 10; ++i) free(digit[i].pixels);
+    }
+    {
+        DockImage im = draw(neon,192,8,8,-1);
+        int x, y, hours = 0, minutes = 0;
+        for (y = 0; y < 192; ++y) for (x = 0; x < 192; ++x) {
+            const unsigned char *p = at(&im,x,y);
+            int blue = abs(p[0]-neon->mark[0])+abs(p[1]-neon->mark[1])+abs(p[2]-neon->mark[2]) < 12;
+            int pink = abs(p[0]-neon->hand[0])+abs(p[1]-neon->hand[1])+abs(p[2]-neon->hand[2]) < 12;
+            assert(!(blue && y >= 96) && !(pink && y < 96));
+            hours += blue; minutes += pink;
+        }
+        assert(hours > 500 && minutes > 500);
         free(im.pixels);
     }
 }
@@ -226,17 +272,30 @@ static void test_runs(void)
     }
 }
 
-/* T4: at 192 px the hour hand is 4.8 px and the second hand 1.5 px to
-   each side; below the centre there is no reflection. */
+/* T4: on every dial with hands the minute hand reaches nine tenths of the
+   plate, the hour hand not, and both have their exact colour beside the line
+   along them and the cap. The rim parts them from the plate. */
 static void test_hands(void)
 {
-    DockImage im = draw(chrome,192,6,0,-1);
-    expect(&im,93,96+20,body);
-    expect(&im,97,96+20,highlight);
-    free(im.pixels);
-    im = draw(chrome,192,6,0,15);
-    expect(&im,96+40,96,accent);
-    free(im.pixels);
+    int f;
+    for (f = 0; f < dock_clock_face_count; ++f) {
+        const DockClockFace *face = &dock_clock_faces[f];
+        int plate = (256-face->ring)*82/256, light = face->hand[1] > 128, x, c, inner = 0, outer = 0;
+        DockImage im;
+        if (face->marks == DOCK_CLOCK_MATRIX) continue;
+        im = draw(face,192,9,30,-1); /* the minute hand down */
+        for (x = 91; x < 102; ++x) {
+            inner += !memcmp(at(&im,x,96+plate/2),face->hand,3);
+            outer += !memcmp(at(&im,x,96+plate*86/100),face->hand,3);
+        }
+        assert(inner >= 5 && outer >= 5);
+        for (c = 0; c < 3; ++c) assert(light ? at(&im,85,96+plate/2)[c] < 60 : at(&im,85,96+plate/2)[c] > 200);
+        free(im.pixels);
+        im = draw(face,192,6,0,15);
+        for (x = 91; x < 102; ++x) assert(memcmp(at(&im,x,96+plate*78/100),face->hand,3));
+        for (c = 0; c < 3; ++c) assert(abs(at(&im,96+plate*85/100,96)[c]-face->second[c]) < 40);
+        free(im.pixels);
+    }
 }
 
 /* Hands leave the support and the opaque pixels alone. */
@@ -312,7 +371,7 @@ static void test_cache(void)
             expect_level(&cache,l,face,10,9,-1);
             assert(dock_clock_cache_hands(&cache,face,&s,l,16,41));
             assert(dock_clock_cache_show(&cache,face,&s,l,-1));
-            expect_level(&cache,l,face,4,41,-1);
+            expect_level(&cache,l,face,16,41,-1);
         }
         assert(!dock_clock_cache_hands(&cache,face,&s,-1,1,2) && !dock_clock_cache_show(&cache,face,&s,-1,2));
         assert(!dock_clock_cache_hands(&cache,face,&s,s.levels,1,2) && !dock_clock_cache_show(&cache,face,&s,s.levels,2));
@@ -398,6 +457,8 @@ int main(void)
     test_geometry();
     test_dial();
     test_colours();
+    test_ball();
+    test_matrix();
     test_numerals();
     test_runs();
     test_hands();

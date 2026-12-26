@@ -7,8 +7,11 @@ Changes since 1.0. Checked so far on ApolloOS only.
 **Clock**
 - An analog clock can sit in the dock. Turn it on with **Settings** >
   **Clock**; **Second hand** adds one. Both are off until you turn them on.
-- **Face** chooses between eight dials: Chrome, Brass, Black, Copper,
-  Pocket Watch, Sport, Forest Green and Phosphor.
+- **Face** chooses between ten dials: Chrome, Brass, Black, Pocket
+  Watch, Sport, Forest Green, Phosphor, Boing (a checkered ball), Matrix
+  Amber and Matrix Neon (24-hour LED digits; they show no seconds).
+- A dial is plain at rest and gains marks, numerals and texture as the
+  icon grows.
 - It is a pin like any other: drag it along the dock, or out to
   **Remove** to turn it off. A click on it opens nothing.
 - DockAwesome 1.0 can read the new preferences and keeps every pin; it does

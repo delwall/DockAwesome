@@ -6095,3 +6095,31 @@ Plan: F9. The owner's wish; eight faces remain.
       sweep, as asked.
 - [x] Build 610 installed, not started: the owner's test dock was running.
 - [ ] Start 610: Face steps through eight names, look, the owner's preferences.
+
+## Boing, two LED matrix faces, Copper removed, readable hands (branch dock-clock, 2026-12-26)
+
+Plan: F10. The owner's wishes, in one push.
+
+- [x] Boing, Matrix Amber, Matrix Neon; Copper out ("copper" reads as Chrome).
+- [x] One hand painter for every analogue face; detail by level (`detail`).
+- [x] Every face looked at on one sheet at 36, 68 and 128 px.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round, no
+      full sweep, as asked.
+- [x] Build 613 installed and started; Boing chosen and saved in Settings.
+- [ ] The owner looks at the faces on the monitor.
+
+On the 68080, 33 levels: ms to draw a face, us for a level's new minute.
+
+| | 32-64 px | minute | 72-144 px | minute |
+| --- | --- | --- | --- | --- |
+| Chrome | 574 | 3090 | 3068 | 15772 |
+| Sport | 637 | 3098 | 3427 | 15765 |
+| Boing | 809 | 3363 | 4195 | 17310 |
+| Matrix Amber | 542 | 4371 | 2818 | 20568 |
+
+- A minute was 1.05-1.19 ms a level at the default size with the old thin
+  hands. It is paid once a minute, while the dock idles or in the frame that
+  first shows a level.
+- Short sweep on build 611, so with Boing's first thin hands, three
+  interleaved runs, no second hand: Chrome 6791 6776 6764, Boing 6840 6810
+  6814 us (+0.6%). The second hand was not swept with its new thickness.

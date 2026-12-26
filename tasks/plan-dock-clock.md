@@ -929,3 +929,11 @@ F9 Change, 2026-12-26: Glass Lens (key `lens`) and Racing Green (16, key
 with a lit ring, so the colours lose their alpha and the painter its
 translucent plate, light spot and flat ring. Hands now paint only the opaque
 disc. Both keys read as Chrome.
+
+F10 Change, 2026-12-26, the owner's wishes. Copper is removed (reads as
+Chrome). Three faces are added: Boing (`boing`), Matrix Amber
+(`matrix-amber`) and Matrix Neon (`matrix-neon`). After a look at Boing on
+the monitor, all analogue faces got thick, long, rimmed hands, a thicker
+second hand and fewer, bolder marks, and detail now grows with the level.
+This replaces the hands' thin highlight, the steel ball and F4's fixed limit
+for numerals. Times are minutes of the day, for the 24-hour digits.
