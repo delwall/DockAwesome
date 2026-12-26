@@ -66,7 +66,8 @@ extern void dock_call_console_input(InputHandlerCode code, struct InputEvent *ev
 #ifndef WA_ShapeRegion
 #define WA_ShapeRegion (WA_Dummy + 65)
 #endif
-enum { PIN_PROGRAM = 1, PIN_DRAWER = 2, PIN_SHELL = 4, PIN_DOCUMENT = 8 };
+enum { PIN_PROGRAM = 1, PIN_DRAWER = 2, PIN_SHELL = 4, PIN_DOCUMENT = 8,
+    PIN_CLOCK = 16 /* the dial the dock draws itself: no file behind it (amiga_clock.c) */ };
 enum { RUNNING_WORKBENCH = 1, RUNNING_WINDOW = 2, RUNNING_SELF = 4 };
 typedef struct {
     char path[PATH_CAP], title_path[PATH_CAP]; DockCache cache;
@@ -400,7 +401,7 @@ typedef struct App {
 
     char config[CONFIG_CAP], shell_launcher_path[PATH_CAP];
     DockPrefs prefs;
-    char pip_dump[CONFIG_CAP];
+    char pip_dump[CONFIG_CAP-2*sizeof(int)]; /* gave its last bytes to prefs.clock_seconds and clock_face */
     unsigned long folder_dumped;       /* --pip-dump: the box page last written */
     struct Screen *screen;
     struct Window *window;
@@ -542,6 +543,9 @@ typedef struct App {
     /* Added last so every other field keeps its offset. */
     const SurfaceOps *surface; /* The backend; set with the profile. */
 } App;
+/* App keeps 1.0's size and field offsets (lessons.md: a field added to App
+   moved hover by 12%): what DockPrefs grows, pip_dump gives up. */
+_Static_assert(sizeof(DockPrefs)+sizeof(((App *)0)->pip_dump) == 17952, "App's layout moved");
 
 /* Small helpers shared by several modules. Each was inlined into every
    caller in the single-file build; static inline keeps that per module. */
@@ -570,11 +574,13 @@ static inline int pin_index(const App *app, uint32_t pin_id)
     return -1;
 }
 
+/* The clock pin's path is no file, and a program without one is named by
+   its task: AmigaOS's own "Clock" is not this pin. */
 static inline int item_path_index(const App *app, const char *path)
 {
     int i;
     for (i = 0; i < app->count; ++i)
-        if (!Stricmp((STRPTR)app->items[i].path,(STRPTR)path)) return i;
+        if (app->items[i].kind != PIN_CLOCK && !Stricmp((STRPTR)app->items[i].path,(STRPTR)path)) return i;
     return -1;
 }
 
@@ -721,6 +727,46 @@ int ui_fit(void *context, const DockUIPrefs *draft);
 void menu_under(void *context, DockImage *capture, int left, int top);
 DockUIPrefs current_ui_prefs(const App *app);
 int apply_preferences(App *app, const DockUIPrefs *prefs);
+
+/* amiga_clock.c: the clock pin (PIN_CLOCK), a pin like any other whose
+   cache holds the dial (dock_clock.h). The clock is on while it exists. */
+/* Its item index, or -1. */
+static inline int clock_index(const App *app)
+{
+    int i;
+    for (i = 0; i < app->count; ++i) if (app->items[i].kind == PIN_CLOCK) return i;
+    return -1;
+}
+/* Adds the clock pin at the end of the row: index+1, also when it is
+   there already; -1 without room (dock_items_fit) or memory. */
+int clock_add(App *app);
+/* A cache with a face's bare dial at every level; 0 without memory. */
+int clock_build(DockCache *cache, const DockSettings *settings, int face);
+/* The chosen face, an index of dock_clock_faces, also while the clock is off. */
+int clock_face(void);
+/* 1 when the choice changed, and the pin's cache with it; -1 without
+   memory: the old face stays. */
+int clock_set_face(App *app, int choice);
+/* The choice alone, for a caller that swaps in a cache built with it.
+   Returns the old one. */
+int clock_swap_face(int choice);
+int clock_seconds(void);
+/* 1 when the choice changed; the next frame shows it. */
+int clock_set_seconds(int on);
+/* On a live tick: 1 when the time to show changed. 0 without a clock
+   pin, before timer.device is open, and while the clock pin itself is
+   being dragged (its picture stays as it was picked up). */
+int clock_tick(App *app);
+/* Before level of the clock pin's cache is shown: redraws it if it does
+   not show the current time, then restamps the cache. Reads the time
+   first when none was read and timer.device is open. */
+void clock_show(App *app, Item *item, int level);
+/* While the dock idles: draws one more level's hour and minute hands for
+   the current minute, off screen, so a zoom finds them ready. 0 when all
+   are. */
+int clock_prebuild(App *app);
+/* --profile: "Clock: renders=%lu avg_us=%lu max_us=%lu seconds=%d". */
+void clock_profile(const App *app);
 
 /* amiga_surface.c: the common surface steps and the profile. */
 int open_surface(App *app);

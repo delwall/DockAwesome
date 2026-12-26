@@ -537,6 +537,8 @@ static __attribute__((noinline)) int save_config(App *app)
     prefs->edge = app->edge;
     prefs->pip_x_offset = app->pip_x_offset;
     prefs->pip_y_offset = app->pip_y_offset;
+    prefs->clock_seconds = clock_seconds();
+    prefs->clock_face = clock_face();
     prefs->count = 0;
     for (i = 0; i < app->count; ++i)
         if (!app->items[i].temporary) {
@@ -1192,11 +1194,14 @@ static int draft_settings(const App *app, const DockUIPrefs *draft, int size,
     return 1;
 }
 
-/* Whether the draft's row fits its edge and its cache fits the budget. */
+/* Whether the draft's row fits its edge and its cache fits the budget, with
+   the clock pin the draft adds. One it takes away still counts: Save opens
+   the surface at the new size with it, then removes it. */
 static int draft_fits(const App *app, const DockUIPrefs *draft, const DockSettings *s)
 {
+    int count = app->count+(draft->clock && clock_index(app) < 0);
     return draft->edge >= DOCK_EDGE_BOTTOM && draft->edge <= DOCK_EDGE_RIGHT &&
-        dock_items_fit(s,app->count,viewport_limit(app,(DockEdge)draft->edge));
+        dock_items_fit(s,count,viewport_limit(app,(DockEdge)draft->edge));
 }
 
 /* The largest Size that Save accepts for the draft's Scale and edge. */
@@ -1213,7 +1218,8 @@ int ui_fit(void *context, const DockUIPrefs *draft)
 /* The saved preferences as Settings shows them. */
 DockUIPrefs current_ui_prefs(const App *app)
 {
-    DockUIPrefs prefs = {app->settings.base_size,displayed_scale(app),app->edge};
+    DockUIPrefs prefs = {app->settings.base_size,displayed_scale(app),app->edge,
+        clock_index(app) >= 0,clock_seconds(),clock_face()};
     return prefs;
 }
 
@@ -1412,6 +1418,7 @@ static void profile_report(App *app)
         (long)app->stats.bob_last[0], (long)app->stats.bob_last[1], (long)app->stats.bob_last[2],
         (long)app->stats.bob_last[3], pip_visible_width(app));
     fflush(stdout);
+    clock_profile(app);
 }
 
 static void profile_close(App *app)
@@ -1653,6 +1660,8 @@ static void draw(App *app)
     for (i = 0; i < count; ++i) {
         int item = row_item(app,i);
         icons[i] = item == dragged ? NULL : &app->items[item].cache;
+        if (icons[i] && app->items[item].kind == PIN_CLOCK)
+            clock_show(app,&app->items[item],placement[i].level);
         if (app->items[item].pin_id == app->open_stack_pin && icons[i] && app->stack_button.levels &&
             app->morph)
             icons[i] = stack_morph(app,icons[i],placement[i].level,app->morph);
@@ -1671,6 +1680,7 @@ static void draw(App *app)
         /* With a preview window past the surface, its picture where the
            window is: the two halves of the icon stay one picture. */
         const DockImage *shown = amiga_drag_preview_icon(app->drag_preview,&x,&y);
+        if (app->items[dragged].kind == PIN_CLOCK) clock_show(app,&app->items[dragged],level);
         unsigned long stamp = shown ? amiga_drag_preview_stamp(app->drag_preview) : 0;
         if (shown) { icon = shown; x -= app->left; y -= app->top; }
         app->drag_overlay_icon = icon; app->drag_overlay_x = x; app->drag_overlay_y = y;
@@ -2145,7 +2155,7 @@ static void apply_gesture(App *app, const DockGestureInput *in, int *redraw, int
            claim. */
         if (item->stack && !box) {
             if (launch_pin(app,item->path,1)) status_changed(app);
-        } else if (!item->stack && !focused && !item->temporary) {
+        } else if (!item->stack && !focused && !item->temporary && item->kind != PIN_CLOCK) {
             if (launch_pin(app,item->path,1)) {
                 record_launch(app,item->pin_id);
                 status_changed(app);
@@ -2342,6 +2352,10 @@ static int update_drag_preview(App *app)
         int visible = pip_visible_width(app);
         int left = gesture->x-app->items[index].cache.image[level].width/2;
         int top = gesture->y-app->items[index].cache.image[level].height/2;
+        if (app->items[index].kind == PIN_CLOCK) {
+            clock_show(app,&app->items[index],level);
+            if (shaped && gesture->remove_armed) clock_show(app,&app->items[index],0);
+        }
         icon = &app->items[index].cache.image[level];
         /* The side on the screen's edge does not count: past it the icon
            is off the screen, where no window can show it either (a
@@ -2605,7 +2619,7 @@ int apply_preferences(App *app, const DockUIPrefs *prefs)
     DockEdge previous_edge = app->edge;
     DockCache *swap = NULL;
     int i, changed_sizes, ok, old_count = app->count;
-    int previous_scale = app->scale_percent, scale;
+    int previous_scale = app->scale_percent, scale, face = prefs->clock_face;
     /* The same rules as the Settings Size slider (ui_fit). */
     if (!draft_settings(app,prefs,prefs->size,&next,&scale)) {
         message("Zoom exceeds 192 px. Lower Size or Scale.");
@@ -2631,7 +2645,8 @@ int apply_preferences(App *app, const DockUIPrefs *prefs)
             /* Rebuilding takes seconds at large sizes: show progress. */
             snprintf(status,sizeof(status),"Resizing icons %d/%d...",i+1,app->count);
             dock_ui_set_busy(app->ui,status);
-            ok = (app->items[i].stack && !disk_pin(&app->items[i]) ?
+            if (app->items[i].kind == PIN_CLOCK) ok = clock_build(&swap[i],&next,face);
+            else ok = (app->items[i].stack && !disk_pin(&app->items[i]) ?
                 load_stack_icon(app,app->items[i].path,&image) :
                 load_icon(app,app->items[i].path,&image,NULL)) && dock_cache_build(&swap[i],&image,&next);
             free(image.pixels);
@@ -2650,6 +2665,7 @@ int apply_preferences(App *app, const DockUIPrefs *prefs)
     if (swap) for (i = 0; i < app->count; ++i) {
         DockCache old = app->items[i].cache; app->items[i].cache = swap[i]; swap[i] = old;
     }
+    if (swap) face = clock_swap_face(face);
     app->settings = next; app->edge = (DockEdge)prefs->edge;
     app->scale_percent = scale;
     ok = open_surface(app);
@@ -2659,6 +2675,7 @@ int apply_preferences(App *app, const DockUIPrefs *prefs)
         if (swap) for (i = 0; i < app->count; ++i) {
             DockCache failed = app->items[i].cache; app->items[i].cache = swap[i]; swap[i] = failed;
         }
+        if (swap) clock_swap_face(face);
         app->settings = previous; app->edge = previous_edge;
         app->scale_percent = previous_scale;
         if (!open_surface(app))
@@ -2671,6 +2688,34 @@ int apply_preferences(App *app, const DockUIPrefs *prefs)
     }
     dock_ui_set_busy(app->ui,NULL);
     return ok;
+}
+
+/* Save's clock choices, once its other settings are applied: the pin is
+   added last in the row or removed. 1 when the preferences changed. */
+static int apply_clock(App *app, const DockUIPrefs *prefs, int *recreate)
+{
+    int index = clock_index(app), changed = 0, face;
+    if (!prefs->clock && index >= 0 && remove_pin(app,app->items[index].pin_id)) {
+        *recreate = !rest_after_pin_change(app,app->count+1);
+        changed = 1;
+    }
+    /* After a removal, before an addition: one cache built at most. It takes
+       0.7 s at the default size, seconds at large ones. */
+    if (prefs->clock && (index < 0 || prefs->clock_face != clock_face()))
+        dock_ui_set_busy(app->ui,"Drawing the clock...");
+    face = clock_set_face(app,prefs->clock_face);
+    if (face < 0) message("Not enough memory for the clock's face.");
+    if (face > 0) changed = 1;
+    if (prefs->clock && index < 0) {
+        int before = app->count;
+        if (clock_add(app) > 0) {
+            *recreate = !rest_after_pin_change(app,before);
+            if (!*recreate) app->placement[app->count-1] = app->target[app->count-1];
+            changed = 1;
+        } else message("Not enough memory for the clock.");
+    }
+    dock_ui_set_busy(app->ui,NULL);
+    return clock_set_seconds(prefs->clock_seconds) || changed;
 }
 
 /* Retarget and draw everything; 0 when the dock has failed. */
@@ -2811,7 +2856,10 @@ static __attribute__((noinline)) void event_loop(App *app)
             else if (action.type >= DOCK_UI_NEW_SHELL && action.type <= DOCK_UI_QUIT_SHELL)
                 shell_menu_action(app,action.type);
             else if (action.type == DOCK_UI_SAVE) {
-                if (apply_preferences(app,&action.prefs)) dock_ui_close_dialog(app->ui);
+                if (apply_preferences(app,&action.prefs)) {
+                    if (apply_clock(app,&action.prefs,&recreate)) save = 1;
+                    dock_ui_close_dialog(app->ui);
+                }
                 if (app->failed) running = 0;
             }
             if (app->timer_failed) dock_ui_finish_folder_motion(app->ui);
@@ -2830,7 +2878,9 @@ static __attribute__((noinline)) void event_loop(App *app)
             screen = app->input_context.menu_screen; Enable();
             if (serial != app->menu_seen) {
                 app->menu_seen = serial;
-                if (!cancelled && screen == app->screen && IntuitionBase->FirstScreen == app->screen &&
+                /* recreate: Save added or took the clock pin, and the row waits
+                   for its new surface. */
+                if (!cancelled && !recreate && screen == app->screen && IntuitionBase->FirstScreen == app->screen &&
                     !dock_ui_busy(app->ui) && !app->gesture.active) { open_menu(app,x,y,pin_id,redraw); redraw = 1; }
             }
         }
@@ -2933,12 +2983,14 @@ static __attribute__((noinline)) void event_loop(App *app)
             app->flash_pin_id = 0; redraw = 1;
         }
         due = live_due(app);
+        if (due && clock_tick(app)) redraw = 1;
         if (due) program_poll_schedule(app);
         /* A background poll while nothing moves and the pointer is off the
            dock: read one more Folder Stack icon ahead of its opening. */
         if (due && !app->active && !app->gesture.active && !animation_needed(app)) {
             /* The labels first: each is wanted at the first hover. */
-            if (!(app->label_max_width && prebuild_label(app)) && app->prefetch_pending)
+            if (!(app->label_max_width && prebuild_label(app)) && !clock_prebuild(app) &&
+                app->prefetch_pending)
                 app->prefetch_pending = prefetch_stack_icons(app);
         }
         /* The backend's background poll (PiP: live capture and drag image).
@@ -3003,6 +3055,9 @@ static void bench_sweep(App *app)
     update_target(app);
     app->surface->capture(app,1);
     if (app->failed) return;
+    /* As an idle dock has it: the clock's levels are ready. */
+    clock_tick(app);
+    while (clock_prebuild(app)) {}
     draw(app);
     app->frames = 0;
     app->stats.render_ticks = app->stats.present_ticks = 0;
@@ -3028,6 +3083,8 @@ static void bench_sweep(App *app)
         } else app->bench_x = app->bench_y = -1;
         update_target(app); animation_profile_begin(app);
         if (animation_needed(app)) changed = animate_row(app);
+        /* No live timer here: the clock steps as it does in the event loop. */
+        if (clock_tick(app)) changed = 1;
         if (phase == 2 && !changed && !animation_needed(app)) break;
         WaitTOF();
         if (changed) draw(app);
@@ -3154,6 +3211,8 @@ static int dock_main(int argc, char **argv)
     app->settings.base_size = app->prefs.size;
     app->settings.max_size = app->prefs.zoom;
     app->scale_percent = app->prefs.scale_percent;
+    clock_set_seconds(app->prefs.clock_seconds);
+    clock_set_face(app,app->prefs.clock_face);
     app->settings.levels = app->prefs.levels;
     app->edge = app->prefs.edge;
     app->pip_x_offset = app->prefs.pip_x_offset;
@@ -3248,6 +3307,10 @@ static int dock_main(int argc, char **argv)
             BPTR lock = Lock((STRPTR)app->prefs.paths[i],ACCESS_READ);
             if (!lock) continue;
             UnLock(lock);
+        }
+        if (!strcmp(app->prefs.paths[i],DOCK_CLOCK_PATH)) {
+            if (clock_add(app) < 0) { message("Not enough memory for the clock."); goto done; }
+            continue;
         }
         loaded = pin_path(app,app->prefs.paths[i],0);
         if (loaded < 0) goto done;

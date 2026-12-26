@@ -5787,5 +5787,534 @@ to items 1-3, then mid-task: also fix the AmigaOS 3.1 `--caps` "hang".
       renamed to Disabled/DockAwesome-locked-delete-592), WBRun; plate
       menu > About shows Version 1.0, Built 2026-12-03, ZyBeR and
       github.com/delwall/DockAwesome.
-- [ ] Owner's go: tag v1.0, GitHub release with DockAwesome-1.0.lha (LhA
-      on the Amiga), PR #16 ready and merged.
+- [x] README and ReadMe: Coffin among the systems, the Shell pin's menu,
+      release example 1.0. Release notes for 1.0 and 1.0 beta 6 cut to
+      what the user notices (test notes stay here).
+- [x] Owner's go ("Ship it!"): PR #16 ("DockAwesome 1.0") ready and
+      merged into main (909cf7a); annotated tag v1.0; GitHub release
+      "DockAwesome 1.0" (latest, not a prerelease) with DockAwesome-1.0.lha
+      (178,520 bytes, SHA-256 5430bd61...9eced3d7), packed with LhA 2.15 on
+      AmigaOS 3.1.4.1; lha t passes, all five files match build/release,
+      and GitHub's digest of the asset is the same. RAM: clean.
+- [ ] Install 1.0 on ApolloOS, Coffin, AmiKit XE, AmigaOS 3.9 and 3.2.3 at
+      their next boot (they run 592, the same code apart from About).
+
+## Dock clock (branch dock-clock, 2026-12-25)
+
+Plan: tasks/plan-dock-clock.md (D1-D16), kickoff-dock-clock-pr1.md.
+
+- [x] Branch from origin/main (909cf7a), b242f5f and the plan committed.
+- [x] Expected values in tests/test_clock.c and tests/test_prefs.c, before
+      the code (they failed to build without it; own commit).
+- [x] dock_clock.c, the two core helpers, preferences keys.
+- [x] The clock pin: amiga_clock.c, hooks, status worker, Settings, Save.
+- [x] 1.0's reader keeps every pin (scratch test, below).
+- [x] Self-review; impeccable critique and polish; smoke run.
+- [x] make host-test, host-sanitize, amiga (no warnings), the grep.
+- [x] Opus round 1 (clean), Codex (4 findings, no code change; below).
+- [x] Hardware checks (pass) and the matched sweep (clock on: over the limit).
+- [x] Fable; documents; handover; one push and a draft PR.
+- [x] Owner: chose another dial instead; see "Clock faces".
+
+### Results
+
+Going back (plan 4.3), outside the repository: `write.c` built with this
+branch's dock_prefs.c wrote three pins with the clock in the middle, a sort,
+a click and the second hand on; `read.c` built with `git show
+v1.0:src/dock_prefs.c` and v1.0's headers read it. Result: read OK, all
+three paths in order with their sort and click.
+
+Design pass: a separate critique of the contact sheet, the composed dump of
+the real dock and the Settings screenshots. Two findings, both in the dial:
+the minute hand ran into the quarter ticks, and thin strokes were grey at 32
+to 36 px. Fixed by the numbers noted under D4's table; the renders at 32, 36
+and 64 px for 3:00, 9:15, 10:08:30 and 6:45 were looked at after. The
+Settings row was left as it is. The skill's detector found nothing.
+
+Smoke run on ApolloOS R9.5 (1280x720x16, size 36, build 599, before the
+tuned numbers), with a copy of the user's preferences in RAM::
+- Settings shows Clock and Second hand (disabled until Clock is checked).
+  Clock + Save: `"clock": 15` in the file, no "Clock" in "paths"; the
+  composed dump shows 11:42 while `Date` said 23:42.
+- 97 s run with --damage-check: compose_mismatch=0 convert_mismatch=0;
+  `Clock: renders=2 avg_us=971 max_us=975`.
+- Drag along the row: `"clock": 8`. Drag out: no "clock" in the file. A
+  click and a right-click on the clock opened no window or menu.
+
+Codex (codex exec review --base main), on 9f1f56f:
+- P2 "one Save writes the file twice": kept (plan D11). With only a clock
+  change the first write equals the old file, so .bak still holds the state
+  before Save; with a size or edge change too, .bak holds that valid
+  intermediate state.
+- P2 "a relative path Clock becomes the clock": rejected. 1.0 stores the
+  full path of every pin (pin_path, canonical_path), so it never writes one.
+- P3 "unchecking Clock still counts it in the fit": known deviation (the
+  surface opens with the clock still in the row).
+- P3 "half a pixel off centre when box and artwork differ by an odd
+  number": kept (plan D2). Every icon has the same origin, (n-w)/2.
+
+Sweep (plan 4.6), ApolloOS, 1280x720x16, size 36, back to back,
+`--bench-sweep 8 --profile`, render_us_avg; no run stalled a frame:
+
+| Session | 1.0 | new, clock off | clock + seconds | clock | 1.0, 16 pins | 1.0 |
+| --- | --- | --- | --- | --- | --- | --- |
+| build 600 | 6420 | 6441 | 7317 | - | - | 6422 |
+| build 601, around midnight, noisy | 6784 | 7154 | 7812 | 7560 | 6797 | 6721 |
+| build 601 | 6656 | 6688 | 7378 | 7144 | 6701 | 6637 |
+| build 602 | 6509 | 6489 | 7277 | 6784 | 6615 | 6529 |
+
+"1.0, 16 pins" has SYS:Utilities/Clock where the clock pin sits: the clock
+makes the row one pin longer than the 1.0 runs of the plan's criterion.
+- Clock off: passes (but for the noisy session, where one frame took 19 ms).
+- 600 to 601: the redraw got cheaper with byte-identical output (one load
+  per pixel in build_runs, the clear glass as row spans, exact stroke
+  boxes): 2.9 to 1.9 ms at 68 px, avg 2021 to 1472 us in the sweep.
+- 602: the plan's remedy, levels prebuilt one per idle live tick; the sweep
+  starts as an idle dock is, with them ready.
+- Clock without a second hand, 602: +4% on the plan's criterion (limit 3%),
+  +2.6% against 1.0 with as many pins. NOT MET as written.
+- Clock with the second hand, 602: +11%, about 0.75 ms of a 20 ms field.
+  NOT MET. Most of it is redrawing each level the zoom passes for the
+  current second (62 redraws, avg 1491 max 2369 us, over 175 frames);
+  prebuilding cannot keep up with a second. The rest is blending the glass.
+
+Opus round 2, on 759bf30: no new defect; the pixels and runs of 41,184
+dials and 200,000 random images byte-identical to before the speedup. Its
+one P1 is the sweep's limit above: fix it or have the owner accept it.
+
+Hardware checks (plan 4.5), ApolloOS R9.5, 1280x720x16, build 602:
+1. --caps: equal to the installed build 591's.
+2. Settings row and the dial against `Date`: smoke run above.
+3. Next minute: the smoke run's 97 s run counted 2 redraws and its dump
+   showed the minute `Date` gave.
+4. Second hand, 37 s idle: 38 frames, compose_pixels_avg=3% (one full frame
+   included), `Clock: renders=38 avg_us=860 max_us=1119`; the dump showed
+   00:08:22, `Date` 00:08:23.
+5. Drag along the row: "clock" 8 to 3. Drag out: no "clock" in the file,
+   Settings shows Clock unchecked and Second hand disabled.
+6. Started from the file at slot 8. Click and right-click on it: no window,
+   requester or menu.
+7. --damage-check, 124 s with the second hand, a hover, a click, two drags,
+   three Settings visits: frames=262 compose_mismatch=0 convert_mismatch=0.
+   In it: `h` and `c` keys, Return; Clock off gave a file without either
+   key; Clock, Second hand and Size 37 in one Save gave all three.
+8. Ctrl-C ended every run. Build 602 installed in place and running, the
+   user's preferences byte-identical, RAM: clean.
+Not run: ApolloOS on another screen mode, left and right edges with the
+clock, Coffin, AmigaOS 3.2.3, 3.9, 3.1.4.1, AmiKit XE; the look on the
+monitor.
+
+Codex round 2, on 759bf30: the four findings above again (same answers),
+the sweep's limit as P1 (open, for the owner), and one new P2: on a 320 px
+wide screen with 12 px wide glyphs the Settings row does not fit and the
+dialog does not open. Kept: it is the guard plan D10 prescribes, and no
+tested system comes near it (the row fits 354 px with an 8 px font).
+
+Fable final pass, on 85c6d0e: complete against Q1-Q6 and D1-D16, no code
+defect blocking merge. Blocking: the sweep's limit, until the owner accepts
+it. So the PR stays a draft. It also asked for a reboot of the Amiga before
+more runs there, because of the stray write (see the handover).
+
+## Clock faces, "7 Kromring" (branch dock-clock, 2026-12-26)
+
+Plan: tasks/plan-dock-clock.md, section 10 (E1-E9).
+
+- [x] Addendum; expected values in the tests before the code (own commit).
+- [x] Face table, chrome face, layered cache, preferences key, Settings row.
+- [x] make host-test, host-sanitize, amiga (no warnings); no 64-bit or float
+      in dock_clock.c.
+- [x] 1.0's reader keeps every pin with "clock_face" in the file.
+- [x] Opus (clean), Codex (one fix).
+- [x] Hardware checks, banding, sweep, on the rebooted Amiga.
+- [x] Fable (no blocking finding; document errors fixed); handover; push.
+- [x] Owner: wants eleven faces; see "Eleven clock faces".
+
+The dial was compared with the sketch side by side at 160, 96, 68, 52, 48,
+36 and 32 px on two grounds, plain and truncated to RGB565: no bands. The
+band test fails with the dither taken out, as it should.
+
+Opus on the faces: clean.
+Codex: P3 build_runs formed a pointer past its buffer: fixed. P2 the clock's
+two extra images are outside the cache budget: by design (E3), now stated in
+docs/architecture.md; the budget is a quarter of the free memory, they are
+0.6 MB at the default size. P2 Settings does not open on a 640x200 screen
+with a 13 px font: kept, no tested system comes near it. Two repeats (two
+writes in one Save, a relative path "Clock"): answered above.
+
+Hardware, build 604, ApolloOS R9.5, 1280x720x16, size 36, 2026-12-26. The
+reboot was read from the machine first (T: empty but for the boot's files,
+process numbers and amiagent's counter started over).
+
+Sweep, `--bench-sweep 8 --profile`, render_us_avg, 18 runs in two sessions,
+the second with the builds interleaved:
+
+| | runs | average | against clock off |
+| --- | --- | --- | --- |
+| 1.0 | 7502 7555 7509 7647 7523 | 7547 | |
+| 1.0, 16 pins | 7595 7559 | 7577 | |
+| clock off | 6934 6930 6979 6931 | 6944 | |
+| clock | 7102 7079 7092 7036 | 7077 | +1.9% |
+| clock + seconds | 7359 7331 7321 | 7337 | +5.7% |
+
+- Plan 4.6 (within 1.0's runs + 3%): met by all three.
+- 1.0 is 8% slower than this build with the clock off here, and was equal to
+  build 602 the day before the reboot (6509, 6489). Not explained; no code
+  on that path changed since 602 but build_runs, which the sweep does not
+  run without a clock. So the column against clock off is the one to trust,
+  and no speed gain over 1.0 is claimed.
+- One stalled frame in one clock run and in one 1.0 run, none in the other
+  16.
+- Clock: avg 297-305 max 645 us without, avg 854-873 max 1384 us with the
+  second hand (602: avg 1491 max 2369).
+
+Checks, with a throwaway build that had a second, `glass` face as one more
+table entry (not in the branch):
+- Settings: the Face row, disabled until Clock is checked; mouse and `f`
+  step it. Saved the test face, then in a second visit Chrome with the
+  second hand: the file followed ("clock_face": "negative", then "chrome").
+- --damage-check over both faces, a hover, a drag (15 to 8), a click and a
+  right-click (no window or menu): frames=147 compose_mismatch=0
+  convert_mismatch=0. The clock's one slowest redraw there took 10.4 ms;
+  the runs of build 604 stayed under 1.4 ms.
+- The dump, hovered, showed 09:29:23 (`Date` 09:29:24 just after), and no
+  bands when truncated to RGB565.
+Build 604 itself:
+- Started from the file at slot 8; 128 s idle: 3 frames, renders=3 avg 402
+  max 810 us; the dump showed 09:31, as `Date`.
+- Dragged out: the file has no clock key and all 15 pins.
+- --caps runs (profile pip yes, pixels ammx, error none).
+- 37 s idle with the second hand: 37 frames, compose_pixels_avg=3% (one
+  full frame included), `Clock: renders=37 avg_us=626 max_us=1174`.
+- After Fable's pass, the Settings and gesture checks above again on 604:
+  Clock by mouse, `f` and `h`, Save: "clock" 15, "clock_face", and
+  "clock_seconds" in the file. Drag to 8: the file followed. Click and
+  right-click: no window or menu. Drag out: only "clock_seconds" left, and
+  Settings shows Clock unchecked, Second hand and Face disabled.
+  --damage-check: frames=150 compose_mismatch=0 convert_mismatch=0.
+- Installed and running on the owner's own preferences, not edited: they
+  already had the clock at slot 8 with the second hand on.
+Not run: `clock_set_face` without memory; the cases listed for build 602.
+
+## Eleven clock faces (branch dock-clock, 2026-12-26)
+
+Plan: tasks/plan-dock-clock.md, section 11 (F1-F7).
+
+- [x] Addendum and tests before the code (own commit).
+- [x] Faces as data and one painter; numerals; no runs rebuilt; build_runs
+      back to 1.0's code.
+- [x] make host-test, host-sanitize, amiga (no warnings); no 64-bit or float
+      in dock_clock.c.
+- [x] Opus (three P2 fixed, second round clean), Codex (nothing new).
+- [x] Hardware: every face, banding, sweep.
+- [x] Fable (no blocking finding; document errors fixed); handover; push.
+- [ ] Owner: accept the faces on the monitor, and the speed.
+
+Every face was compared with its sketch side by side at 160, 96, 68, 52 and
+36 px, and looked at for seven more times of day. Numerals are larger than
+the sketches' below about 100 px, on purpose (F4).
+
+Opus round 1: Save could build the clock's cache twice or for nothing
+(fixed: `apply_preferences` builds and swaps with the new face, `apply_clock`
+removes first); numerals tested every segment for every pixel (fixed, output
+byte-identical); a wrong size limit in the documents. Round 2: clean.
+After it, one more change: "Drawing the clock..." while Save draws a face.
+Codex: the three P2s already answered above, and a P3, a JSON escape in a
+face key is not decoded: kept, only this program writes that key.
+
+Drawing time on the 68080, sizes 32 to 68, 33 levels: a face 614 (Brass) to
+715 ms (Glass Lens); hour and minute hands 1.05-1.19 ms a level, second hand
+and ball 0.84-0.95 ms. The two glass faces are the slowest.
+
+Sweep, build 607, the Vampire, ApolloOS R9.5, 1280x720x16, size 36, `--bench-sweep 8
+--profile`, render_us_avg, 24 runs interleaved, no stalled frame:
+
+| | runs | average | against clock off | against 1.0 |
+| --- | --- | --- | --- | --- |
+| 1.0 | 6708 6715 6770 | 6731 | | |
+| clock off | 6636 6631 6640 | 6636 | | -1.4% |
+| Chrome | 6793 6757 6806 | 6785 | +2.3% | +0.8% |
+| Chrome, second hand | 7018 7100 7022 | 7047 | +6.2% | +4.7% |
+| Glass Lens | 6965 6976 6941 | 6961 | +4.9% | +3.4% |
+| Glass Lens, second hand | 7262 7288 7248 | 7266 | +9.5% | +7.9% |
+| Frosted Glass | 6959 6970 6944 | 6958 | +4.9% | +3.4% |
+| Frosted Glass, second hand | 7225 7224 7194 | 7214 | +8.7% | +7.2% |
+
+- The limit of 4.6 (1.0 + 3%): met with Chrome; missed by a little with the
+  glass faces, and with the second hand on any face. The worst is 0.54 ms of
+  a 20 ms field. The other opaque faces were not swept; that they
+  are as fast as Chrome is inferred from the drawing times above.
+- In the day's first session 1.0 averaged 7547, and Chrome met the limit
+  with the second hand too. 1.0's figure moves between sessions; this one,
+  close to the day before's (6509 and 6529), is the one to go by.
+
+Checks on build 607:
+- Every face started from the file, one composed dump each with the pointer
+  on the clock: matches its sketch, right time, numerals readable at 68 px,
+  no bands when truncated to RGB565.
+- In one dock with --damage-check: every face chosen in Settings with `f`
+  and saved, the file followed each time; Size, face and second hand in one
+  Save; face changed and clock turned off in one Save (all pins kept, the
+  face kept). frames=226 compose_mismatch=0 convert_mismatch=0.
+Not run: no memory for a new face; the busy text was not seen, only its
+code read; the cases listed for build 602.
+
+Build 607 is installed and running on the owner's own preferences, not
+edited: clock at slot 6, Chrome, no second hand, as the owner had left them
+since build 604's installation. RAM: is clean.
+
+Fable's code notes, kept: a Save that changes Size and unchecks Clock still
+draws a clock it then discards (0.7 s; D7's deviation). A colour's alpha in
+the table must be at least 1; the header now says so.
+
+## Frosted Glass removed (branch dock-clock, 2026-12-26)
+
+Plan: F8. The owner did not like it on the dock; ten faces remain.
+
+- [x] Row, expected colours and the inner shadow's strength (only this face
+      varied it) removed. The other ten draw byte for byte as before (each at
+      36, 52, 68, 100 and 192 px).
+- [x] "clock_face": "frosted" reads as Chrome and keeps every pin (test_prefs).
+- [x] make host-test, host-sanitize, amiga (no warnings).
+- [x] Opus on the change: one stale phrase in architecture.md, fixed.
+- [x] Build 608 installed, the owner's preferences untouched; Face steps
+      through ten names, Forest Green eighth after Chrome; push.
+
+Results above that name Frosted Glass or eleven faces stand as history. The
+sweep was not repeated: no drawing changed.
+
+## Glass Lens and Racing Green removed (branch dock-clock, 2026-12-26)
+
+Plan: F9. The owner's wish; eight faces remain.
+
+- [x] Both rows, their expected colours, and what only Glass Lens used:
+      colour alphas, light spot, flat ring, blending on a translucent plate.
+      The other eight draw byte for byte as before (120 of 120 pictures: five
+      sizes, with and without hands and second hand).
+- [x] "lens" and "racing" read as Chrome and keep every pin (test_prefs).
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round, no
+      sweep, as asked.
+- [x] Build 610 installed, not started: the owner's test dock was running.
+- [ ] Start 610: Face steps through eight names, look, the owner's preferences.
+
+## Boing, two LED matrix faces, Copper removed, readable hands (branch dock-clock, 2026-12-26)
+
+Plan: F10. The owner's wishes, in one push.
+
+- [x] Boing, Matrix Amber, Matrix Neon; Copper out ("copper" reads as Chrome).
+- [x] One hand painter for every analogue face; detail by level (`detail`).
+- [x] Every face looked at on one sheet at 36, 68 and 128 px.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round, no
+      full sweep, as asked.
+- [x] Build 613 installed and started; Boing chosen and saved in Settings.
+- [ ] The owner looks at the faces on the monitor.
+
+On the 68080, 33 levels: ms to draw a face, us for a level's new minute.
+
+| | 32-64 px | minute | 72-144 px | minute |
+| --- | --- | --- | --- | --- |
+| Chrome | 574 | 3090 | 3068 | 15772 |
+| Sport | 637 | 3098 | 3427 | 15765 |
+| Boing | 809 | 3363 | 4195 | 17310 |
+| Matrix Amber | 542 | 4371 | 2818 | 20568 |
+
+- A minute was 1.05-1.19 ms a level at the default size with the old thin
+  hands. It is paid once a minute, while the dock idles or in the frame that
+  first shows a level.
+- Short sweep on build 611, so with Boing's first thin hands, three
+  interleaved runs, no second hand: Chrome 6791 6776 6764, Boing 6840 6810
+  6814 us (+0.6%). The second hand was not swept with its new thickness.
+
+- [x] F11, after the owner's second photo: slimmer, softer hands. Tests,
+      sanitizer and Amiga build pass without warnings; build 614 installed and
+      running with Boing. The times above are build 613's.
+
+## Twelve faces, each its own (branch dock-clock, 2026-12-26)
+
+- [x] Midnight, Desert, Sea Rings, Seventies, Colour Blocks, Neutral and
+      Terminal added; Brass, Black, Forest Green, Matrix Amber and Matrix
+      Neon removed with the code only they used (plan F12).
+- [x] The faces that stay are byte for byte as in build 614 (36, 68, 128 px).
+- [x] All twelve looked at on one sheet: distinct. The closest pair is Chrome
+      and Neutral at 36 px, told apart by the outline.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round, no
+      sweep, as asked.
+- [x] Build 618 installed and running; Terminal chosen and saved in Settings.
+- [ ] The owner looks at the faces on the monitor.
+
+ms to draw a face on the 68080, 33 levels, and us for a level's new minute
+(measured with Terminal's glow at twice its final strength, the same work):
+
+| | 32-64 px | minute | 72-144 px | minute |
+| --- | --- | --- | --- | --- |
+| Chrome | 639 | 2045 | 3259 | 10356 |
+| Terminal | 661 | 5530 | 3382 | 23189 |
+| Midnight | 1029 | 1568 | 5298 | 7969 |
+| Desert | 1103 | 1477 | 5813 | 7696 |
+| Sea Rings | 711 | 1522 | 3773 | 7909 |
+| Seventies | 1181 | 1492 | 6201 | 7787 |
+| Colour Blocks | 795 | 1507 | 4146 | 7969 |
+| Neutral | 661 | 1492 | 3430 | 7795 |
+
+Terminal's first glow, a dot a cell, took 11727 and 63636 us a minute; it is
+now one touch a pixel.
+
+## Boing, Terminal, five Blocks faces (branch dock-clock, 2026-12-26)
+
+- [x] Boing brighter, slimmer hands; Terminal even in a zoom; Neutral and the
+      leaf-shaped Colour Blocks removed; five square Blocks faces with depth
+      and detailed hour marks (plan F13).
+- [x] T17 fails on the old snapping (0.9 px off at 33 px) and passes now.
+- [x] The nine faces not meant to change are byte for byte the same (36, 68,
+      128 px).
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round, no
+      sweep, as asked.
+- [x] Build 621 installed; Face steps through to Blocks Two-Tone and wraps to
+      Chrome. A throwaway dock with all fifteen runs from RAM: for the owner.
+- [ ] The owner looks at the faces on the monitor.
+
+68080, ms to draw a face and us for a level's new minute, 33 levels:
+
+| | 32-64 px | minute | 72-144 px | minute |
+| --- | --- | --- | --- | --- |
+| Chrome | 700 | 1984 | 3732 | 10363 |
+| Boing | 865 | 1833 | 4448 | 9439 |
+| Terminal | 664 | 6984 | 3481 | 29037 |
+| Blocks Nordic | 1015 | 1530 | 5401 | 7651 |
+
+## Phosphor removed, older faces polished, new Midnight (branch dock-clock, 2026-12-26)
+
+- [x] Plan F14. The Blocks faces differ from build 621 by at most 5 of 255 at
+      36 and 68 px and not at 144 px: their radius is no longer handled apart.
+- [x] T17 measured the terminal's glow as part of a digit once the glass
+      made it brighter. The rows drawn match the layout exactly; the test's
+      reference is corrected, and it still fails on the old snapping.
+- [x] T18: no eighth of a dial changes by more than 20 of 255 between levels.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round, no
+      sweep, as asked.
+- [x] Build 622 installed; it starts with the saved Terminal, and Face steps
+      to Midnight. A throwaway dock with all fourteen runs from RAM:.
+- [ ] The owner looks at the faces on the monitor.
+
+68080, ms to draw a face and us for a level's new minute, 33 levels:
+
+| | 32-64 px | minute | 72-144 px | minute |
+| --- | --- | --- | --- | --- |
+| Chrome | 887 | 2234 | 4707 | 11075 |
+| Pocket Watch | 1111 | 2310 | 5895 | 11000 |
+| Sport | 1079 | 2234 | 5868 | 10954 |
+| Boing | 898 | 2121 | 4644 | 10257 |
+| Terminal | 924 | 6954 | 4925 | 27280 |
+| Midnight | 1324 | 2143 | 7054 | 10333 |
+| Desert | 1619 | 2068 | 8648 | 10015 |
+| Sea Rings | 1431 | 2212 | 7768 | 10492 |
+| Seventies | 1703 | 2090 | 9058 | 10128 |
+| Blocks Nordic | 1011 | 1750 | 5351 | 8363 |
+
+## Seven faces, fuller at rest (branch dock-clock, 2026-12-26)
+
+- [x] Plan F15. Blocks Sunset is byte for byte the same (36, 68, 144 px).
+- [x] T19 fails on the round faces of build 622 and passes now.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round, no
+      sweep, as asked.
+- [x] Build 623 installed; it starts with the saved Terminal, and Face steps
+      to Blocks Sunset and wraps to Chrome. A throwaway dock with all seven
+      runs from RAM:.
+- [ ] The owner looks at the faces on the monitor.
+
+68080, ms to draw a face and us for a level's new minute, 33 levels:
+
+| | 32-64 px | minute | 72-144 px | minute |
+| --- | --- | --- | --- | --- |
+| Chrome | 899 | 1962 | 4698 | 10143 |
+| Pocket Watch | 1207 | 2015 | 4835 | 10143 |
+| Sport | 1141 | 1712 | 4971 | 8772 |
+| Boing | 841 | 1825 | 4339 | 9409 |
+| Terminal | 887 | 6954 | 4758 | 26613 |
+| Midnight | 1275 | 1871 | 6844 | 9583 |
+| Blocks Sunset | 973 | 1522 | 5184 | 7613 |
+
+## Sport becomes Dark (branch dock-clock, 2026-12-26)
+
+- [x] Plan F16. The other six faces are byte for byte the same (36, 68,
+      144 px). Colours only, so not timed again.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round, no
+      sweep, as asked.
+- [x] Build 624 installed; Face shows Dark, the saved Terminal is kept. A
+      throwaway dock with all seven runs from RAM:.
+- [ ] The owner looks at the faces on the monitor.
+
+## Hands, Midnight, Dark, Boing, Sunset tuned (branch dock-clock, 2026-12-26)
+
+- [x] Plan F17. Terminal is byte for byte the same (36, 68, 144 px).
+- [x] T4 (hour hand 0.62 of the minute hand) and T20 (Midnight's and Sunset's
+      marks) fail on build 624 and pass now.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round, no
+      sweep, as asked.
+- [x] Build 628 installed, not started as the normal dock: the throwaway
+      dock with all seven runs from RAM: for the owner.
+- [ ] The owner looks at the faces on the monitor.
+
+68080, ms to draw a face and us for a level's new minute, 33 levels (Dark,
+Midnight and Sunset from build 627, the others, whose drawing did not change
+after it, from 625):
+
+| | 32-64 px | minute | 72-144 px | minute |
+| --- | --- | --- | --- | --- |
+| Chrome | 907 | 1886 | 4744 | 9659 |
+| Pocket Watch | 1212 | 1886 | 4839 | 9666 |
+| Dark | 1125 | 1916 | 4884 | 9128 |
+| Boing | 861 | 1795 | 4409 | 9242 |
+| Terminal | 889 | 6946 | 4756 | 27060 |
+| Midnight | 1328 | 1810 | 7138 | 8568 |
+| Blocks Sunset | 985 | 1734 | 5243 | 7863 |
+
+## Night Panel and Blocks Pop (branch dock-clock, 2026-12-26)
+
+- [x] Plan F18. Night Panel took Midnight's place first; it was meant for
+      Dark's. Midnight is back, with the warm moon.
+- [x] Every face is byte for byte what it was before the two were put together
+      (32-150 px, three times of day).
+- [x] T15 (five hours lit, minutes within seven, a dark dial, needle lengths)
+      and T21 (twelve white outlined hours) are new; T20 and T22 watch Midnight.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round.
+- [x] Build 634 installed; the test dock with all seven runs from RAM:.
+- [ ] The owner looks at both on the monitor.
+
+68080, as above, build 632 (later ones only dim the outer hours):
+
+| | 32-64 px | minute | 72-144 px | minute |
+| --- | --- | --- | --- | --- |
+| Night Panel | 620 | 7022 | 3309 | 30969 |
+| Midnight (build 631's code) | 1324 | 1803 | 7049 | 8424 |
+| Blocks Pop | 1000 | 1674 | 5306 | 7848 |
+
+The first Night Panel took 13.7 ms for a level's new minute at 32-64 px: its
+numerals' halos took a square root for every line and pixel. Numeral and halo
+now come from one distance.
+
+A build before it took 40 % longer for the hands of every face, with the same
+code: a helper called for each pixel had moved to where it plausibly evicts the
+loop from the instruction cache. It now stays beside the loop (`shine_at`).
+
+## Calmer at rest, Boing's hands, Terminal's digits (branch dock-clock, 2026-12-26)
+
+- [x] Plan F19. T17 and T19 have new parts that fail on build 634.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round.
+- [x] The first push left Pocket Watch without quarters at about 48 px, seen in
+      the Amiga's dump: bars now turn into numerals (T19, every size).
+- [x] Build 636 installed; the test dock with all seven runs from RAM:.
+- [ ] The owner looks at the four on the monitor.
+
+## Round faces larger, narrower Terminal digits (branch dock-clock, 2026-12-26)
+
+- [x] Plan F20. T17 and the new T23 fail on build 636.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round.
+- [x] F21: Blocks Pop's hands marginally clearer at rest; T24 fails on 637.
+- [x] Night Panel's second hand is a needle; T25 fails on 637, cost measured.
+- [x] F22: Pocket Watch's hands with a ring; T26 fails on 639.
+- [x] Blinking second hands: the test dock's own fault, logged and fixed there.
+- [x] F23: Terminal's bright hours, equal digits, corners; T27 fails on 640.
+- [x] Terminal's case as round as Midnight's; its digits clear the corners (T27).
+- [x] Its digits 1 px left at rest: tried in 643, too much, back in the middle.
+- [x] Build 644 installed; the test dock with all seven runs from RAM:.
+- [ ] The owner looks at sizes and digits on the monitor.

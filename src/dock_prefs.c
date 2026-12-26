@@ -1,14 +1,17 @@
 #include "dock_prefs.h"
+#include "dock_clock.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
 enum { VERSION, SIZE, ZOOM, SCALE_PERCENT, LEVELS, EDGE, SNAPSHOT, PIP,
-       PIP_X_OFFSET, PIP_Y_OFFSET, PATHS, FOLDER, SORTS, CLICKS, FIELD_COUNT };
+       PIP_X_OFFSET, PIP_Y_OFFSET, PATHS, FOLDER, SORTS, CLICKS, CLOCK, CLOCK_SECONDS, CLOCK_FACE,
+       FIELD_COUNT };
 
 static const char *const keys[FIELD_COUNT] = {
     "version", "size", "zoom", "scale_percent", "levels", "edge", "snapshot", "pip",
-    "pip_x_offset", "pip_y_offset", "paths", "folder", "sorts", "clicks"
+    "pip_x_offset", "pip_y_offset", "paths", "folder", "sorts", "clicks",
+    "clock", "clock_seconds", "clock_face"
 };
 
 /* "sorts" and "clicks" may come before "paths": their entries wait here
@@ -21,7 +24,8 @@ typedef struct {
     PendingEntry entry[DOCK_MAX_ITEMS];
     int count;
 } PendingMap;
-typedef struct { PendingMap sorts, clicks; } PendingMaps;
+/* clock: the clock pin's place in the row, -1 without one. */
+typedef struct { PendingMap sorts, clicks; int clock; } PendingMaps;
 /* A map's value for a key; 0 for a key this build does not know. */
 typedef int (*ParseKey)(const char *key, int *value);
 
@@ -60,6 +64,7 @@ static int valid_prefs(const DockPrefs *prefs)
         prefs->pip_x_offset < -128 || prefs->pip_x_offset > 128 ||
         prefs->pip_y_offset < -128 || prefs->pip_y_offset > 128 ||
         (unsigned)prefs->count > DOCK_MAX_ITEMS ||
+        prefs->clock_face < 0 || prefs->clock_face >= dock_clock_face_count ||
         !memchr(prefs->folder,0,sizeof(prefs->folder))) return 0;
     for (i = 0; i < prefs->count; ++i)
         if (!prefs->paths[i][0] ||
@@ -265,6 +270,26 @@ static int read_map(FILE *file, PendingMap *pending, ParseKey parse)
     return c == '}';
 }
 
+/* A clock face's key. A longer name or no string at all is a newer build's:
+   the default, as for a name this build does not know. */
+static int read_face(FILE *file, int *face)
+{
+    char key[32];
+    size_t length = 0;
+    int c = next_token(file);
+    *face = 0;
+    if (c == EOF || ungetc(c,file) == EOF) return 0;
+    if (c != '"') return skip_value(file,0);
+    next_token(file);
+    while ((c = fgetc(file)) != '"') {
+        if (c == '\\') c = fgetc(file);
+        if (c == EOF) return 0;
+        if (length < sizeof(key)) key[length++] = (char)c;
+    }
+    if (length < sizeof(key)) { key[length] = 0; *face = dock_clock_face_index(key); }
+    return 1;
+}
+
 static int read_object(FILE *file, DockPrefs *prefs, PendingMaps *pending)
 {
     unsigned int seen = 0;
@@ -305,6 +330,9 @@ static int read_object(FILE *file, DockPrefs *prefs, PendingMaps *pending)
         case FOLDER: ok = read_string(file,prefs->folder,sizeof(prefs->folder)); break;
         case SORTS: ok = read_map(file,&pending->sorts,parse_sort); break;
         case CLICKS: ok = read_map(file,&pending->clicks,parse_click); break;
+        case CLOCK: ok = read_integer(file,&pending->clock) && pending->clock >= 0; break;
+        case CLOCK_SECONDS: ok = read_boolean(file,&prefs->clock_seconds); break;
+        case CLOCK_FACE: ok = read_face(file,&prefs->clock_face); break;
         }
         if (!ok) return 0;
         c = next_token(file);
@@ -329,6 +357,28 @@ static int map_value(const PendingMap *map, const char *path, int fallback)
     return fallback;
 }
 
+static int is_clock(const DockPrefs *prefs, int i)
+{
+    return !strcmp(prefs->paths[i],DOCK_CLOCK_PATH);
+}
+
+/* The clock pin joins the row at place (past the end: last). A full row
+   has no room for it: the pins stay. */
+static void insert_clock(DockPrefs *prefs, int place)
+{
+    size_t tail;
+    if (prefs->count >= DOCK_MAX_ITEMS) return;
+    if (place > prefs->count) place = prefs->count;
+    tail = (size_t)(prefs->count++-place);
+    memmove(prefs->paths[place+1],prefs->paths[place],tail*sizeof(prefs->paths[0]));
+    memmove(&prefs->sorts[place+1],&prefs->sorts[place],tail*sizeof(prefs->sorts[0]));
+    memmove(&prefs->clicks[place+1],&prefs->clicks[place],tail*sizeof(prefs->clicks[0]));
+    memset(prefs->paths[place],0,sizeof(prefs->paths[0]));
+    strcpy(prefs->paths[place],DOCK_CLOCK_PATH);
+    prefs->sorts[place] = DOCK_SORT_NAME;
+    prefs->clicks[place] = DOCK_CLICK_STACK;
+}
+
 int dock_prefs_read(FILE *file, DockPrefs *prefs)
 {
     DockPrefs *parsed;
@@ -341,6 +391,7 @@ int dock_prefs_read(FILE *file, DockPrefs *prefs)
     if (ok) {
         dock_prefs_defaults(parsed);
         pending->sorts.count = pending->clicks.count = 0;
+        pending->clock = -1;
         ok = read_object(file,parsed,pending);
     }
     if (ok) {
@@ -349,6 +400,7 @@ int dock_prefs_read(FILE *file, DockPrefs *prefs)
             parsed->clicks[i] = (DockClick)map_value(&pending->clicks,parsed->paths[i],
                 dock_click_default(parsed->paths[i]));
         }
+        if (pending->clock >= 0) insert_clock(parsed,pending->clock);
         *prefs = *parsed;
     }
     free(pending);
@@ -380,7 +432,7 @@ static int write_map(FILE *file, const DockPrefs *prefs, const char *name,
 {
     int i, written = 0;
     for (i = 0; i < prefs->count; ++i) {
-        const char *value = key(prefs,i);
+        const char *value = is_clock(prefs,i) ? NULL : key(prefs,i);
         if (!value) continue;
         if ((written++ ? fputs(",\n    ",file) == EOF :
                 fprintf(file,",\n  \"%s\": {\n    ",name) < 0) ||
@@ -402,7 +454,7 @@ static const char *click_key_at(const DockPrefs *prefs, int i)
 
 int dock_prefs_write(FILE *file, const DockPrefs *prefs)
 {
-    int i;
+    int i, written = 0, clock = -1;
     if (!file || !prefs || !valid_prefs(prefs)) return 0;
     if (fprintf(file,
             "{\n  \"version\": 1,\n  \"size\": %d,\n  \"%s\": %d,\n  \"levels\": %d,\n"
@@ -413,12 +465,20 @@ int dock_prefs_write(FILE *file, const DockPrefs *prefs)
             prefs->pip_x_offset,prefs->pip_y_offset) < 0) return 0;
     if (fputs("  \"paths\": [",file) == EOF) return 0;
     for (i = 0; i < prefs->count; ++i) {
-        if (fputs(i ? ",\n    " : "\n    ",file) == EOF ||
+        if (is_clock(prefs,i)) {
+            if (clock < 0) clock = written;
+            continue;
+        }
+        if (fputs(written++ ? ",\n    " : "\n    ",file) == EOF ||
             !write_string(file,prefs->paths[i])) return 0;
     }
-    if (fputs(prefs->count ? "\n  ]" : "]",file) == EOF ||
+    if (fputs(written ? "\n  ]" : "]",file) == EOF ||
         !write_map(file,prefs,"sorts",sort_key_at) ||
-        !write_map(file,prefs,"clicks",click_key_at)) return 0;
+        !write_map(file,prefs,"clicks",click_key_at) ||
+        (clock >= 0 && fprintf(file,",\n  \"clock\": %d",clock) < 0) ||
+        ((clock >= 0 || prefs->clock_face) &&
+            fprintf(file,",\n  \"clock_face\": \"%s\"",dock_clock_faces[prefs->clock_face].key) < 0) ||
+        (prefs->clock_seconds && fputs(",\n  \"clock_seconds\": true",file) == EOF)) return 0;
     return fputs("\n}\n",file) != EOF && !ferror(file);
 }
 

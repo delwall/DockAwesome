@@ -1,5 +1,23 @@
 # Release notes
 
+## 1.1 (draft)
+
+Changes since 1.0. Checked so far on ApolloOS only.
+
+**Clock**
+- An analog clock can sit in the dock. Turn it on with **Settings** >
+  **Clock**; **Second hand** adds one. Both are off until you turn them on.
+- **Face** chooses between seven dials: Chrome, Pocket Watch, Night
+  Panel (instruments at night), Boing (a checkered ball), Terminal (green
+  24-hour digits; it shows no seconds), Midnight (a moon over mountains) and
+  Blocks Pop (four blocks of colour).
+- A dial is clear at rest and gains finer marks and texture as the icon
+  grows.
+- It is a pin like any other: drag it along the dock, or out to
+  **Remove** to turn it off. A click on it opens nothing.
+- DockAwesome 1.0 can read the new preferences and keeps every pin; it does
+  not show the clock.
+
 ## 1.0
 
 Changes since 1.0 beta 6. Checked on ApolloOS, Coffin, AmigaOS 3.1.4.1,

@@ -895,3 +895,74 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
 - Rule: once a build is handed over to try, ask before stopping it, or
   start the next one with a script that waits for the instance semaphore
   to free (RAM:loop.s: rerun while the dock returns WARN).
+
+## A timing macro's local names can shadow the caller's (2026-12-26)
+- `T(expr)` declared `a`, and the timed `memcpy(a+...)` meant my buffer
+  `a`: it wrote 8 KB to the EClock count as an address on the Amiga, which
+  has no memory protection. It hit free memory (checked against the free
+  list), by luck.
+- Rule: names inside a statement macro get a prefix no caller uses, and a
+  cast warning ("makes pointer from integer") in a test program stops the
+  upload.
+- A small removal or fix gets the checks it needs and no more: host tests,
+  the Amiga build, install, one look, push. No review round or sweep when no
+  drawing or logic is added (owner, 2026-12-26: it must not take 40 minutes).
+
+## Snapping to whole pixels at each zoom level makes a jump (2026-12-26)
+- Terminal's digits were cut to whole pixels level by level. Each picture
+  was crisp, but in the zoom strokes and gaps jumped a pixel or two. I had
+  looked at single sizes only.
+- Rule: snap at rest and at full zoom, and move every edge evenly between.
+  Anything drawn per level gets a test over consecutive levels (T17), not
+  only pictures of single sizes.
+- A sketch's flat look is not the wish: the owner likes depth (bevel, inner
+  shadow, gloss, cast shadows) and detail that grows with the zoom. Give a
+  new face both from the start.
+
+## A failing measurement: compare it with the exact values first (2026-12-26)
+- T17 failed after the glass was added. I took scanlines for the cause and
+  had begun to widen its tolerance; without scanlines it failed too. The
+  layout's exact edges beside the drawn rows showed the real cause at once:
+  the test's reference for the glow was out of date.
+- Rule: before a tolerance is widened, print the exact value beside the
+  measured one and prove the cause by removing it.
+
+## A small clock can show too little as well as too much (2026-12-26)
+- After "readable at rest" I left four dashes and hands at 36 px. The owner
+  found the round dials empty there, and the texture added for the zoom
+  (rosette, rays, grain, studs, prompt) scratched, muddy or superfluous.
+- Rule: judge rest size first and at 1:1. Give it the face's character with
+  few, bold parts: twelve hours, numerals of 6 px, one colour. Texture must
+  look clean at 68 px, the owner's full zoom, or it goes.
+
+## The monitor lifts light tones (2026-12-26)
+- On the owner's photo a cream moon with craters was a flat pale disc, and
+  gold dots beside the gold frame merged with it.
+- Rule: judge light details also through a lifted curve (v^0.6). Put detail
+  in dark against mid tones, not in light against lighter; but dimming the whole
+  thing makes it too subtle (the owner, next round): raise the contrast within
+  it and against its ground instead. Keep small
+  marks a clear gap from anything of their own colour.
+- While the owner is looking, do not leave the screen without a dock: build
+  first, then swap.
+
+## Ask which one an unclear name means before replacing it (2026-12-26)
+- "Redo night" became "replace Midnight"; the owner meant the dark face, Dark.
+  A finished face was removed and pushed, and had to be put back.
+- Rule: when a request to replace or remove names a thing loosely and two could
+  be meant, have it confirmed by its exact name, with a picture, before
+  anything goes. Until then build the new one beside the old ones.
+
+## Look at the sizes between, before the push (2026-12-26)
+- Judged at 36, 68 and 144 px, Pocket Watch was fine; at 48 px its bars were
+  gone and its numerals had not come. The dump showed it after the push.
+- Rule: when one part replaces another in a zoom, crossfade them, render every
+  few sizes between, and look at the dump before committing.
+
+## A test build is code the owner judges: watch it for a whole minute (2026-12-26)
+- The seven-clock test dock lost all its second hands from about 14 to 17 s of
+  each minute. The product was right; the test build made one-face code switch
+  faces and left a global one, the time, to depend on the last face used.
+- Rule: when a throwaway build multiplies something single, check every static
+  it shares, and log a full cycle (here a minute with second hands) on the
+  Amiga before the owner sees it.

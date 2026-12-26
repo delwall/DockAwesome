@@ -9,6 +9,7 @@ A macOS-style dock for the Vampire V4, with live transparency through SAGA PiP.
 - Running programs get a dot under their pin, or a temporary icon.
 - Every pinned drawer opens as a **Folder Stack** that browses it straight from the dock.
   A pinned disk opens its window, or, chosen in its menu, works as a stack too.
+- An analog clock can sit in the dock like any other pin, with or without a second hand, or as a green 24-hour terminal.
 
 ![A large magnified icon under the pointer](docs/images/dock-zoom.png)
 
@@ -40,8 +41,9 @@ double-click `DockAwesome`. If you use WBDock, move it to
 | Right-click the Shell pin | **New Shell**; while a Shell is open, **Show Shell** and **Quit** |
 | Right-click a Folder Stack | **Sort by** Name, Date Modified or Kind; **Click to** **Show Stack** or **Open Folder** |
 | Right-click a disk | The same as a Folder Stack (**Open Folder** by default), and **Close** while its window is open |
+| **Settings** > **Clock** | Show the clock; **Second hand** adds one, **Face** chooses the dial. **Terminal** has no hands, so **Second hand** does nothing on it. Drag the clock out to **Remove** to turn it off |
 
-**Settings** sets the icon size, the zoom and the screen edge. Pins and
+**Settings** sets the icon size, the zoom, the screen edge and the clock. Pins and
 settings are saved in `ENVARC:DockAwesome.json`; the version before the
 last change stays in `DockAwesome.json.bak`. Only one dock runs at a time.
 

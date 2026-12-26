@@ -51,6 +51,68 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   and label, the title, the page count and the empty/error notice. File
   names under the icons keep the menu text colour; the buttons' disc keeps
   its faint tint of the menu text.
-- Keep **Size**, **Scale** and position in a compact native
-  window. **Save** applies the draft. **Cancel** discards it.
+- The clock's hands come first: at every size they are long, bold, of strong
+  contrast to their dial, and clearly on top. Light hands and rims are the
+  soft control tone, never pure white. A rim, dark round
+  light hands and light round dark ones, parts them from what is behind. The
+  minute hand reaches the plate's edge, the hour hand 0.62 of that from tip to
+  tip, so that they are told apart at once. No hand gets thicker. On Midnight and
+  Blocks Pop they are tapered blades, one side of the ridge lit and the
+  other in shade, under a raised cap; elsewhere flat, for contrast. The second hand and the cap are each dial's one accent.
+- Detail grows with the icon and fades in, only where it can be seen. At
+  rest: hands and bold marks; the round dials show all twelve hours, for four
+  dashes alone look empty, but nothing else: twelve clean marks, the quarters
+  stronger, no numerals, rings or minutes. From about 50 px: the other dials' hours, a stronger checker, the terminal's scanlines. From about 75 px: a line along
+  the hands, then minute dots.
+- Every face has the same finish: a lit bevel, a set-in plate with an inner
+  shadow, gloss and cast shadows. Zoomed in, the hour marks become raised,
+  with minute ticks between, and the plate gains a texture of its own; at rest it is
+  plain. Boing and Terminal have this in their own form.
+- Sizes are balanced for the eye: a disc looks smaller than a square as wide,
+  so the round faces are 3.8 % larger and Midnight and Blocks Pop 2 % smaller.
+  No shadow may be cut off at the image's border.
+- The round faces: **Chrome** (default; a darker ring for the hours),
+  **Pocket Watch** (gold numerals, a warm middle in a gold line; slim blue hands
+  with a round counterweight, an open ring near the tip and a short point, plain
+  at rest; a thin red second hand with its own counterweight; a gold hub). Their plates
+  are smooth: fine texture reads as scratches or dirt. **Boing** is a
+  bright, saturated red and white checkered ball, shaded from the top left, with slimmer,
+  shorter hands parted from it by their rim and no marks.
+- **Night Panel** (key `sport`): an instrument at night. Near-black, hardly
+  any bezel; only what the hands point at is lit. Five thin green numerals with
+  their ticks, and dots between, round the hour hand; orange minute ticks round
+  the minute hand. The hours fade steeply, 100, 45 and 12 %: the outermost are
+  barely visible, the owner's wish; judged as drawn, not as the monitor lifts it. Orange tapered needles,
+  hot inside, bloom the most; the second hand is one of them, the thinnest and
+  with less bloom; the hub is a dark hole in a warm ring. Halos lie
+  under crisp edges. At rest: needles and ticks only. What moves with the time
+  is drawn with the hands, so the dial is built once.
+- The squares with soft corners: **Midnight** (a thin gold frame, bright along
+  the top and dark along the bottom; a warm full moon with a halo over two
+  ranges of mountains; no marks at rest; zoomed in, a few calm stars, and marks
+  that follow the frame all the way round with a narrow gap, the minutes' a
+  little wider) and **Blocks Pop** (turquoise, pink, yellow and blue, softly domed, in a glossy near-white
+  frame; dark hands with a light edge, weaker at rest; every hour mark white with a dark
+  outline, which reads on all four; minutes are dark dots). The moon is the owner's
+  choice from sketches: pale yellow, in shade towards the lower right, soft tan
+  patches and a few small craters, a little deeper than the sketch because the
+  owner's monitor lifts light tones.
+- **Terminal** is a dark square with digits on whole pixels at rest and at
+  full zoom, growing evenly between the two, in the exact middle, hours over
+  minutes, 24 hours, no seconds, digits about 0.8 as wide as tall, as a classic
+  terminal's, each as wide as the others (the 1 has a foot from edge to edge),
+  a slashed zero, a soft glow, and a green
+  bevel. Its greens
+  are pure and saturated: hours the brighter (0,210,20), minutes (0,132,12), ground
+  (0,16,2).
+- No two faces may look alike. A new one must differ from all others in
+  outline, colour or picture at 36 px.
+- Nothing may jump in a zoom: snap to whole pixels at rest and at full zoom
+  only.
+- All are opaque and centred exactly in the icon box; only the drop shadow
+  falls down and to the right. Gradients are dithered for the overlay's RGB565.
+- Keep **Size**, **Scale**, position, **Clock**, **Second hand** and **Face**
+  in a compact native window: the clock's two as GadTools check boxes on one
+  row, its face as a cycle gadget below. **Second hand** and **Face** are
+  disabled while **Clock** is off. **Save** applies the draft. **Cancel** discards it.
 - Keep side icons upright. Use the same zoom and input rules on all edges.
