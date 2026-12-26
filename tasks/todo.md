@@ -6314,5 +6314,7 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
 - [x] F22: Pocket Watch's hands with a ring; T26 fails on 639.
 - [x] Blinking second hands: the test dock's own fault, logged and fixed there.
 - [x] F23: Terminal's bright hours, equal digits, corners; T27 fails on 640.
-- [x] Build 641 installed; the test dock with all seven runs from RAM:.
+- [x] Terminal's case as round as Midnight's; its digits clear the corners (T27).
+- [x] Its digits 1 px left at rest, evenly to none at full zoom (T17, T27).
+- [x] Build 643 installed; the test dock with all seven runs from RAM:.
 - [ ] The owner looks at sizes and digits on the monitor.
