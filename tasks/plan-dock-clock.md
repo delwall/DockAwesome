@@ -978,3 +978,7 @@ as Chrome), with their outlines, pictures and palettes. The round faces
 showed too little at rest: they now have all twelve hours at every size
 (test T19), Pocket Watch and Sport numerals too. Sport is sleeker, plates
 are smooth, and Boing's studs and Terminal's prompt are gone.
+
+F16 Change, 2026-12-26, the owner's wish: Sport becomes Dark. Graphite and
+gunmetal instead of red, grey marks, one soft blue accent. Colours and name
+only; the key stays `sport`.

@@ -893,7 +893,7 @@ void dock_clock_hands(const DockClockFace *face, DockImage *image, const DockSet
         paint_terminal(&d,face,s,hour,minute);
         return;
     }
-    /* Checks and blocks are busy enough, and a sports clock is slim. */
+    /* Checks and blocks are busy enough, and the dark dial is sleek. */
     if (face->picture == DOCK_CLOCK_BALL || has_blocks(face) || face->picture == DOCK_CLOCK_TRACK) {
         hand[0].half = 16; hand[0].least = 256; hand[1].half = 12; hand[1].least = 200;
     }
@@ -948,9 +948,9 @@ const DockClockFace dock_clock_faces[] = {
     {"pocket","Pocket Watch",{{255,232,160},{125,88,30}},{{255,252,240},{232,222,196}},
         {112,68,8},{28,44,100},{175,40,40},42,DOCK_CLOCK_ROMAN,50,
         DOCK_CLOCK_ROUND,DOCK_CLOCK_ENAMEL,{255,232,160}},
-    {"sport","Sport",{{255,120,100},{110,8,14}},{{48,50,58},{6,6,10}},
-        {245,245,245},{214,218,226},{222,186,40},27,DOCK_CLOCK_DIGITS,60,
-        DOCK_CLOCK_ROUND,DOCK_CLOCK_TRACK,{140,232,140}},
+    {"sport","Dark",{{150,156,170},{22,24,29}},{{38,40,47},{8,9,12}},
+        {240,242,246},{214,218,226},{120,176,232},27,DOCK_CLOCK_DIGITS,40,
+        DOCK_CLOCK_ROUND,DOCK_CLOCK_TRACK,{186,194,208}},
     {"boing","Boing",{{0,0,0},{0,0,0}},{{226,24,34},{248,246,242}},
         {0,0,0},{214,218,226},{222,186,48},0,DOCK_CLOCK_NONE,84,
         DOCK_CLOCK_ROUND,DOCK_CLOCK_BALL,{255,240,190}},

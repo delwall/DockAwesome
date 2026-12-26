@@ -6232,3 +6232,13 @@ now one touch a pixel.
 | Terminal | 887 | 6954 | 4758 | 26613 |
 | Midnight | 1275 | 1871 | 6844 | 9583 |
 | Blocks Sunset | 973 | 1522 | 5184 | 7613 |
+
+## Sport becomes Dark (branch dock-clock, 2026-12-26)
+
+- [x] Plan F16. The other six faces are byte for byte the same (36, 68,
+      144 px). Colours only, so not timed again.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round, no
+      sweep, as asked.
+- [x] Build 624 installed; Face shows Dark, the saved Terminal is kept. A
+      throwaway dock with all seven runs from RAM:.
+- [ ] The owner looks at the faces on the monitor.

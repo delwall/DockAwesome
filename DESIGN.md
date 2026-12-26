@@ -66,8 +66,9 @@ Keep the original Workbench artwork, aspect ratio, and alpha.
   with minute ticks between, and the plate gains a texture of its own; at rest it is
   plain. Boing and Terminal have this in their own form.
 - The round faces: **Chrome** (default; a darker ring for the hours),
-  **Pocket Watch** (gold numerals, a warm middle in a gold line), **Sport**
-  (sleek: thin red rim, slim hands, white numerals, green hour marks). Their
+  **Pocket Watch** (gold numerals, a warm middle in a gold line), **Dark**
+  (key `sport`; near black, a thin gunmetal rim with a fine light top edge,
+  slim hands, grey marks, soft blue its one accent). Their
   plates are smooth: fine texture reads as scratches or dirt. **Boing** is a
   bright red and white checkered ball, shaded from the top left, with slimmer
   hands parted from it by their rim and no marks.

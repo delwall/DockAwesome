@@ -117,7 +117,7 @@ static void test_colours(void)
     static const unsigned char want[][4][4] = {
         {{228,228,230,255},{109,113,122,255},{220,221,227,255},{233,233,235,255}},
         {{235,210,140,255},{147,112,52,255},{242,233,213,255},{248,242,228,255}},
-        {{232,103,87,255},{135,27,29,255},{22,22,28,255},{33,34,41,255}}
+        {{130,135,148,255},{44,46,53,255},{20,20,26,255},{28,28,35,255}}
     };
     static const unsigned char spot[4][2] = {{40,40},{151,151},{125,125},{100,62}};
     int f, i, c;
@@ -555,6 +555,8 @@ static void test_cache(void)
 static void test_registry(void)
 {
     int i, j;
+    /* Dark was Sport: its key stays, for saved preferences. */
+    assert(!strcmp(dock_clock_faces[dock_clock_face_index("sport")].name,"Dark"));
     assert(dock_clock_face_count >= 1 && !strcmp(dock_clock_faces[0].key,"chrome"));
     for (i = 0; i < dock_clock_face_count; ++i) {
         const DockClockFace *f = &dock_clock_faces[i];
