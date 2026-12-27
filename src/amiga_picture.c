@@ -1,4 +1,5 @@
 #include "amiga_picture.h"
+#include "jpeg_thumb.h"
 #include <cybergraphx/cybergraphics.h>
 #include <datatypes/datatypesclass.h>
 #include <datatypes/pictureclass.h>
@@ -28,7 +29,7 @@ struct Library *DataTypesBase;
 struct Library *CyberGfxBase;
 
 /* MAX_BYTES: a 5 MB JPEG takes 7 s. */
-enum { CORNER = 6, MAX_SIDE = 8192, MAX_BYTES = 8*1024*1024, PATH_BYTES = 512 };
+enum { CORNER = 6, PICTURE_MAX = 256, MAX_SIDE = 8192, MAX_BYTES = 8*1024*1024, PATH_BYTES = 512 };
 
 /* The thumbnails on disk: one file per picture path, rewritten when the
    picture changes. */
@@ -43,6 +44,7 @@ typedef struct {
 struct AmigaPictureJob {
     char path[PATH_BYTES];
     int size, ok;
+    struct Task *owner;
     volatile int done;
     UBYTE *pixels; /* RGB, AllocVec */
 };
@@ -124,19 +126,33 @@ static void sample_square(const UBYTE *rgb, int width, int height, UBYTE *out, i
 {
     int side = width < height ? width : height, x, y;
     const UBYTE *corner = rgb+((size_t)((height-side)/2)*width+(width-side)/2)*3;
+    /* The columns of each output pixel, found once: offset and count. */
+    UWORD from_x[PICTURE_MAX], wide[PICTURE_MAX];
+    for (x = 0; x < size; ++x) {
+        int x0 = x*side/size, x1 = (x+1)*side/size;
+        from_x[x] = x0*3;
+        wide[x] = x1 > x0 ? x1-x0 : 1;
+    }
     for (y = 0; y < size; ++y) {
-        int y0 = y*side/size, y1 = (y+1)*side/size;
-        if (y1 <= y0) y1 = y0+1;
+        int y0 = y*side/size, y1 = (y+1)*side/size, high;
+        ULONG last = 0, inverse = 0;
+        const UBYTE *row = corner+(size_t)y0*width*3;
+        high = y1 > y0 ? y1-y0 : 1;
         for (x = 0; x < size; ++x, out += 3) {
-            int x0 = x*side/size, x1 = (x+1)*side/size, sx, sy;
-            ULONG r = 0, g = 0, b = 0, count;
-            if (x1 <= x0) x1 = x0+1;
-            for (sy = y0; sy < y1; ++sy) {
-                const UBYTE *from = corner+((size_t)sy*width+x0)*3;
-                for (sx = x0; sx < x1; ++sx, from += 3) { r += from[0]; g += from[1]; b += from[2]; }
+            const UBYTE *line = row+from_x[x];
+            int sx, sy;
+            ULONG r = 0, g = 0, b = 0, count = (ULONG)wide[x]*high;
+            for (sy = 0; sy < high; ++sy, line += width*3) {
+                const UBYTE *from = line;
+                for (sx = 0; sx < wide[x]; ++sx, from += 3) { r += from[0]; g += from[1]; b += from[2]; }
             }
-            count = (ULONG)(x1-x0)*(y1-y0);
-            out[0] = r/count; out[1] = g/count; out[2] = b/count;
+            if (count == 1) { out[0] = r; out[1] = g; out[2] = b; continue; }
+            /* Two or three counts per row: divide once for each, rounding
+               the inverse up so that even pixels stay what they were. */
+            if (count != last) { last = count; inverse = (65536+count-1)/count; }
+            out[0] = (r*inverse)>>16;
+            out[1] = (g*inverse)>>16;
+            out[2] = (b*inverse)>>16;
         }
     }
 }
@@ -198,6 +214,21 @@ static __attribute__((noinline)) int decode_jpeg(const UBYTE *data, ULONG length
     jpeg_destroy_decompress(&c);
     FreeVec(rgb);
     return 1;
+}
+
+/* The thumbnail decoder where the picture is one it takes, else libjpeg. */
+static int decode_jpeg_thumb(const UBYTE *data, ULONG length, UBYTE *out, int size)
+{
+    size_t need = dock_jpeg_thumb_work(data,length,size);
+    void *work = need ? AllocVec(need,MEMF_ANY) : NULL;
+    const unsigned char *rgb;
+    int side, ok = 0;
+    if (work && dock_jpeg_thumb(data,length,size,work,&rgb,&side)) {
+        sample_square(rgb,side,side,out,size);
+        ok = 1;
+    }
+    FreeVec(work);
+    return ok || decode_jpeg(data,length,out,size);
 }
 
 /* The picture through datatypes, its centre square read from the bitmap
@@ -278,7 +309,7 @@ static int decode(const char *path, ULONG length, UBYTE *out, int size)
     }
     data = AllocVec(length,MEMF_ANY);
     if (data && Seek(file,0,OFFSET_BEGINNING) >= 0 && Read(file,data,length) == (LONG)length)
-        ok = decode_jpeg(data,length,out,size);
+        ok = decode_jpeg_thumb(data,length,out,size);
     FreeVec(data);
     Close(file);
     return ok;
@@ -299,6 +330,7 @@ static void worker(void)
     }
     FreeVec(header);
     Forbid(); /* gone before the dock can unload this code */
+    Signal(job->owner,AMIGA_PICTURE_SIGNAL); /* it runs after this task */
     job->done = 1;
 }
 
@@ -307,11 +339,12 @@ AmigaPictureJob *amiga_picture_start(const char *path, int size)
     struct AmigaPictureJob *job;
     struct Process *process;
     static struct Message start; /* one job at a time */
-    if (strlen(path) >= sizeof(job->path)) return NULL;
+    if (strlen(path) >= sizeof(job->path) || size < 1 || size > PICTURE_MAX) return NULL;
     job = AllocVec(sizeof(*job),MEMF_PUBLIC|MEMF_CLEAR);
     if (!job) return NULL;
     strcpy(job->path,path);
     job->size = size;
+    job->owner = FindTask(NULL);
     process = CreateNewProcTags(NP_Entry,(ULONG)worker,NP_Name,(ULONG)"DockAwesome picture",
         NP_Priority,(ULONG)-25,NP_StackSize,65536,NP_CopyVars,FALSE,NP_WindowPtr,(ULONG)-1,TAG_DONE);
     if (!process) { FreeVec(job); return NULL; }

@@ -2,6 +2,7 @@
    preferences, profiling and the event loop. The input handler, Workbench
    status, Workbench client and the surface backends are separate modules
    (amiga_app.h). */
+#include "amiga_picture.h"
 #include "amiga_app.h"
 #include "amiga_folder.h"
 
@@ -2026,10 +2027,21 @@ static int prefetch_stack_icons(App *app)
         app->screen->MouseY-app->top;
     if (!dock_edge_layout(&app->settings,app->edge,app->count,app->width,app->height,0,0,0,rest))
         memcpy(rest,app->placement,(size_t)app->count*sizeof(*rest));
+    /* Pictures are decoded by their own task, one at a time: each step only
+       starts the next, so they take no turns from the icons. */
+    for (i = 0; i < app->count; ++i) {
+        Item *item = &app->items[i];
+        if (!stack_box(item) || !item->prefetch || item->view != DOCK_VIEW_PICTURES) continue;
+        stack_anchor(app,i,&x,&y);
+        if (!dock_ui_prefetch_folder(app->ui,i,app->edge,x,y,item->path,item->sort,item->view,
+                app->settings.base_size,read_folder_icon,app))
+            item->prefetch = 0;
+        break;
+    }
     for (i = 0; i < app->count; ++i) {
         const Item *item = &app->items[i];
         int centre, distance;
-        if (!stack_box(item) || !item->prefetch) continue;
+        if (!stack_box(item) || !item->prefetch || item->view == DOCK_VIEW_PICTURES) continue;
         centre = (app->edge == DOCK_EDGE_BOTTOM ? rest[i].x : rest[i].y)+rest[i].size/2;
         distance = abs(centre-pointer);
         if (best < 0 || item->prefetch_turns < app->items[best].prefetch_turns ||
@@ -2037,13 +2049,14 @@ static int prefetch_stack_icons(App *app)
             best = i; best_distance = distance;
         }
     }
-    if (best < 0) return 0;
-    stack_anchor(app,best,&x,&y);
-    ++app->items[best].prefetch_turns;
-    ++app->stats.prefetch_reads;
-    if (!dock_ui_prefetch_folder(app->ui,best,app->edge,x,y,app->items[best].path,
-            app->items[best].sort,app->items[best].view,app->settings.base_size,read_folder_icon,app))
-        app->items[best].prefetch = 0;
+    if (best >= 0) {
+        stack_anchor(app,best,&x,&y);
+        ++app->items[best].prefetch_turns;
+        ++app->stats.prefetch_reads;
+        if (!dock_ui_prefetch_folder(app->ui,best,app->edge,x,y,app->items[best].path,
+                app->items[best].sort,app->items[best].view,app->settings.base_size,read_folder_icon,app))
+            app->items[best].prefetch = 0;
+    }
     for (i = 0; i < app->count; ++i) pending += stack_box(&app->items[i]) && app->items[i].prefetch;
     return pending > 0;
 }
@@ -2805,7 +2818,7 @@ static __attribute__((noinline)) void event_loop(App *app)
             (app->launch_port ? (1UL<<app->launch_port->mp_SigBit) : 0) |
             (app->status_notify ? (1UL<<app->status_notify_bit) : 0) |
             app->input_context.signal | dock_ui_signal_mask(app->ui) | reset_watch_mask(app) |
-            SIGBREAKF_CTRL_C);
+            AMIGA_PICTURE_SIGNAL | SIGBREAKF_CTRL_C);
         struct IntuiMessage *msg;
         DockUIAction action;
         int redraw = app->gesture_redraw, recreate = 0, save = 0, due;
@@ -3026,7 +3039,8 @@ static __attribute__((noinline)) void event_loop(App *app)
         if (due) program_poll_schedule(app);
         /* A background poll while nothing moves and the pointer is off the
            dock: read one more Folder Stack icon ahead of its opening. */
-        if (due && !app->active && !app->gesture.active && !animation_needed(app)) {
+        if ((due || (signals & AMIGA_PICTURE_SIGNAL)) && !app->active && !app->gesture.active &&
+            !animation_needed(app)) {
             /* The labels first: each is wanted at the first hover. */
             if (!(app->label_max_width && prebuild_label(app)) && !clock_prebuild(app) &&
                 app->prefetch_pending)

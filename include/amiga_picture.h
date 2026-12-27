@@ -1,12 +1,16 @@
 #ifndef AMIGA_PICTURE_H
 #define AMIGA_PICTURE_H
 
+#include <dos/dos.h>
 #include "dock_core.h"
 
 /* Picture thumbnails: the centre square of a picture at size, with rounded
    corners (RGBA, straight alpha; the caller frees out->pixels). JPEG is
    decoded by libjpeg at a reduced scale, other formats by datatypes. Each
    is kept on disk, so a picture is decoded once. */
+/* Sent to the task that started a job when it is done. */
+#define AMIGA_PICTURE_SIGNAL SIGBREAKF_CTRL_F
+
 typedef struct AmigaPictureJob AmigaPictureJob;
 
 /* The thumbnail kept on disk for the file as it is now; 0 without one. */

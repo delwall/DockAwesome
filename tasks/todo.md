@@ -5,7 +5,13 @@ Speed (2026-12-27, ApolloOS R9.5, 72 JPEG in Personal:Pictures, tile 112):
 - Progressive JPEG stops after its first (DC) scan: decode 27.2 -> 20.9 s, whole pass 35.0 -> 28.4 s.
 - Picture stacks are read ahead into the disk cache (worker at priority -25): 83 files about 60 s
   after the dock started; the box then opens with its pages filled.
-- Left: baseline Huffman decoding (an own 68080 thumbnail decoder); 5472x3648 takes 6 s.
+- Own thumbnail decoder (src/jpeg_thumb.c): 70 of 72 JPEG, libjpeg 21.7 s -> 10.9 s, mean tile
+  difference 1.5/255. Room.jpg 6.1 -> 2.5 s. libjpeg keeps what it refuses.
+  68080: BFEXTU step-over loop (six instructions, two codes a lookup), unstuffing four bytes at a
+  time. No AMMX: the serial Huffman chain is the cost. Core here is 64-bit AMMX.
+- Read-ahead with the worker waking the dock: all 83 files 43 s after the first (50 before).
+- Left: the dock's own startup work goes before the read-ahead; Home.jpg and GreenForest.jpg
+  (0.9 and 0.3 s) stay with libjpeg.
 
 Owner: "drop the filenames, enlarge pictures and decrease padding."
 
