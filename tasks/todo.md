@@ -10,6 +10,14 @@ Speed (2026-12-27, ApolloOS R9.5, 72 JPEG in Personal:Pictures, tile 112):
   68080: BFEXTU step-over loop (six instructions, two codes a lookup), unstuffing four bytes at a
   time. No AMMX: the serial Huffman chain is the cost. Core here is 64-bit AMMX.
 - Read-ahead with the worker waking the dock: all 83 files 43 s after the first (50 before).
+- PNG, GIF, ILBM/PBM, BMP: src/picture_thumb.c (own inflate, Paeth in 68080 asm), datatypes for
+  what it refuses (interlaced PNG, compressed BMP). Against datatypes: IFF 530 -> 85 ms, RGBA
+  1920x1080 PNG 5.3 -> 3.0 s, other PNG about 1.7x. BMP had no datatype: now shown. All 83
+  files read ahead in 34 s. Kept in the binary (a datatype must deliver the whole picture).
+- A datatype never finished a 1920x1080 test GIF or BMP (most likely the GIF) in the bench at
+  priority -1 and the Amiga needed a reboot; the dock's worker runs at -25, under SDIO's -21.
+- Could go further: Paeth over a whole RGBA pixel with AMMX (pmax/pcmp are gone in the 128-bit
+  core).
 - Left: the dock's own startup work goes before the read-ahead; Home.jpg and GreenForest.jpg
   (0.9 and 0.3 s) stay with libjpeg.
 

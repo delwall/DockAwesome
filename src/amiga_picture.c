@@ -1,5 +1,6 @@
 #include "amiga_picture.h"
 #include "jpeg_thumb.h"
+#include "picture_thumb.h"
 #include <cybergraphx/cybergraphics.h>
 #include <datatypes/datatypesclass.h>
 #include <datatypes/pictureclass.h>
@@ -231,6 +232,22 @@ static int decode_jpeg_thumb(const UBYTE *data, ULONG length, UBYTE *out, int si
     return ok || decode_jpeg(data,length,out,size);
 }
 
+/* A PNG, GIF, ILBM or BMP by the dock's own decoders; 0 leaves it to the
+   datatypes. */
+static int decode_other(const UBYTE *data, ULONG length, UBYTE *out, int size)
+{
+    size_t need = dock_picture_thumb_work(data,length,size);
+    void *work = need ? AllocVec(need,MEMF_ANY) : NULL;
+    const unsigned char *rgb;
+    int side, ok = 0;
+    if (work && dock_picture_thumb(data,length,size,work,&rgb,&side)) {
+        sample_square(rgb,side,side,out,size);
+        ok = 1;
+    }
+    FreeVec(work);
+    return ok;
+}
+
 /* The picture through datatypes, its centre square read from the bitmap
    they laid it out in. -1 when that is not truecolor (a paletted picture
    without remapping). (PDTM_READPIXELARRAY returns nothing on ApolloOS.) */
@@ -295,24 +312,20 @@ static int decode_datatypes(const char *path, UBYTE *out, int size)
     return result > 0;
 }
 
-/* A JPEG goes to libjpeg alone: ApolloOS's datatype never finishes a
-   progressive one. */
+/* The dock's own decoders first. A JPEG never goes to the datatypes:
+   ApolloOS's never finishes a progressive one. */
 static int decode(const char *path, ULONG length, UBYTE *out, int size)
 {
-    UBYTE start[2], *data;
-    BPTR file = Open((STRPTR)path,MODE_OLDFILE);
-    int ok = 0;
-    if (!file) return 0;
-    if (Read(file,start,2) != 2 || start[0] != 0xff || start[1] != 0xd8) {
-        Close(file);
-        return decode_datatypes(path,out,size);
+    UBYTE *data = AllocVec(length,MEMF_ANY);
+    BPTR file = data ? Open((STRPTR)path,MODE_OLDFILE) : 0;
+    int ok = 0, jpeg = 0;
+    if (file && Read(file,data,length) == (LONG)length) {
+        jpeg = length >= 2 && data[0] == 0xff && data[1] == 0xd8;
+        ok = jpeg ? decode_jpeg_thumb(data,length,out,size) : decode_other(data,length,out,size);
     }
-    data = AllocVec(length,MEMF_ANY);
-    if (data && Seek(file,0,OFFSET_BEGINNING) >= 0 && Read(file,data,length) == (LONG)length)
-        ok = decode_jpeg_thumb(data,length,out,size);
+    if (file) Close(file);
     FreeVec(data);
-    Close(file);
-    return ok;
+    return ok || (!jpeg && decode_datatypes(path,out,size));
 }
 
 static void worker(void)
