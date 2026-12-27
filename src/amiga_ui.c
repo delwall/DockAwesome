@@ -3337,26 +3337,17 @@ static int folder_hit(const DockUI *ui, int x, int y)
 static struct BitMap *slide_strip(const DockUI *ui, const DockImage *left_page,
     const DockImage *right_page, int left, int top, int width, int height)
 {
-    struct BitMap *screen = ui->popup->RPort->BitMap, *strip = NULL;
+    struct BitMap *screen = ui->popup->RPort->BitMap, *strip;
     struct RastPort rp;
-    const DockImage *page[2] = {left_page,right_page};
-    DockImage both = {2*width,height,malloc((size_t)width*height*8)};
-    int i, y;
-    if (!both.pixels) return NULL;
-    for (i = 0; i < 2; ++i)
-        for (y = 0; y < height; ++y)
-            memcpy(both.pixels+((size_t)y*both.width+i*width)*4,
-                page[i]->pixels+((size_t)(y+top)*page[i]->width+left)*4,(size_t)width*4);
-    strip = AllocBitMap(both.width,height,GetBitMapAttr(screen,BMA_DEPTH),BMF_MINPLANES,screen);
-    if (strip) {
-        InitRastPort(&rp);
-        rp.BitMap = strip;
-        if (!amiga_display_write_rgba(ui->popup_display,&rp,&both)) {
-            FreeBitMap(strip);
-            strip = NULL;
-        }
+    strip = AllocBitMap(2*width,height,GetBitMapAttr(screen,BMA_DEPTH),BMF_MINPLANES,screen);
+    if (!strip) return NULL;
+    InitRastPort(&rp);
+    rp.BitMap = strip;
+    if (!amiga_display_write_part(ui->popup_display,&rp,left_page,left,top,width,height,0,0) ||
+        !amiga_display_write_part(ui->popup_display,&rp,right_page,left,top,width,height,width,0)) {
+        FreeBitMap(strip);
+        return NULL;
     }
-    free(both.pixels);
     return strip;
 }
 
