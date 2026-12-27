@@ -125,7 +125,7 @@ static const char about_url[] = "https://github.com/delwall/DockAwesome";
 enum {
     FOLDER_COLS = 12, FOLDER_ROWS = 10,
 
-    FOLDER_OPEN_MS = 130, FOLDER_CLOSE_MS = 130,
+    FOLDER_OPEN_MS = 130, FOLDER_CLOSE_MS = 130, FOLDER_SLIDE_MS = 180,
     FOLDER_TIP = 7, FOLDER_TIP_HALF = 9, FOLDER_BACKDROP_LAYERS = 16,
     FOLDER_GAP = 10, /* between the box and the anchor at the dock */
     FOLDER_TINT_SHIFT = 3, /* the glass passes an eighth of the backdrop */
@@ -186,6 +186,7 @@ typedef struct {
     DockRect motion_rect;
     DockImage artwork;
     DockImage loaded[FOLDER_COLS*FOLDER_ROWS];
+    unsigned char shown[FOLDER_COLS*FOLDER_ROWS]; /* already in the artwork */
 } FolderView;
 
 /* Folder Stack icons as built, kept between openings: reading one takes
@@ -1806,6 +1807,7 @@ static void reset_folder_page(DockUI *ui)
     f->fill_start = f->read_sum = f->read_max = 0;
     f->read_count = f->cache_hits = f->fill_reported = 0;
     free_folder_icons(f);
+    memset(f->shown,0,sizeof(f->shown));
     if (f->motion == FOLDER_OPENING) {
         /* Icons already in the cache (the prefetch read them) grow with
            the box; the rest show their placeholder until they are read. */
@@ -2256,6 +2258,7 @@ static int load_folder_icon(DockUI *ui, int present)
         }
     }
     if (!ok) return 1;
+    if (f->shown[i]) return 1; /* slid in with its page */
     if (!f->artwork_ready && !prepare_folder_artwork(ui)) {
         free(icon.pixels); f->loaded[i] = (DockImage){0};
         return 1;
@@ -3328,6 +3331,112 @@ static int folder_hit(const DockUI *ui, int x, int y)
     return slot <= folder_visible_files(f) ? slot : FOLDER_OUTSIDE;
 }
 
+/* The two pages side by side in a bitmap, the sliding area of each:
+   a frame of the slide is then one blit. The faint backdrop in the glass
+   moves along with them. */
+static struct BitMap *slide_strip(const DockUI *ui, const DockImage *left_page,
+    const DockImage *right_page, int left, int top, int width, int height)
+{
+    struct BitMap *screen = ui->popup->RPort->BitMap, *strip = NULL;
+    struct RastPort rp;
+    const DockImage *page[2] = {left_page,right_page};
+    DockImage both = {2*width,height,malloc((size_t)width*height*8)};
+    int i, y;
+    if (!both.pixels) return NULL;
+    for (i = 0; i < 2; ++i)
+        for (y = 0; y < height; ++y)
+            memcpy(both.pixels+((size_t)y*both.width+i*width)*4,
+                page[i]->pixels+((size_t)(y+top)*page[i]->width+left)*4,(size_t)width*4);
+    strip = AllocBitMap(both.width,height,GetBitMapAttr(screen,BMA_DEPTH),BMF_MINPLANES,screen);
+    if (strip) {
+        InitRastPort(&rp);
+        rp.BitMap = strip;
+        if (!amiga_display_write_rgba(ui->popup_display,&rp,&both)) {
+            FreeBitMap(strip);
+            strip = NULL;
+        }
+    }
+    free(both.pixels);
+    return strip;
+}
+
+/* Slide from the shown page to f->page: what is already kept (in memory or
+   as a thumbnail on disk) slides in with it, the rest loads after. */
+static __attribute__((noinline)) void slide_folder_page(DockUI *ui, int forward)
+{
+    FolderView *f = &ui->folder;
+    DockImage from = {0};
+    int width = ui->popup->Width, height = ui->popup->Height;
+    int left = f->body_left+1, span = f->body_width-2, top = f->header;
+    int rows = f->rows*f->cell_height, i;
+
+    if (f->motion || !f->artwork_ready || !ui->folder_aa || !ui->popup_glass.pixels ||
+        !ui->popup_display || span <= 0 || rows <= 0 || top+rows > height ||
+        f->artwork.width != width || f->artwork.height != height) {
+        reset_folder_page(ui);
+        return;
+    }
+    from = f->artwork;
+    f->artwork = (DockImage){0};
+    ++ui->folder_pages_shown;
+    f->next_icon = f->needs_repaint = f->artwork_ready = 0;
+    f->hover = -1;
+    free_folder_icons(f);
+    memset(f->shown,0,sizeof(f->shown));
+    for (i = 0; i < folder_visible_files(f); ++i) {
+        char path[DOCK_PREFS_PATH_CAP];
+        const DockFolderEntry *entry = &f->entries[f->page*folder_page_size(f)+i];
+        const FolderCachedIcon *cached;
+        strcpy(path,f->path);
+        if (!AddPart((STRPTR)path,(STRPTR)entry->name,sizeof(path))) continue;
+        if ((cached = cached_folder_icon(ui,view_key(&f->anchor,path),path,entry->stamp,f->thumb)))
+            copy_image(&f->loaded[i],&cached->icon);
+        else if (f->anchor.pictures && !entry->drawer) {
+            void *requesters = amiga_requesters_off();
+            if (amiga_picture_cached(path,f->thumb,&f->loaded[i]))
+                cache_folder_icon(ui,view_key(&f->anchor,path),path,entry->stamp,&f->loaded[i],1);
+            amiga_requesters_restore(requesters);
+        }
+    }
+    if (prepare_folder_artwork(ui)) {
+        struct BitMap *strip;
+        for (i = 0; i < folder_visible_files(f); ++i)
+            if (f->loaded[i].pixels) {
+                dock_blend(&f->artwork,&f->loaded[i],folder_icon_left(f,i),folder_icon_top(f,i));
+                f->shown[i] = 1;
+            }
+        strip = slide_strip(ui,forward ? &from : &f->artwork,forward ? &f->artwork : &from,
+            left,top,span,rows);
+        if (strip) {
+            struct EClockVal now;
+            ULONG hz = ReadEClock(&now), start = now.ev_lo, ticks = hz*FOLDER_SLIDE_MS/1000;
+            int moved, frames = 0;
+            do {
+                ULONG elapsed;
+                int rest;
+                WaitTOF();
+                ReadEClock(&now);
+                elapsed = now.ev_lo-start;
+                rest = elapsed >= ticks ? 0 : 256-(int)(elapsed*256/ticks);
+                moved = span-span*rest/256*rest/256;
+                BltBitMapRastPort(strip,forward ? moved : span-moved,0,ui->popup->RPort,
+                    left,top,span,rows,0xc0);
+                ++frames;
+            } while (moved < span);
+            WaitBlit();
+            if (f->anchor.profile && hz) {
+                ReadEClock(&now);
+                printf("Folder Stack slide: %d frames in %lu us, %dx%d\n",frames,
+                    (unsigned long)((uint64_t)(now.ev_lo-start)*1000000/hz),span,rows);
+                fflush(stdout);
+            }
+            FreeBitMap(strip);
+        }
+    }
+    free(from.pixels);
+    paint_folder(ui);
+}
+
 static int folder_select(DockUI *ui, int hit, char *open_path)
 {
     FolderView *f = &ui->folder;
@@ -3337,8 +3446,10 @@ static int folder_select(DockUI *ui, int hit, char *open_path)
         if (hit == FOLDER_PREV && f->page) --f->page;
         else if (hit == FOLDER_NEXT && f->page < folder_last_page(f)) ++f->page;
         else return DOCK_UI_NONE;
-        if (f->motion) clear_folder_motion(f);
-        reset_folder_page(ui);
+        if (f->motion) {
+            clear_folder_motion(f);
+            reset_folder_page(ui);
+        } else slide_folder_page(ui,hit == FOLDER_NEXT);
         return DOCK_UI_REFRESH;
     }
     strcpy(path,f->path);
