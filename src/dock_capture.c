@@ -35,6 +35,9 @@ int dock_capture_rect(DockRect *out, int x0, int y0, int x1, int y1, int width, 
 {
     const DockRect screen = {0,0,width,height};
     DockRect r = {x0 < x1 ? x0 : x1, y0 < y1 ? y0 : y1, x0 < x1 ? x1 : x0, y0 < y1 ? y1 : y0};
+    /* The pointer stops one short of the far edges: there it means the edge. */
+    if (r.right == width-1 && r.right > r.left) r.right = width;
+    if (r.bottom == height-1 && r.bottom > r.top) r.bottom = height;
     return dock_rect_intersect(out,&r,&screen);
 }
 

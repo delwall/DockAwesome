@@ -12,6 +12,8 @@ static void rectangles(void)
     assert(dock_capture_rect(&r,10,20,4,5,100,100) && r.left == 4 && r.top == 5 && r.right == 10 && r.bottom == 20);
     assert(!dock_capture_rect(&r,7,7,7,30,100,100));
     assert(dock_capture_rect(&r,-5,-5,200,200,100,80) && r.left == 0 && r.right == 100 && r.bottom == 80);
+    assert(dock_capture_rect(&r,0,0,99,79,100,80) && r.right == 100 && r.bottom == 80);
+    assert(!dock_capture_rect(&r,99,0,99,40,100,80));
     /* a - b covers each pixel of a outside b exactly once. */
     for (ax = 0; ax < 6; ++ax) for (ay = 0; ay < 6; ++ay) for (bx = 0; bx < 6; ++bx) for (by = 0; by < 6; ++by) {
         const DockRect a = {ax,ay,ax+3,ay+4}, b = {bx,by,bx+4,by+2};
