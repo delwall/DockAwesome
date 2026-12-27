@@ -170,7 +170,7 @@ void amiga_pip_suspend(AmigaPip *p)
 int amiga_pip_resume(AmigaPip *p)
 {
 #ifdef DOCK_AMMX
-    if (!p || !p->touched || IntuitionBase->FirstScreen != p->screen) return 0;
+    if (!p || !p->touched) return 0;
     reg32(p,0x08,(ULONG)p->pixels[p->front]);
     reg16(p,0x12,(UWORD)p->stride);
     p->configured=1;

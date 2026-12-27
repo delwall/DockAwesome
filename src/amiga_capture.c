@@ -319,6 +319,15 @@ static void activate_again(struct Screen *screen, struct Window *active)
     if (w) ActivateWindow(w);
 }
 
+/* A screen switch reaches the display later than the call: wait it out, at
+   most a second, then a few fields more. */
+static void settle(const struct Screen *own, int front)
+{
+    int fields;
+    for (fields = 0; fields < 50 && (IntuitionBase->FirstScreen == own) != front; ++fields) WaitTOF();
+    for (fields = 0; fields < 3; ++fields) WaitTOF();
+}
+
 static int save(const char *drawer, const unsigned char *rgb, int width, const DockRect *r)
 {
     char path[600];
@@ -379,14 +388,19 @@ int amiga_capture_run(struct Screen *screen, const AmigaCaptureDock *dock,
     ScreenToFront(own);
     ActivateWindow(c.window);
     /* The dock stays until its copy is on the display. */
-    if (dock && dock->pixels && dock->hide) { WaitTOF(); dock->hide(dock->context); }
+    settle(own,1);
+    if (dock && dock->pixels && dock->hide) dock->hide(dock->context);
     chosen = choose(&c,&result);
     ClearPointer(c.window);
-    /* The dock is back over its own copy before the copy goes. */
+    /* The dock is back over its own copy before the copy goes, and once
+       more after, should the switch have turned it off. */
     BltBitMapRastPort(c.plain,0,0,c.window->RPort,0,0,c.width,c.height,0xc0);
-    ScreenToBack(own);
+    WaitBlit();
     if (dock && dock->pixels && dock->show) dock->show(dock->context);
     WaitTOF();
+    ScreenToBack(own);
+    settle(own,0);
+    if (dock && dock->pixels && dock->show) dock->show(dock->context);
     CloseWindow(c.window);
     CloseScreen(own);
     own = NULL;
