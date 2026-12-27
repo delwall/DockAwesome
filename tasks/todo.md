@@ -7,7 +7,8 @@ window under the pointer marked by a fade; PNG files in a drawer chosen in Setti
       built and tried on ApolloOS R9.5 with injected keys and mouse.
 - [x] Owner tries it with the real keyboard and mouse (ApolloOS).
 - [x] AmigaOS 3.2.3 (24-bit screen): capture, full screen with the dock, window pick, drawer
-      requester, with injected keys and mouse. AOS 3.1.4.1, 3.9, AmiKit, Coffin untested.
+      requester, with injected keys and mouse.
+- [x] AOS 3.1.4.1, 3.9, Coffin, AmiKit XE: hotkey and full-screen capture, dock included.
 
 Found on the way: the module needs its own cybergraphics base (the global one is only open in
 the picture worker: Software Failure). Text() into the capture window never returned on ApolloOS R9.5 (froze the machine;
