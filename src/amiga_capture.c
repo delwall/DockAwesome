@@ -6,6 +6,7 @@
 #include <graphics/layers.h>
 #include <utility/date.h>
 #include <dos/dos.h>
+#include <dos/dostags.h>
 #include <cybergraphx/cybergraphics.h>
 /* A base of its own: the global one is the picture worker's. */
 #define CYBERGFX_BASE_NAME capture_cyber
@@ -301,18 +302,73 @@ static void settle(const struct Screen *own, int front)
     for (fields = 0; fields < 3; ++fields) WaitTOF();
 }
 
-static int save(const char *drawer, const unsigned char *rgb, int width, const DockRect *r)
-{
+/* The file is written by a process of its own, below everything else:
+   compressing a full screen takes a second or two, and neither the dock nor
+   the machine waits for it. One at a time. */
+static struct {
+    struct Message start;
+    UBYTE *rgb; /* the whole screen; the process frees it */
+    int width;
+    DockRect area;
     char path[600];
-    FILE *file;
-    int ok;
-    if (!shot_path(drawer,path,sizeof(path))) return 0;
-    file = fopen(path,"wb");
-    if (!file) return 0;
-    ok = dock_png_write(file,rgb+((size_t)r->top*width+r->left)*3,r->right-r->left,r->bottom-r->top,width*3);
-    if (fclose(file)) ok = 0;
-    if (!ok) DeleteFile((STRPTR)path);
-    return ok;
+    volatile int running;
+} saving;
+
+static int to_file(void *context, const unsigned char *data, size_t length)
+{
+    return Write((BPTR)context,(APTR)data,length) == (LONG)length;
+}
+
+static void saver(void)
+{
+    struct Process *self = (struct Process *)FindTask(NULL);
+    const DockRect *r = &saving.area;
+    int width, height, ok = 0;
+    void *work;
+    BPTR file;
+    WaitPort(&self->pr_MsgPort);
+    GetMsg(&self->pr_MsgPort);
+    width = r->right-r->left; height = r->bottom-r->top;
+    work = AllocVec(dock_png_work(width,height),MEMF_ANY);
+    file = work ? Open((STRPTR)saving.path,MODE_NEWFILE) : 0;
+    if (file) {
+        ok = dock_png_write(to_file,(void *)file,
+            saving.rgb+((size_t)r->top*saving.width+r->left)*3,width,height,saving.width*3,work);
+        if (!Close(file)) ok = 0;
+        if (!ok) DeleteFile((STRPTR)saving.path);
+    }
+    FreeVec(work);
+    FreeVec(saving.rgb);
+    if (!ok) {
+        static struct EasyStruct failed = {sizeof(failed),0,(STRPTR)"DockAwesome",
+            (STRPTR)"Cannot save the screen capture to\n%s",(STRPTR)"OK"};
+        ULONG args[1] = {(ULONG)saving.path};
+        EasyRequestArgs(NULL,&failed,NULL,args);
+    }
+    Forbid(); /* gone before the dock can unload this code */
+    saving.running = 0;
+}
+
+void amiga_capture_finish(void)
+{
+    while (saving.running) Delay(5);
+}
+
+/* Hands rgb over to the saving process. 0, and rgb stays the caller's. */
+static int save(const char *drawer, UBYTE *rgb, int width, const DockRect *area)
+{
+    struct Process *process;
+    amiga_capture_finish();
+    if (!shot_path(drawer,saving.path,sizeof(saving.path))) return 0;
+    saving.rgb = rgb;
+    saving.width = width;
+    saving.area = *area;
+    saving.running = 1;
+    process = CreateNewProcTags(NP_Entry,(ULONG)saver,NP_Name,(ULONG)"DockAwesome screenshot",
+        NP_Priority,(ULONG)-25,NP_StackSize,65536,NP_CopyVars,FALSE,TAG_DONE);
+    if (!process) { saving.running = 0; return 0; }
+    PutMsg(&process->pr_MsgPort,&saving.start);
+    return 1;
 }
 
 int amiga_capture_run(struct Screen *screen, const AmigaCaptureDock *dock,
@@ -387,7 +443,8 @@ int amiga_capture_run(struct Screen *screen, const AmigaCaptureDock *dock,
     if (chosen < 0) status = -1;
     else if (chosen) {
         *error = "Cannot save the screen capture. Check the Screenshots drawer.";
-        status = save(drawer,rgb,c.width,&result) ? 1 : -1;
+        if (save(drawer,rgb,c.width,&result)) { rgb = NULL; status = 1; }
+        else status = -1;
     }
 done:
     if (own) CloseScreen(own);

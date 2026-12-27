@@ -17,6 +17,9 @@ typedef struct {
     void *context;
 } AmigaCaptureDock;
 
+/* Wait for a file still being written: before the program goes. */
+void amiga_capture_finish(void);
+
 /* As macOS does it: the screen freezes, a drag selects a rectangle, Space
    switches to picking a window, Esc or the right button cancels. The result
    is a PNG in drawer. skip is a window not to offer. 1 saved, 0 cancelled,

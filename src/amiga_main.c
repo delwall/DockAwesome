@@ -3498,6 +3498,7 @@ done:
     dock_ui_destroy(app->ui); app->ui = NULL;
     app->input_context.ui_busy = 0;
     remove_input(app);
+    amiga_capture_finish(); /* its process runs this program's code */
     reset_watch_close(app);
     if (app->pip_dump[0] && app->source_valid && app->canvas.pixels) {
         int source_ok = dump_ppm(app->pip_dump, "source", &app->backdrop);

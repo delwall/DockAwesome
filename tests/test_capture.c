@@ -27,6 +27,11 @@ static void rectangles(void)
     }
 }
 
+static int to_file(void *context, const unsigned char *data, size_t length)
+{
+    return fwrite(data,1,length,context) == length;
+}
+
 /* A square picture comes back pixel for pixel from the thumbnail decoder. */
 static void png(int size, int noise)
 {
@@ -43,7 +48,9 @@ static void png(int size, int noise)
         p[1] = (unsigned char)(noise ? rand() : y);
         p[2] = (unsigned char)(noise ? rand() : 200);
     }
-    assert(dock_png_write(file,rgb,size,size,size*3));
+    work = malloc(dock_png_work(size,size));
+    assert(work && dock_png_write(to_file,file,rgb,size,size,size*3,work));
+    free(work);
     length = ftell(file);
     file_data = malloc(length);
     rewind(file);
