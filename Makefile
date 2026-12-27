@@ -26,7 +26,10 @@ AMIGA_OBJDIR := build/obj080
 AMIGA_ASM_OBJECTS := $(AMIGA_OBJDIR)/ammx.o
 AMIGA_C_SOURCES := $(sort $(wildcard src/*.c))
 AMIGA_C_OBJECTS := $(patsubst src/%.c,$(AMIGA_OBJDIR)/%.o,$(AMIGA_C_SOURCES))
-AMIGA_OBJECTS := $(AMIGA_C_OBJECTS) $(AMIGA_OBJDIR)/amiga_input.o $(AMIGA_ASM_OBJECTS)
+# libjpeg 9f (third_party/jpeg-9f, decompression only), for picture stacks.
+JPEG_DIR := third_party/jpeg-9f
+JPEG_OBJECTS := $(patsubst $(JPEG_DIR)/%.c,$(AMIGA_OBJDIR)/jpeg/%.o,$(sort $(wildcard $(JPEG_DIR)/*.c)))
+AMIGA_OBJECTS := $(AMIGA_C_OBJECTS) $(JPEG_OBJECTS) $(AMIGA_OBJDIR)/amiga_input.o $(AMIGA_ASM_OBJECTS)
 
 .DEFAULT_GOAL := all
 # A failed step must not leave an older or half-made target behind.
@@ -53,6 +56,15 @@ $(AMIGA_OBJDIR)/amiga_cpu_guard.o: CPU_FLAGS := -m68020
 $(AMIGA_OBJDIR)/amiga_input.o: src/amiga_input.s Makefile | check-toolchain
 	@mkdir -p "$(@D)"
 	"$(AMIGA_AS)" -Fhunk -m68020 -opt-speed -o "$@" "$<"
+
+# Third-party code: built as it is, without our warnings.
+$(JPEG_OBJECTS): $(AMIGA_OBJDIR)/jpeg/%.o: $(JPEG_DIR)/%.c $(JPEG_DIR)/jconfig.h $(JPEG_DIR)/jmorecfg.h Makefile | check-toolchain
+	@mkdir -p "$(@D)"
+	"$(AMIGA_CC)" -I$(JPEG_DIR) $(AMIGA_INCLUDES) $(AMIGA_FLAGS) $(CPU_FLAGS) -w -c "$<" -o "$@"
+
+$(AMIGA_OBJDIR)/amiga_picture.o: AMIGA_INCLUDES += -I$(JPEG_DIR)
+# Inline system calls use register variables, which GCC reports across longjmp.
+$(AMIGA_OBJDIR)/amiga_picture.o: AMIGA_FLAGS += -Wno-clobbered
 
 $(AMIGA_OBJDIR)/ammx.o: src/ammx.s Makefile | check-toolchain
 	@mkdir -p "$(@D)"

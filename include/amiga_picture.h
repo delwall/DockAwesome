@@ -3,17 +3,20 @@
 
 #include "dock_core.h"
 
-/* Picture thumbnails through datatypes.library. Decoding takes seconds (a
-   JPEG of 200 KB about 2 s), so each runs in a process of its own. */
+/* Picture thumbnails: the centre square of a picture at size, with rounded
+   corners (RGBA, straight alpha; the caller frees out->pixels). JPEG is
+   decoded by libjpeg at a reduced scale, other formats by datatypes. Each
+   is kept on disk, so a picture is decoded once. */
 typedef struct AmigaPictureJob AmigaPictureJob;
 
-/* Start on the picture in path: its centre square at size, with rounded
-   corners. NULL when it cannot be started. */
+/* The thumbnail kept on disk for the file as it is now; 0 without one. */
+int amiga_picture_cached(const char *path, int size, DockImage *out);
+/* Decode in a process of its own (it takes from a quarter of a second to
+   many seconds). NULL when it cannot be started. */
 AmigaPictureJob *amiga_picture_start(const char *path, int size);
 int amiga_picture_done(const AmigaPictureJob *job);
-/* Wait for the job, free it, and give the thumbnail (RGBA, straight alpha;
-   the caller frees out->pixels). 0 when the file is no picture, or one too
-   large to decode. */
+/* Wait for the job, free it, and give the thumbnail. 0 when the file is no
+   picture, or one too large to decode. */
 int amiga_picture_finish(AmigaPictureJob *job, DockImage *out);
 
 #endif

@@ -1,3 +1,20 @@
+# Picture view for Folder Stacks (branch stack-pictures, test build, not pushed)
+
+Owner: "drop the filenames, enlarge pictures and decrease padding."
+
+- [x] View > Icons / Pictures per stack ("views" in the preferences)
+- [x] 112 px thumbnails, 4 px apart, 6 columns; name in the title on hover
+- [x] Decoding in its own process; libjpeg 9f at reduced scale; thumbnails
+      kept in SYS:Storage/DockAwesomeThumbs
+- [ ] Owner's verdict on ApolloOS
+- [ ] Before release: review, other five systems, cache size limit, a
+      datatypes decode that never ends, README / release notes, the menu's
+      View rows checked on screen
+
+Measured on ApolloOS (datatypes -> libjpeg): Minky.jpg 2.7 s -> 0.24 s,
+Room.jpg 69 s -> 6.6 s, progressive BlobAttack.jpg hung -> 0.48 s. PNG still
+goes through datatypes (6-10 s for 2 MB).
+
 # DockAwesome rename and cleanup
 
 - [x] Rename the application, build and package references, and set the dialog title to About.

@@ -2191,6 +2191,13 @@ static __attribute__((noinline)) int picture_tile(DockUI *ui, unsigned long key,
         if (ours) {
             if (collect_picture(ui,out)) return 1;
         } else {
+            void *requesters = amiga_requesters_off();
+            int kept = amiga_picture_cached(path,PICTURE_SIZE,out);
+            amiga_requesters_restore(requesters);
+            if (kept) {
+                cache_folder_icon(ui,key,path,entry->stamp,out,1);
+                return 1;
+            }
             if (ui->picture) {
                 /* One left over from another page: kept for its next view. */
                 DockImage other = {0};

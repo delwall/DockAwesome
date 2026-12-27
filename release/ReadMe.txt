@@ -49,3 +49,6 @@ What is new is in RELEASE_NOTES.md. New releases:
 
 Report problems to ZyBeR on Discord. Include what you did, what you saw,
 the version from About and the output of DockAwesome --caps.
+
+Picture stacks decode JPEG with libjpeg 9f: this software is based in
+part on the work of the Independent JPEG Group.

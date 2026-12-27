@@ -1,6 +1,6 @@
 #include "amiga_picture.h"
-#include <datatypes/datatypesclass.h>
 #include <cybergraphx/cybergraphics.h>
+#include <datatypes/datatypesclass.h>
 #include <datatypes/pictureclass.h>
 #include <dos/dosextens.h>
 #include <dos/dostags.h>
@@ -13,76 +13,191 @@
 #include <proto/exec.h>
 #include <proto/graphics.h>
 #include <proto/intuition.h>
+#include <setjmp.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#undef GLOBAL /* exec/types.h has its own */
+#include "jpeglib.h"
+#include "jerror.h"
+
+/* The worker runs beside the dock: exec memory and dos.library only, never
+   the C library's heap or stdio. */
 
 struct Library *DataTypesBase;
 struct Library *CyberGfxBase;
 
-/* A 5 MB JPEG took 69 s: larger files keep their icon. */
-enum { CORNER = 6, MAX_SIDE = 8192, MAX_BYTES = 3*1024*1024 };
+/* MAX_BYTES: a 5 MB JPEG takes 7 s. */
+enum { CORNER = 6, MAX_SIDE = 8192, MAX_BYTES = 8*1024*1024, PATH_BYTES = 512 };
+
+/* The thumbnails on disk: one file per picture path, rewritten when the
+   picture changes. */
+#define CACHE_PARENT "SYS:Storage"
+#define CACHE_DRAWER "SYS:Storage/DockAwesomeThumbs"
+typedef struct {
+    ULONG magic, size, file_size, days, minutes, ticks;
+    char path[PATH_BYTES];
+} CacheHeader; /* then size*size RGB pixels */
+#define CACHE_MAGIC 0x44415431UL /* "DAT1" */
 
 struct AmigaPictureJob {
-    char path[512];
+    char path[PATH_BYTES];
     int size, ok;
     volatile int done;
-    UBYTE *pixels; /* AllocVec: the worker stays out of the C library's heap */
+    UBYTE *pixels; /* RGB, AllocVec */
 };
 
-/* Cut the corners to a quarter circle of CORNER px, antialiased by 4x4
-   samples per pixel. */
-static void round_corners(UBYTE *pixels, int size)
+/* What the picture's cache entry must say; 0 when the file cannot be read
+   or is too large. */
+static int describe(const char *path, int size, CacheHeader *header)
 {
-    int x, y, sx, sy;
-    for (y = 0; y < CORNER; ++y) for (x = 0; x < CORNER; ++x) {
-        int inside = 0, alpha, corner;
-        for (sy = 0; sy < 4; ++sy) for (sx = 0; sx < 4; ++sx) {
-            int dx = CORNER*8-(x*8+1+2*sx), dy = CORNER*8-(y*8+1+2*sy);
-            inside += dx*dx+dy*dy <= CORNER*CORNER*64;
-        }
-        alpha = inside*255/16;
-        for (corner = 0; corner < 4; ++corner) {
-            int px = corner&1 ? size-1-x : x, py = corner&2 ? size-1-y : y;
-            pixels[((size_t)py*size+px)*4+3] = alpha;
-        }
+    struct FileInfoBlock *fib = AllocDosObject(DOS_FIB,NULL);
+    BPTR lock = Lock((STRPTR)path,ACCESS_READ);
+    int ok = fib && lock && strlen(path) < PATH_BYTES && Examine(lock,fib) &&
+        fib->fib_DirEntryType < 0 && fib->fib_Size > 0 && fib->fib_Size <= MAX_BYTES;
+    if (ok) {
+        memset(header,0,sizeof(*header));
+        header->magic = CACHE_MAGIC;
+        header->size = size;
+        header->file_size = fib->fib_Size;
+        header->days = fib->fib_Date.ds_Days;
+        header->minutes = fib->fib_Date.ds_Minute;
+        header->ticks = fib->fib_Date.ds_Tick;
+        strcpy(header->path,path);
     }
-}
-
-/* Each output pixel is the mean of the source pixels it covers; the picture
-   is read one output row's worth at a time. */
-static int sample_square(struct RastPort *source, int left, int top, int side,
-    UBYTE *out, int size)
-{
-    int rows = side/size+2, x, y, ok = 0;
-    unsigned char *strip = AllocVec((ULONG)side*rows*3,MEMF_ANY);
-    if (!strip) return 0;
-    for (y = 0; y < size; ++y) {
-        int y0 = y*side/size, y1 = (y+1)*side/size;
-        if (y1 <= y0) y1 = y0+1;
-        if (!ReadPixelArray(strip,0,0,side*3,source,left,top+y0,side,y1-y0,RECTFMT_RGB)) goto done;
-        for (x = 0; x < size; ++x) {
-            int x0 = x*side/size, x1 = (x+1)*side/size, sx, sy;
-            unsigned long r = 0, g = 0, b = 0, count;
-            unsigned char *to = out+((size_t)y*size+x)*4;
-            if (x1 <= x0) x1 = x0+1;
-            for (sy = 0; sy < y1-y0; ++sy) {
-                const unsigned char *from = strip+((size_t)sy*side+x0)*3;
-                for (sx = x0; sx < x1; ++sx, from += 3) { r += from[0]; g += from[1]; b += from[2]; }
-            }
-            count = (unsigned long)(x1-x0)*(y1-y0);
-            to[0] = r/count; to[1] = g/count; to[2] = b/count; to[3] = 255;
-        }
-    }
-    ok = 1;
-done:
-    FreeVec(strip);
+    if (lock) UnLock(lock);
+    if (fib) FreeDosObject(DOS_FIB,fib);
     return ok;
 }
 
-/* The bitmap datatypes laid the picture out in, sampled into job->pixels.
-   -1 when it is not truecolor (a paletted picture without remapping).
-   (PDTM_READPIXELARRAY returns nothing on ApolloOS.) */
-static int read_picture(struct AmigaPictureJob *job, struct Screen *screen)
+/* CACHE_DRAWER/<hash of the path>. */
+static void cache_name(const char *path, char *name)
+{
+    ULONG hash = 2166136261UL;
+    int i;
+    for (; *path; ++path) hash = (hash^(UBYTE)*path)*16777619UL;
+    strcpy(name,CACHE_DRAWER "/00000000");
+    for (i = strlen(name)-1; hash; --i, hash >>= 4) name[i] = "0123456789abcdef"[hash&15];
+}
+
+/* The kept pixels (size*size RGB) into pixels, if they are of this file. */
+static int cache_read(const CacheHeader *wanted, UBYTE *pixels)
+{
+    char name[sizeof(CACHE_DRAWER)+16];
+    CacheHeader *found = AllocVec(sizeof(*found),MEMF_ANY);
+    LONG bytes = wanted->size*wanted->size*3;
+    BPTR file = 0;
+    int ok = 0;
+    cache_name(wanted->path,name);
+    if (found && (file = Open((STRPTR)name,MODE_OLDFILE)) != 0)
+        ok = Read(file,found,sizeof(*found)) == sizeof(*found) &&
+            !memcmp(found,wanted,sizeof(*found)) && Read(file,pixels,bytes) == bytes;
+    if (file) Close(file);
+    FreeVec(found);
+    return ok;
+}
+
+static void cache_write(const CacheHeader *header, const UBYTE *pixels)
+{
+    char name[sizeof(CACHE_DRAWER)+16];
+    const char *const drawers[2] = {CACHE_PARENT, CACHE_DRAWER};
+    LONG bytes = header->size*header->size*3;
+    BPTR file;
+    int i;
+    for (i = 0; i < 2; ++i) {
+        BPTR lock = Lock((STRPTR)drawers[i],ACCESS_READ);
+        if (!lock) lock = CreateDir((STRPTR)drawers[i]);
+        if (lock) UnLock(lock);
+    }
+    cache_name(header->path,name);
+    file = Open((STRPTR)name,MODE_NEWFILE);
+    if (!file) return;
+    /* A short file is refused by cache_read and rewritten. */
+    if (Write(file,(APTR)header,sizeof(*header)) == sizeof(*header))
+        Write(file,(APTR)pixels,bytes);
+    Close(file);
+}
+
+/* Each output pixel is the mean of the pixels it covers in the centre
+   square of an RGB picture. */
+static void sample_square(const UBYTE *rgb, int width, int height, UBYTE *out, int size)
+{
+    int side = width < height ? width : height, x, y;
+    const UBYTE *corner = rgb+((size_t)((height-side)/2)*width+(width-side)/2)*3;
+    for (y = 0; y < size; ++y) {
+        int y0 = y*side/size, y1 = (y+1)*side/size;
+        if (y1 <= y0) y1 = y0+1;
+        for (x = 0; x < size; ++x, out += 3) {
+            int x0 = x*side/size, x1 = (x+1)*side/size, sx, sy;
+            ULONG r = 0, g = 0, b = 0, count;
+            if (x1 <= x0) x1 = x0+1;
+            for (sy = y0; sy < y1; ++sy) {
+                const UBYTE *from = corner+((size_t)sy*width+x0)*3;
+                for (sx = x0; sx < x1; ++sx, from += 3) { r += from[0]; g += from[1]; b += from[2]; }
+            }
+            count = (ULONG)(x1-x0)*(y1-y0);
+            out[0] = r/count; out[1] = g/count; out[2] = b/count;
+        }
+    }
+}
+
+typedef struct {
+    struct jpeg_error_mgr base;
+    jmp_buf failed;
+} JpegError;
+
+static void jpeg_failed(j_common_ptr cinfo)
+{
+    longjmp(((JpegError *)cinfo->err)->failed,1);
+}
+
+static void jpeg_silent(j_common_ptr cinfo) { (void)cinfo; }
+
+/* data is a whole JPEG file. It is decoded at the smallest eighth that
+   still covers size, which skips most of the work. */
+static __attribute__((noinline)) int decode_jpeg(const UBYTE *data, ULONG length, UBYTE *out, int size)
+{
+    struct jpeg_decompress_struct c;
+    JpegError error;
+    UBYTE *volatile rgb = NULL;
+    int side;
+
+    c.err = jpeg_std_error(&error.base);
+    error.base.error_exit = jpeg_failed;
+    error.base.output_message = jpeg_silent;
+    if (setjmp(error.failed)) {
+        jpeg_destroy_decompress(&c);
+        FreeVec(rgb);
+        return 0;
+    }
+    jpeg_create_decompress(&c);
+    jpeg_mem_src(&c,(unsigned char *)data,length);
+    jpeg_read_header(&c,TRUE);
+    if (c.image_width > MAX_SIDE || c.image_height > MAX_SIDE) ERREXIT(&c,JERR_IMAGE_TOO_BIG);
+    c.out_color_space = JCS_RGB; /* CMYK cannot be: it keeps its icon */
+    side = c.image_width < c.image_height ? c.image_width : c.image_height;
+    c.scale_denom = 8;
+    for (c.scale_num = 1; c.scale_num < 8 && side*(int)c.scale_num/8 < size; ++c.scale_num) ;
+    c.dct_method = JDCT_IFAST;
+    c.do_fancy_upsampling = FALSE;
+    c.do_block_smoothing = FALSE;
+    jpeg_start_decompress(&c);
+    rgb = AllocVec((ULONG)c.output_width*c.output_height*3,MEMF_ANY);
+    if (!rgb) ERREXIT1(&c,JERR_OUT_OF_MEMORY,0);
+    while (c.output_scanline < c.output_height) {
+        JSAMPROW row = rgb+(size_t)c.output_scanline*c.output_width*3;
+        jpeg_read_scanlines(&c,&row,1);
+    }
+    sample_square(rgb,c.output_width,c.output_height,out,size);
+    jpeg_destroy_decompress(&c);
+    FreeVec(rgb);
+    return 1;
+}
+
+/* The picture through datatypes, its centre square read from the bitmap
+   they laid it out in. -1 when that is not truecolor (a paletted picture
+   without remapping). (PDTM_READPIXELARRAY returns nothing on ApolloOS.) */
+static int read_picture(const char *path, struct Screen *screen, UBYTE *out, int size)
 {
     struct BitMapHeader *header = NULL;
     struct BitMap *bitmap = NULL;
@@ -90,7 +205,7 @@ static int read_picture(struct AmigaPictureJob *job, struct Screen *screen)
     Object *object;
     int result = 0;
 
-    object = NewDTObject((APTR)job->path,DTA_GroupID,GID_PICTURE,PDTA_DestMode,PMODE_V43,
+    object = NewDTObject((APTR)path,DTA_GroupID,GID_PICTURE,PDTA_DestMode,PMODE_V43,
         PDTA_Remap,screen != NULL,PDTA_Screen,(ULONG)screen,TAG_DONE);
     if (!object) return 0;
     memset(&layout,0,sizeof(layout));
@@ -106,12 +221,16 @@ static int read_picture(struct AmigaPictureJob *job, struct Screen *screen)
             if (!GetCyberMapAttr(bitmap,CYBRMATTR_ISCYBERGFX) ||
                 GetCyberMapAttr(bitmap,CYBRMATTR_DEPTH) <= 8) result = -1;
             else {
+                UBYTE *rgb = AllocVec((ULONG)side*side*3,MEMF_ANY);
                 struct RastPort source;
                 InitRastPort(&source);
                 source.BitMap = bitmap;
-                job->pixels = AllocVec((ULONG)job->size*job->size*4,MEMF_ANY);
-                result = job->pixels && sample_square(&source,(width-side)/2,(height-side)/2,
-                    side,job->pixels,job->size);
+                if (rgb && ReadPixelArray(rgb,0,0,side*3,&source,(width-side)/2,
+                        (height-side)/2,side,side,RECTFMT_RGB)) {
+                    sample_square(rgb,side,side,out,size);
+                    result = 1;
+                }
+                FreeVec(rgb);
             }
         }
     }
@@ -119,28 +238,42 @@ static int read_picture(struct AmigaPictureJob *job, struct Screen *screen)
     return result;
 }
 
-/* A JPEG other than baseline or extended sequential (its frame marker C0 or
-   C1): a progressive one hangs ApolloOS's datatype for good. */
-static int other_jpeg(BPTR file)
+static int decode_datatypes(const char *path, UBYTE *out, int size)
 {
-    UBYTE b[4];
-    if (Read(file,b,2) != 2 || b[0] != 0xff || b[1] != 0xd8) return 0;
-    while (Read(file,b,4) == 4 && b[0] == 0xff && b[1] != 0xda) {
-        if (b[1] >= 0xc2 && b[1] <= 0xcf && b[1] != 0xc4 && b[1] != 0xc8 && b[1] != 0xcc) return 1;
-        if (b[1] == 0xc0 || b[1] == 0xc1) return 0;
-        if (Seek(file,((b[2]<<8)|b[3])-2,OFFSET_CURRENT) < 0) break;
+    int result = 0;
+    DataTypesBase = OpenLibrary((STRPTR)"datatypes.library",39);
+    CyberGfxBase = OpenLibrary((STRPTR)"cybergraphics.library",40);
+    if (DataTypesBase && CyberGfxBase) {
+        /* Without remapping first: it costs more than the decoding, and only
+           paletted pictures need it, mapped to the screen's colours. */
+        result = read_picture(path,NULL,out,size);
+        if (result < 0) {
+            struct Screen *screen = LockPubScreen(NULL);
+            result = screen ? read_picture(path,screen,out,size) : 0;
+            if (screen) UnlockPubScreen(NULL,screen);
+        }
     }
-    return 0;
+    if (CyberGfxBase) CloseLibrary(CyberGfxBase);
+    if (DataTypesBase) CloseLibrary(DataTypesBase);
+    return result > 0;
 }
 
-/* Worth handing to datatypes: not too large, and no JPEG it cannot finish. */
-static int decodable(const char *path)
+/* A JPEG goes to libjpeg alone: ApolloOS's datatype never finishes a
+   progressive one. */
+static int decode(const char *path, ULONG length, UBYTE *out, int size)
 {
+    UBYTE start[2], *data;
     BPTR file = Open((STRPTR)path,MODE_OLDFILE);
-    int ok;
+    int ok = 0;
     if (!file) return 0;
-    ok = Seek(file,0,OFFSET_END) >= 0 && Seek(file,0,OFFSET_BEGINNING) <= MAX_BYTES &&
-        !other_jpeg(file);
+    if (Read(file,start,2) != 2 || start[0] != 0xff || start[1] != 0xd8) {
+        Close(file);
+        return decode_datatypes(path,out,size);
+    }
+    data = AllocVec(length,MEMF_ANY);
+    if (data && Seek(file,0,OFFSET_BEGINNING) >= 0 && Read(file,data,length) == (LONG)length)
+        ok = decode_jpeg(data,length,out,size);
+    FreeVec(data);
     Close(file);
     return ok;
 }
@@ -149,24 +282,16 @@ static void worker(void)
 {
     struct Process *self = (struct Process *)FindTask(NULL);
     struct AmigaPictureJob *job;
+    CacheHeader *header;
     WaitPort(&self->pr_MsgPort);
     job = (struct AmigaPictureJob *)((struct Message *)GetMsg(&self->pr_MsgPort))->mn_Node.ln_Name;
-    DataTypesBase = OpenLibrary((STRPTR)"datatypes.library",39);
-    CyberGfxBase = OpenLibrary((STRPTR)"cybergraphics.library",40);
-    if (DataTypesBase && CyberGfxBase && decodable(job->path)) {
-        /* Without remapping first: it costs more than the decoding, and only
-           paletted pictures need it, mapped to the screen's colours. */
-        int result = read_picture(job,NULL);
-        if (result < 0) {
-            struct Screen *screen = LockPubScreen(NULL);
-            result = screen ? read_picture(job,screen) : 0;
-            if (screen) UnlockPubScreen(NULL,screen);
-        }
-        job->ok = result > 0;
-        if (job->ok) round_corners(job->pixels,job->size);
+    header = AllocVec(sizeof(*header),MEMF_ANY);
+    job->pixels = AllocVec((ULONG)job->size*job->size*3,MEMF_ANY);
+    if (header && job->pixels && describe(job->path,job->size,header)) {
+        job->ok = decode(job->path,header->file_size,job->pixels,job->size);
+        if (job->ok) cache_write(header,job->pixels);
     }
-    if (CyberGfxBase) CloseLibrary(CyberGfxBase);
-    if (DataTypesBase) CloseLibrary(DataTypesBase);
+    FreeVec(header);
     Forbid(); /* gone before the dock can unload this code */
     job->done = 1;
 }
@@ -194,18 +319,50 @@ int amiga_picture_done(const AmigaPictureJob *job)
     return job->done;
 }
 
+/* The tile from kept or decoded RGB pixels: opaque, with its corners cut to
+   a quarter circle of CORNER px, antialiased by 4x4 samples per pixel. */
+static int make_tile(const UBYTE *rgb, int size, DockImage *out)
+{
+    int i, x, y, sx, sy;
+    *out = (DockImage){size,size,malloc((size_t)size*size*4)};
+    if (!out->pixels) return 0;
+    for (i = 0; i < size*size; ++i) {
+        memcpy(out->pixels+(size_t)i*4,rgb+(size_t)i*3,3);
+        out->pixels[(size_t)i*4+3] = 255;
+    }
+    for (y = 0; y < CORNER; ++y) for (x = 0; x < CORNER; ++x) {
+        int inside = 0, corner;
+        for (sy = 0; sy < 4; ++sy) for (sx = 0; sx < 4; ++sx) {
+            int dx = CORNER*8-(x*8+1+2*sx), dy = CORNER*8-(y*8+1+2*sy);
+            inside += dx*dx+dy*dy <= CORNER*CORNER*64;
+        }
+        for (corner = 0; corner < 4; ++corner) {
+            int px = corner&1 ? size-1-x : x, py = corner&2 ? size-1-y : y;
+            out->pixels[((size_t)py*size+px)*4+3] = inside*255/16;
+        }
+    }
+    return 1;
+}
+
+int amiga_picture_cached(const char *path, int size, DockImage *out)
+{
+    CacheHeader *header = AllocVec(sizeof(*header),MEMF_ANY);
+    UBYTE *rgb = AllocVec((ULONG)size*size*3,MEMF_ANY);
+    int ok;
+    *out = (DockImage){0};
+    ok = header && rgb && describe(path,size,header) && cache_read(header,rgb) &&
+        make_tile(rgb,size,out);
+    FreeVec(header);
+    FreeVec(rgb);
+    return ok;
+}
+
 int amiga_picture_finish(AmigaPictureJob *job, DockImage *out)
 {
     int ok;
     *out = (DockImage){0};
     while (!job->done) Delay(5);
-    ok = job->ok;
-    if (ok) {
-        size_t bytes = (size_t)job->size*job->size*4;
-        *out = (DockImage){job->size,job->size,malloc(bytes)};
-        if (out->pixels) memcpy(out->pixels,job->pixels,bytes);
-        else ok = 0;
-    }
+    ok = job->ok && make_tile(job->pixels,job->size,out);
     FreeVec(job->pixels);
     FreeVec(job);
     return ok;
