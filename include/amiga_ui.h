@@ -25,6 +25,8 @@ enum {
     /* A Folder Stack's menu: what its left click does; minus
        DOCK_UI_CLICK_STACK a DockClick. */
     DOCK_UI_CLICK_STACK, DOCK_UI_CLICK_FOLDER,
+    /* A Folder Stack's menu: its view; minus DOCK_UI_VIEW_ICONS a DockView. */
+    DOCK_UI_VIEW_ICONS, DOCK_UI_VIEW_PICTURES,
     DOCK_UI_NO_CLOCK /* Settings: no room for the clock just checked */
 };
 typedef struct {
@@ -70,9 +72,9 @@ ULONG dock_ui_signal_mask(const DockUI *ui);
    DOCK_UI_CLOSE_ITEM (a disk whose window is open). */
 int dock_ui_open_popup(DockUI *ui, DockEdge edge, int anchor_x, int anchor_y,
     const struct Window *native_dock,
-    int item_action, int can_keep, int drawer, int sort, int click);
+    int item_action, int can_keep, int drawer, int sort, int click, int view);
 /* sort (a DockSort) orders the drawer and the drawers opened inside it. */
-int dock_ui_open_folder(DockUI *ui, DockEdge edge, int x, int y, const char *path, int sort,
+int dock_ui_open_folder(DockUI *ui, DockEdge edge, int x, int y, const char *path, int sort, int view,
     int icon_size, DockUIReadIcon read_icon, const void *context, int profile);
 void dock_ui_dismiss_popup(DockUI *ui);
 int dock_ui_popup_bounds(const DockUI *ui, DockRect *bounds);

@@ -7,6 +7,7 @@
 #include "amiga_font_aa.h"
 #include "about_font.h"
 #include "amiga_folder.h"
+#include "amiga_picture.h"
 #include "amiga_text.h"
 #include "amiga_version.h"
 #include <exec/libraries.h>
@@ -87,6 +88,8 @@ static const MenuItem close_item = {"Close", DOCK_UI_CLOSE_ITEM};
    Mac's Quit. A NULL label is the separator; DOCK_UI_NONE rows do not
    react. */
 static const MenuItem drawer_items[] = {
+    {"View", DOCK_UI_NONE}, {"Icons", DOCK_UI_VIEW_ICONS}, {"Pictures", DOCK_UI_VIEW_PICTURES},
+    {NULL, DOCK_UI_NONE},
     {"Sort by", DOCK_UI_NONE}, {"Name", DOCK_UI_SORT_NAME},
     {"Date Modified", DOCK_UI_SORT_DATE}, {"Kind", DOCK_UI_SORT_KIND}, {NULL, DOCK_UI_NONE},
     {"Click to", DOCK_UI_NONE}, {"Show Stack", DOCK_UI_CLICK_STACK},
@@ -128,6 +131,8 @@ enum {
     FOLDER_TINT_SHIFT = 3, /* the glass passes an eighth of the backdrop */
     FOLDER_OUTSIDE = -1, FOLDER_BACK = -2, FOLDER_PREV = -3, FOLDER_NEXT = -4
 };
+/* The picture view's thumbnails and the space between them. */
+enum { PICTURE_SIZE = 112, PICTURE_GAP = 4, PICTURE_COLS = 6 };
 enum { FOLDER_STILL, FOLDER_OPENING, FOLDER_CLOSING };
 typedef struct {
     DockEdge edge;
@@ -136,6 +141,7 @@ typedef struct {
     DockUIReadIcon read_icon;
     const void *context;
     DockSort sort;
+    int pictures; /* thumbnails of PICTURE_SIZE without names */
 } FolderAnchor;
 typedef struct {
     struct Layer *layer;
@@ -150,6 +156,8 @@ typedef struct {
     int cols, rows, cell_width, cell_height, header, footer, read_ok;
     int body_left, body_width, body_height, tip;
     int pad, label_gap;
+    int thumb; /* the side of an entry's image: icon_size, or PICTURE_SIZE */
+    int hover; /* pictures: the tile whose name the title shows, else -1 */
     int next_icon, artwork_ready, needs_repaint;
     /* --profile: the icons of this page, EClock ticks from the first load
        to the last, and per icon read. */
@@ -264,6 +272,10 @@ struct DockUI {
     FolderCachedIcon *icon_cache;
     int icon_cache_next, icon_cache_used;
     unsigned long icon_cache_evicted;
+    /* The one picture being decoded, and the cache entry it becomes. */
+    AmigaPictureJob *picture;
+    char picture_path[DOCK_PREFS_PATH_CAP];
+    unsigned long picture_key, picture_stamp[4];
     FolderPrefetch prefetch[DOCK_MAX_ITEMS];
     FolderReveal *folder_reveal;
     unsigned long folder_pages_shown; /* reset_folder_page calls, for --pip-dump */
@@ -634,6 +646,11 @@ void dock_ui_destroy(DockUI *ui)
     if (ui->text_alpha) CloseLibrary(ui->text_alpha);
     if (ui->folder_font) CloseFont(ui->folder_font);
     for (i = 0; i < DOCK_MAX_ITEMS; ++i) free(ui->prefetch[i].entries);
+    if (ui->picture) {
+        DockImage last = {0};
+        amiga_picture_finish(ui->picture,&last);
+        free(last.pixels);
+    }
     if (ui->icon_cache) {
         for (i = 0; i < FOLDER_ICON_CACHE; ++i) free(ui->icon_cache[i].icon.pixels);
         free(ui->icon_cache);
@@ -1093,8 +1110,15 @@ static int folder_grid(const DockUI *ui, FolderView *f, int *max_height, int *ex
     f->cell_height = icon+f->label_gap+font_height+dock_clamp(icon/6,4,16);
     f->header = control+dock_clamp(icon/5,8,22);
     f->footer = control+8;
+    f->thumb = icon;
+    f->hover = -1;
+    if (anchor->pictures) {
+        f->thumb = PICTURE_SIZE;
+        f->pad = 8-PICTURE_GAP/2;
+        f->cell_width = f->cell_height = PICTURE_SIZE+PICTURE_GAP;
+    }
     *extra_bottom = f->pad;
-    f->cols = dock_clamp((max_width-2*f->pad)/f->cell_width,0,FOLDER_COLS);
+    f->cols = dock_clamp((max_width-2*f->pad)/f->cell_width,0,anchor->pictures ? PICTURE_COLS : FOLDER_COLS);
     return dock_clamp((*max_height-f->header-f->footer-*extra_bottom)/f->cell_height,0,FOLDER_ROWS);
 }
 
@@ -1310,18 +1334,15 @@ static void folder_control(DockUI *ui, struct RastPort *rp, DockImage *target, i
         folder_button(ui,rp,direction,x,y,width,height);
 }
 
-static void paint_folder_content(DockUI *ui, struct RastPort *rp, int parts, DockImage *target)
+/* The box's title: the hovered picture's name, else the drawer's (a disk's
+   root without its colon, as its pin's label says). */
+static void paint_folder_title(DockUI *ui, struct RastPort *rp, DockImage *target)
 {
     FolderView *f = &ui->folder;
     int font_height = folder_font(ui)->tf_YSize;
-    int i, width = f->body_width, offset = f->body_left, control = font_height+10;
-    int visible = folder_visible_files(f), icon = f->anchor.icon_size;
-    size_t first = f->page*folder_page_size(f);
+    int width = f->body_width, control = font_height+10;
     const char *title = (const char *)FilePart((STRPTR)f->path);
     char volume[DOCK_PREFS_PATH_CAP];
-    int labels = parts&FOLDER_PAINT_LABELS, glyphs = parts&FOLDER_PAINT_GLYPHS;
-    /* A disk's root: its name without the colon, as its pin's label and
-       its Workbench window say. */
     if (!title[0]) {
         size_t length = strlen(f->path);
         title = f->path;
@@ -1331,11 +1352,23 @@ static void paint_folder_content(DockUI *ui, struct RastPort *rp, int parts, Doc
             title = volume;
         }
     }
+    if (f->hover >= 0) title = f->entries[f->page*folder_page_size(f)+f->hover].name;
+    centered_folder_text(ui,rp,target,title,f->body_left+width/2,(f->header-font_height)/2,
+        width-4*control,FOLDER_GLYPH);
+}
 
+static void paint_folder_content(DockUI *ui, struct RastPort *rp, int parts, DockImage *target)
+{
+    FolderView *f = &ui->folder;
+    int font_height = folder_font(ui)->tf_YSize;
+    int i, width = f->body_width, offset = f->body_left, control = font_height+10;
+    int visible = folder_visible_files(f), icon = f->anchor.icon_size, thumb = f->thumb;
+    size_t first = f->page*folder_page_size(f);
+    int labels = parts&FOLDER_PAINT_LABELS, glyphs = parts&FOLDER_PAINT_GLYPHS;
     if (!target) SetDrMd(rp,JAM1);
     SetFont(rp,folder_font(ui));
     if (labels)
-        centered_folder_text(ui,rp,target,title,offset+width/2,(f->header-font_height)/2,width-4*control,FOLDER_GLYPH);
+        paint_folder_title(ui,rp,target);
     if (folder_nested(f))
         folder_control(ui,rp,target,parts,DOCK_BUTTON_PARENT,offset+f->pad,(f->header-control)/2,control,control);
     if (labels && !f->count) {
@@ -1347,14 +1380,15 @@ static void paint_folder_content(DockUI *ui, struct RastPort *rp, int parts, Doc
         int center = offset+(f->count ? f->pad+(i%f->cols)*f->cell_width+f->cell_width/2 : width/2);
         int top = f->header+(i/f->cols)*f->cell_height+(f->count ? 0 : font_height+6);
         int label_top = top+icon+f->label_gap;
+        int glyph_top = top+(thumb-icon)/2;
         /* The open glyph is antialiased wherever the labels are (into an
            RGBA target); a native pass draws it only with native labels. */
         if (open && labels && target)
-            folder_open_glyph_aa(target,center-icon/2,top,icon,folder_open_radius(icon),
+            folder_open_glyph_aa(target,center-icon/2,glyph_top,icon,folder_open_radius(icon),
                 folder_open_weight(icon),menu_colors[FOLDER_GLYPH]);
         else if (glyphs && (open ? labels : !f->loaded[i].pixels))
-            folder_glyph(ui,rp,center,top+icon/2,!open && f->entries[first+i].drawer,open);
-        if (!labels) continue;
+            folder_glyph(ui,rp,center,glyph_top+icon/2,!open && f->entries[first+i].drawer,open);
+        if (!labels || f->anchor.pictures) continue;
         /* The tile in the shared control tone, behind the real icons. */
         centered_folder_text(ui,rp,target,open ? FOLDER_OPEN_LABEL : f->entries[first+i].name,
             center,label_top,f->cell_width-6,open ? FOLDER_GLYPH : MENU_TEXT);
@@ -1622,7 +1656,7 @@ static void clear_folder_motion(FolderView *f)
     f->handoff_bitmap = NULL;
 }
 
-static void load_folder_icon(DockUI *ui, int present);
+static int load_folder_icon(DockUI *ui, int present);
 
 void dock_ui_finish_folder_motion(DockUI *ui)
 {
@@ -1646,7 +1680,7 @@ void dock_ui_finish_folder_motion(DockUI *ui)
 
 static int folder_icon_left(const FolderView *f, int slot)
 {
-    return f->body_left+f->pad+(slot%f->cols)*f->cell_width+f->cell_width/2-f->anchor.icon_size/2;
+    return f->body_left+f->pad+(slot%f->cols)*f->cell_width+f->cell_width/2-f->thumb/2;
 }
 
 static int folder_icon_top(const FolderView *f, int slot)
@@ -1757,9 +1791,16 @@ static FolderCachedIcon *cached_folder_icon(const DockUI *ui, unsigned long key,
     const unsigned long *stamp, int size);
 static int copy_image(DockImage *out, const DockImage *in);
 
+static unsigned long view_key(const FolderAnchor *anchor, const char *path)
+{
+    /* A thumbnail must not be taken for an icon of the same file. */
+    return folder_path_key(path)^(anchor->pictures ? 0x5a5a5a5aUL : 0);
+}
+
 static void reset_folder_page(DockUI *ui)
 {
     FolderView *f = &ui->folder;
+    f->hover = -1;
     ++ui->folder_pages_shown;
     f->next_icon = f->artwork_ready = f->needs_repaint = 0;
     f->fill_start = f->read_sum = f->read_max = 0;
@@ -1768,14 +1809,14 @@ static void reset_folder_page(DockUI *ui)
     if (f->motion == FOLDER_OPENING) {
         /* Icons already in the cache (the prefetch read them) grow with
            the box; the rest show their placeholder until they are read. */
-        int i, size = f->anchor.icon_size;
+        int i, size = f->thumb;
         for (i = 0; i < folder_visible_files(f); ++i) {
             char path[DOCK_PREFS_PATH_CAP];
             const DockFolderEntry *entry = &f->entries[f->page*folder_page_size(f)+i];
             const FolderCachedIcon *cached;
             strcpy(path,f->path);
             if (AddPart((STRPTR)path,(STRPTR)entry->name,sizeof(path)) &&
-                (cached = cached_folder_icon(ui,folder_path_key(path),path,entry->stamp,size)))
+                (cached = cached_folder_icon(ui,view_key(&f->anchor,path),path,entry->stamp,size)))
                 copy_image(&f->loaded[i],&cached->icon);
         }
         /* Start from the bare backdrop; the box grows out of the tip. */
@@ -2014,7 +2055,9 @@ int dock_ui_folder_pending(const DockUI *ui)
 
 int dock_ui_folder_loading(const DockUI *ui)
 {
-    return ui && !ui->folder_reveal && !ui->folder.motion && dock_ui_folder_pending(ui);
+    /* Waiting for a picture is no reason to poll faster. */
+    return ui && !ui->folder_reveal && !ui->folder.motion && !ui->picture &&
+        dock_ui_folder_pending(ui);
 }
 
 ULONG dock_ui_folder_frame_delay(const DockUI *ui)
@@ -2086,6 +2129,28 @@ static void cache_folder_icon(DockUI *ui, unsigned long key, const char *path,
 
 /* Read and build an entry's icon at size and keep a copy (evict: as
    cache_folder_icon). */
+/* A picture view's tile for what is no picture: its icon in the middle of
+   an empty tile. */
+static __attribute__((noinline)) int read_icon_tile(const char *path, int icon_size,
+    DockUIReadIcon read_icon, const void *context, DockImage *out)
+{
+    DockImage source = {0}, icon = {0};
+    void *requesters = amiga_requesters_off();
+    int y, left = (PICTURE_SIZE-icon_size)/2, ok = 0;
+    if (read_icon(context,path,&source) && dock_icon_build(&icon,&source,icon_size) &&
+        (out->pixels = calloc(PICTURE_SIZE*PICTURE_SIZE,4)) != NULL) {
+        out->width = out->height = PICTURE_SIZE;
+        for (y = 0; y < icon.height; ++y)
+            memcpy(out->pixels+((size_t)(y+left)*PICTURE_SIZE+left)*4,
+                icon.pixels+(size_t)y*icon.width*4,(size_t)icon.width*4);
+        ok = 1;
+    }
+    amiga_requesters_restore(requesters);
+    free(source.pixels);
+    free(icon.pixels);
+    return ok;
+}
+
 static int read_folder_icon(DockUI *ui, unsigned long key, const char *path, const unsigned long *stamp,
     int size, DockUIReadIcon read_icon, const void *context, DockImage *icon, int evict)
 {
@@ -2105,22 +2170,63 @@ void dock_ui_folder_cache_stats(const DockUI *ui, int *used, int *capacity, unsi
     *evicted = ui ? ui->icon_cache_evicted : 0;
 }
 
+/* Keep a decoded picture; 1 when icon holds it. */
+static int collect_picture(DockUI *ui, DockImage *icon)
+{
+    int ok = amiga_picture_finish(ui->picture,icon);
+    ui->picture = NULL;
+    if (ok) cache_folder_icon(ui,ui->picture_key,ui->picture_path,ui->picture_stamp,icon,1);
+    return ok;
+}
+
+/* A picture view's tile for a file: 1 ready, 0 without one, -1 while it is
+   being decoded. */
+static __attribute__((noinline)) int picture_tile(DockUI *ui, unsigned long key, const char *path,
+    const DockFolderEntry *entry, DockImage *out)
+{
+    FolderView *f = &ui->folder;
+    if (!entry->drawer) {
+        int ours = ui->picture && ui->picture_key == key && !strcmp(ui->picture_path,path);
+        if (ui->picture && !amiga_picture_done(ui->picture)) return -1;
+        if (ours) {
+            if (collect_picture(ui,out)) return 1;
+        } else {
+            if (ui->picture) {
+                /* One left over from another page: kept for its next view. */
+                DockImage other = {0};
+                collect_picture(ui,&other);
+                free(other.pixels);
+            }
+            if ((ui->picture = amiga_picture_start(path,PICTURE_SIZE)) != NULL) {
+                strcpy(ui->picture_path,path);
+                ui->picture_key = key;
+                memcpy(ui->picture_stamp,entry->stamp,sizeof(ui->picture_stamp));
+                return -1;
+            }
+        }
+    }
+    if (!read_icon_tile(path,f->anchor.icon_size,f->anchor.read_icon,f->anchor.context,out))
+        return 0;
+    cache_folder_icon(ui,key,path,entry->stamp,out,1);
+    return 1;
+}
+
 /* Load the page's next icon into the artwork, and show it if present:
    from the cache while the entry's dates match, else read and built (and
    kept). */
-static void load_folder_icon(DockUI *ui, int present)
+static int load_folder_icon(DockUI *ui, int present)
 {
     FolderView *f = &ui->folder;
     char path[DOCK_PREFS_PATH_CAP];
     DockImage icon = {0};
     const FolderCachedIcon *cached = NULL;
-    int i = f->next_icon++, size = f->anchor.icon_size, ok = 0;
+    int i = f->next_icon++, size = f->thumb, ok = 0;
     const DockFolderEntry *entry = &f->entries[f->page*folder_page_size(f)+i];
     struct EClockVal before, after;
     unsigned long key;
     strcpy(path,f->path);
-    if (!AddPart((STRPTR)path,(STRPTR)entry->name,sizeof(path))) return;
-    key = folder_path_key(path);
+    if (!AddPart((STRPTR)path,(STRPTR)entry->name,sizeof(path))) return 1;
+    key = view_key(&f->anchor,path);
     if (f->loaded[i].pixels) {
         /* Already taken from the cache for the entrance. */
         icon = f->loaded[i]; ok = 1;
@@ -2130,7 +2236,10 @@ static void load_folder_icon(DockUI *ui, int present)
         ++f->cache_hits;
     } else {
         if (f->anchor.profile) ReadEClock(&before);
-        ok = read_folder_icon(ui,key,path,entry->stamp,size,f->anchor.read_icon,f->anchor.context,&icon,1);
+        if (f->anchor.pictures) {
+            ok = picture_tile(ui,key,path,entry,&icon);
+            if (ok < 0) { --f->next_icon; return 0; }
+        } else ok = read_folder_icon(ui,key,path,entry->stamp,size,f->anchor.read_icon,f->anchor.context,&icon,1);
         if (f->anchor.profile) {
             ULONG ticks;
             ReadEClock(&after);
@@ -2139,10 +2248,10 @@ static void load_folder_icon(DockUI *ui, int present)
             if (ticks > f->read_max) f->read_max = ticks;
         }
     }
-    if (!ok) return;
+    if (!ok) return 1;
     if (!f->artwork_ready && !prepare_folder_artwork(ui)) {
         free(icon.pixels); f->loaded[i] = (DockImage){0};
-        return;
+        return 1;
     }
     {
         int x = folder_icon_left(f,i), y = folder_icon_top(f,i);
@@ -2152,6 +2261,7 @@ static void load_folder_icon(DockUI *ui, int present)
             !amiga_display_present_tile(ui->popup_display,ui->popup,&f->artwork,x,y,size,size)))
             f->needs_repaint = 1;
     }
+    return 1;
 }
 
 /* Icons load for up to this long per step (one at least), then the event
@@ -2174,7 +2284,7 @@ int dock_ui_folder_step(DockUI *ui)
     budget = (ULONG)((uint64_t)hz*FOLDER_LOAD_BUDGET_US/1000000);
     if (!f->next_icon) f->fill_start = start.ev_lo;
     do {
-        load_folder_icon(ui,1);
+        if (!load_folder_icon(ui,1)) break;
         ReadEClock(&now);
     } while (f->next_icon < folder_visible_files(f) && now.ev_lo-start.ev_lo < budget);
     if (dock_ui_folder_pending(ui)) return 0;
@@ -2215,7 +2325,7 @@ int dock_ui_prefetch_folder(DockUI *ui, int slot, DockEdge edge, int x, int y,
         p->edge = edge;
         p->sort = (DockSort)sort;
         p->x = x; p->y = y;
-        grid.anchor = (FolderAnchor){edge,x,y,icon_size,0,read_icon,context,(DockSort)sort};
+        grid.anchor = (FolderAnchor){edge,x,y,icon_size,0,read_icon,context,(DockSort)sort,0};
         rows = folder_grid(ui,&grid,&max_height,&extra_bottom);
         if (!grid.cols || !rows || !amiga_folder_read(path,(DockSort)sort,&p->entries,&p->count)) {
             p->entries = NULL; p->count = 0;
@@ -2644,11 +2754,11 @@ static int open_popup_window(DockUI *ui, int left, int top, int width, int heigh
     ui->popup = OpenWindowTags(NULL, WA_CustomScreen, (ULONG)ui->screen,
         WA_Left, left, WA_Top, top, WA_Width, width, WA_Height, height,
         WA_Borderless, TRUE, WA_Activate, TRUE, WA_RMBTrap, TRUE,
-        WA_ReportMouse, report_mouse, WA_SimpleRefresh, TRUE,
+        WA_ReportMouse, report_mouse || (folder && folder->anchor.pictures), WA_SimpleRefresh, TRUE,
         WA_BackFill, (ULONG)LAYERS_NOBACKFILL,
         ui->popup_shape ? WA_ShapeRegion : TAG_IGNORE, (ULONG)ui->popup_shape,
         WA_IDCMP, IDCMP_MOUSEBUTTONS|IDCMP_RAWKEY|IDCMP_REFRESHWINDOW|IDCMP_INACTIVEWINDOW|
-            (report_mouse ? IDCMP_MOUSEMOVE : 0), TAG_DONE);
+            (report_mouse || (folder && folder->anchor.pictures) ? IDCMP_MOUSEMOVE : 0), TAG_DONE);
     if (!ui->popup) { close_popup(ui,0); return 0; }
     if (ui->popup->LeftEdge != left || ui->popup->TopEdge != top) free_popup_glass(ui);
     ui->popup_selected = ui->popup_pressed = -1;
@@ -2657,7 +2767,7 @@ static int open_popup_window(DockUI *ui, int left, int top, int width, int heigh
 
 int dock_ui_open_popup(DockUI *ui, DockEdge edge, int anchor_x, int anchor_y,
     const struct Window *native_dock,
-    int item_action, int can_keep, int drawer, int sort, int click)
+    int item_action, int can_keep, int drawer, int sort, int click, int view)
 {
     struct RastPort measure;
     DockRect dock;
@@ -2672,7 +2782,8 @@ int dock_ui_open_popup(DockUI *ui, DockEdge edge, int anchor_x, int anchor_y,
         ui->popup_rows = item_action == DOCK_UI_CLOSE_ITEM ? POPUP_MAX_ROWS : DRAWER_ROWS;
         for (i = 0; i < ui->popup_rows; ++i)
             if (drawer_items[i].action == DOCK_UI_SORT_NAME+sort ||
-                drawer_items[i].action == DOCK_UI_CLICK_STACK+click) ui->popup_checked |= 1U<<i;
+                drawer_items[i].action == DOCK_UI_CLICK_STACK+click ||
+                drawer_items[i].action == DOCK_UI_VIEW_ICONS+view) ui->popup_checked |= 1U<<i;
         /* Every label past the check column, as in a native menu with a
            checked item. */
         ui->popup_text_left = 10+(ui->font_height*3+2)/4+6;
@@ -2802,11 +2913,12 @@ static int show_folder(DockUI *ui, FolderAnchor anchor, const char *path, size_t
     return 1;
 }
 
-int dock_ui_open_folder(DockUI *ui, DockEdge edge, int x, int y, const char *path, int sort,
+int dock_ui_open_folder(DockUI *ui, DockEdge edge, int x, int y, const char *path, int sort, int view,
     int icon_size, DockUIReadIcon read_icon, const void *context, int profile)
 {
     return ui && !ui->dialog && *path &&
-        show_folder(ui,(FolderAnchor){edge,x,y,icon_size,profile,read_icon,context,(DockSort)sort},
+        show_folder(ui,(FolderAnchor){edge,x,y,icon_size,profile,read_icon,context,(DockSort)sort,
+            view == DOCK_VIEW_PICTURES},
             path,strlen(path),1);
 }
 
@@ -3244,6 +3356,36 @@ static int folder_select(DockUI *ui, int hit, char *open_path)
     return DOCK_UI_REFRESH;
 }
 
+/* Show the name of the picture under the pointer in the title. */
+static __attribute__((noinline)) void hover_folder(DockUI *ui, int hit)
+{
+    FolderView *f = &ui->folder;
+    int hover = hit >= 0 && hit < folder_visible_files(f) ? hit : -1;
+    int font_height, control, x, y, width, row;
+    if (!f->anchor.pictures || f->motion || hover == f->hover) return;
+    f->hover = hover;
+    if (!f->artwork_ready || !ui->folder_aa || !ui->popup_glass.pixels) {
+        paint_folder(ui);
+        return;
+    }
+    font_height = folder_font(ui)->tf_YSize;
+    control = font_height+10;
+    x = f->body_left+2*control;
+    y = (f->header-font_height)/2;
+    width = f->body_width-4*control;
+    if (width <= 0 || y < 0) return;
+    for (row = y; row < y+font_height; ++row)
+        memcpy(f->artwork.pixels+((size_t)row*f->artwork.width+x)*4,
+            ui->popup_glass.pixels+((size_t)row*f->artwork.width+x)*4,(size_t)width*4);
+    {
+        struct RastPort measure;
+        InitRastPort(&measure);
+        SetFont(&measure,folder_font(ui));
+        paint_folder_title(ui,&measure,&f->artwork);
+    }
+    amiga_display_present_tile(ui->popup_display,ui->popup,folder_background(ui),x,y,width,font_height);
+}
+
 static int popup_poll(DockUI *ui, DockUIAction *result)
 {
     struct IntuiMessage *msg;
@@ -3263,6 +3405,7 @@ static int popup_poll(DockUI *ui, DockUIAction *result)
         if (cls == IDCMP_INACTIVEWINDOW || (cls == IDCMP_RAWKEY && code == 0x45)) close = 1;
         else if (folder) {
             int selected = FOLDER_OUTSIDE;
+            if (cls == IDCMP_MOUSEMOVE) hover_folder(ui,hit);
             if (cls == IDCMP_MOUSEBUTTONS && code == MENUDOWN) close = 1;
             if (cls == IDCMP_MOUSEBUTTONS && code == SELECTDOWN) ui->popup_pressed = hit;
             if (cls == IDCMP_MOUSEBUTTONS && code == SELECTUP) {

@@ -79,7 +79,9 @@ typedef struct {
        it has had (prefetch_stack_icons). */
     int prefetch, prefetch_turns;
     DockSort sort; /* a stack's order, saved with its path */
-    DockClick click; /* a stack's left click: its box or its drawer as a window */
+    short click; /* DockClick: a stack's left click, its box or a window */
+    short view;  /* DockView: its entries as icons, or thumbnails */
+    /* Two shorts keep Item, and so App, at its size. */
 } Item;
 typedef struct {
     struct Screen *screen;
@@ -401,7 +403,7 @@ typedef struct App {
 
     char config[CONFIG_CAP], shell_launcher_path[PATH_CAP];
     DockPrefs prefs;
-    char pip_dump[CONFIG_CAP-2*sizeof(int)]; /* gave its last bytes to prefs.clock_seconds and clock_face */
+    char pip_dump[CONFIG_CAP-2*sizeof(int)-DOCK_MAX_ITEMS]; /* gave its last bytes to prefs.views, clock_seconds and clock_face */
     unsigned long folder_dumped;       /* --pip-dump: the box page last written */
     struct Screen *screen;
     struct Window *window;

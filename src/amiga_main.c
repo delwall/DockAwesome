@@ -22,7 +22,7 @@ struct Device *InputBase, *TimerBase;
 void __chkabort(void) {}
 
 /* Paired with -Wl,-u,___stkinit: libnix swaps small CLI/Workbench stacks before main. */
-long __stack = 32768;
+long __stack = 65536; /* datatypes decode pictures on this stack */
 
 static void sync_input_ui(App *app);
 
@@ -544,6 +544,7 @@ static __attribute__((noinline)) int save_config(App *app)
         if (!app->items[i].temporary) {
             prefs->sorts[prefs->count] = app->items[i].sort;
             prefs->clicks[prefs->count] = app->items[i].click;
+            prefs->views[prefs->count] = app->items[i].view;
             strcpy(prefs->paths[prefs->count++],app->items[i].path);
         }
     snprintf(temp, sizeof(temp), "%s.new", app->config);
@@ -2028,7 +2029,8 @@ static int prefetch_stack_icons(App *app)
     for (i = 0; i < app->count; ++i) {
         const Item *item = &app->items[i];
         int centre, distance;
-        if (!stack_box(item) || !item->prefetch) continue;
+        /* Pictures are not read ahead: decoding one can take seconds. */
+        if (!stack_box(item) || !item->prefetch || item->view == DOCK_VIEW_PICTURES) continue;
         centre = (app->edge == DOCK_EDGE_BOTTOM ? rest[i].x : rest[i].y)+rest[i].size/2;
         distance = abs(centre-pointer);
         if (best < 0 || item->prefetch_turns < app->items[best].prefetch_turns ||
@@ -2043,7 +2045,8 @@ static int prefetch_stack_icons(App *app)
     if (!dock_ui_prefetch_folder(app->ui,best,app->edge,x,y,app->items[best].path,
             app->items[best].sort,app->settings.base_size,read_folder_icon,app))
         app->items[best].prefetch = 0;
-    for (i = 0; i < app->count; ++i) pending += stack_box(&app->items[i]) && app->items[i].prefetch;
+    for (i = 0; i < app->count; ++i) pending += stack_box(&app->items[i]) && app->items[i].prefetch &&
+        app->items[i].view != DOCK_VIEW_PICTURES;
     return pending > 0;
 }
 
@@ -2055,6 +2058,7 @@ static void open_stack_view(App *app, int index)
     reset_hover_label(app);
     interaction_cancel(app);
     if (dock_ui_open_folder(app->ui,app->edge,x,y,app->items[index].path,app->items[index].sort,
+            app->items[index].view,
             app->settings.base_size,read_folder_icon,app,app->profile)) {
         app->open_stack_pin = app->items[index].pin_id;
         if (app->timer_failed) dock_ui_finish_folder_motion(app->ui);
@@ -2478,7 +2482,7 @@ static void dump_menu(App *app)
 static void open_menu(App *app, int x, int y, uint32_t pin_id, int pending)
 {
     int opened, can_keep = 0, stack = 0, action = DOCK_UI_NONE, sort = DOCK_SORT_NAME;
-    int click = DOCK_CLICK_STACK;
+    int click = DOCK_CLICK_STACK, view = DOCK_VIEW_ICONS;
     app->stack_next_pin = 0;
     if (pin_id) {
         int index = pin_index(app,pin_id);
@@ -2488,6 +2492,7 @@ static void open_menu(App *app, int x, int y, uint32_t pin_id, int pending)
         stack = stack_menu(item);
         sort = item->sort;
         click = item->click;
+        view = item->view;
         /* Only an app with a program file can become a pin. */
         can_keep = item->temporary && strchr(item->path,':') != NULL;
         if (item->kind == PIN_SHELL) {
@@ -2525,7 +2530,7 @@ static void open_menu(App *app, int x, int y, uint32_t pin_id, int pending)
         draw(app);
     }
     opened = dock_ui_open_popup(app->ui,app->edge,x,y,NULL,
-        action,can_keep,stack,sort,click);
+        action,can_keep,stack,sort,click,view);
     sync_input_ui(app);
     if (opened) {
         if (app->pip_dump[0]) dump_menu(app);
@@ -2577,7 +2582,7 @@ static void click_menu_item(App *app, DockClick click)
     int index = pin_index(app,app->menu_pin_id);
     Item *item;
     DockClick previous;
-    if (index < 0 || !stack_menu(&app->items[index]) || app->items[index].click == click) return;
+    if (index < 0 || !stack_menu(&app->items[index]) || app->items[index].click == (short)click) return;
     item = &app->items[index];
     previous = item->click;
     item->click = click;
@@ -2586,6 +2591,22 @@ static void click_menu_item(App *app, DockClick click)
         if (item->stack) stack_button_build(app);
         status_changed(app);
     }
+}
+
+/* The menu's View choice for its stack, saved at once. */
+static void view_menu_item(App *app, DockView view)
+{
+    int index = pin_index(app,app->menu_pin_id);
+    Item *item;
+    DockView previous;
+    if (index < 0 || !stack_menu(&app->items[index]) || app->items[index].view == (short)view) return;
+    item = &app->items[index];
+    previous = item->view;
+    item->view = view;
+    if (!item->temporary && !save_config(app)) { item->view = previous; return; }
+    item->prefetch = 1;
+    item->prefetch_turns = 0;
+    app->prefetch_pending = 1;
 }
 
 static void keep_menu_item(App *app)
@@ -2866,6 +2887,8 @@ static __attribute__((noinline)) void event_loop(App *app)
                 sort_menu_item(app,(DockSort)(action.type-DOCK_UI_SORT_NAME));
             else if (action.type == DOCK_UI_CLICK_STACK || action.type == DOCK_UI_CLICK_FOLDER)
                 click_menu_item(app,(DockClick)(action.type-DOCK_UI_CLICK_STACK));
+            else if (action.type == DOCK_UI_VIEW_ICONS || action.type == DOCK_UI_VIEW_PICTURES)
+                view_menu_item(app,(DockView)(action.type-DOCK_UI_VIEW_ICONS));
             else if (action.type == DOCK_UI_KEEP_ITEM) keep_menu_item(app);
             else if (action.type == DOCK_UI_NO_CLOCK) message(no_clock_room(app));
             else if (action.type >= DOCK_UI_NEW_SHELL && action.type <= DOCK_UI_QUIT_SHELL)
@@ -3335,6 +3358,7 @@ static int dock_main(int argc, char **argv)
         if (!loaded) app->incomplete_pins = 1;
         else {
             app->items[loaded-1].sort = app->prefs.sorts[i];
+            app->items[loaded-1].view = app->prefs.views[i];
             /* A click chosen in the file. pin_path already gave the pin
                its own path's default, which can differ from the file's
                path's default (an assign such as "C:" pins a drawer). */

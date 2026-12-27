@@ -16,6 +16,9 @@
    is the default for a drawer, Open Folder for a disk (a volume root, a
    path ending in ':'), which shows its box only when chosen. */
 typedef enum { DOCK_CLICK_STACK, DOCK_CLICK_FOLDER, DOCK_CLICK_COUNT } DockClick;
+/* How a pin's Folder Stack shows its entries: icons with names, or pictures
+   as thumbnails without them. */
+typedef enum { DOCK_VIEW_ICONS, DOCK_VIEW_PICTURES, DOCK_VIEW_COUNT } DockView;
 
 /* The click a pin has until one is chosen: Open Folder for a path ending
    in ':', else Show Stack. */
@@ -41,6 +44,9 @@ typedef struct {
        default (dock_click_default); a value this build does not know
        reads as that default. */
     DockClick clicks[DOCK_MAX_ITEMS];
+    /* Each pin's view: "views" maps a path to "pictures" and lists only
+       those. */
+    unsigned char views[DOCK_MAX_ITEMS]; /* DockView */
     int clock_seconds; /* the clock pin's second hand is on */
     int clock_face;    /* its dial, an index of dock_clock_faces; in the
                           file its key, and the default for an unknown one */
