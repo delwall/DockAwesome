@@ -33,7 +33,7 @@ typedef struct {
     int frame_count;
     UWORD *pointer; /* chip: the crosshair, then the camera */
     /* What is drawn now. */
-    DockRect selection, label;
+    DockRect selection;
     int windows; /* window mode */
 } Capture;
 
@@ -80,36 +80,43 @@ static void add_dock(unsigned char *rgb, int width, int height, const AmigaCaptu
     }
 }
 
-/* A copy of the screen with every pixel mixed towards a colour, in eighths. */
-static struct BitMap *mixed_bitmap(struct Screen *screen, const unsigned char *rgb, unsigned char *work,
-    int weight, int red, int green, int blue)
+static struct BitMap *screen_bitmap(struct Screen *screen, const unsigned char *rgb)
 {
     struct BitMap *bitmap;
     struct RastPort port;
     const int width = screen->Width, height = screen->Height;
-    size_t i, bytes = (size_t)width*height*3;
     bitmap = AllocBitMap(width,height,GetBitMapAttr(screen->RastPort.BitMap,BMA_DEPTH),BMF_MINPLANES,
         screen->RastPort.BitMap);
     if (!bitmap) return NULL;
-    if (weight) {
-        unsigned char table[3][256];
-        int v;
-        for (v = 0; v < 256; ++v) {
-            table[0][v] = (unsigned char)((v*(8-weight)+red*weight)/8);
-            table[1][v] = (unsigned char)((v*(8-weight)+green*weight)/8);
-            table[2][v] = (unsigned char)((v*(8-weight)+blue*weight)/8);
-        }
-        for (i = 0; i < bytes; i += 3) {
-            work[i] = table[0][rgb[i]];
-            work[i+1] = table[1][rgb[i+1]];
-            work[i+2] = table[2][rgb[i+2]];
-        }
-        rgb = work;
-    }
     InitRastPort(&port);
     port.BitMap = bitmap;
     WritePixelArray((APTR)rgb,0,0,width*3,&port,0,0,width,height,RECTFMT_RGB);
     return bitmap;
+}
+
+/* Each byte of rgb mixed towards a colour, into out, four at a time: with
+   blue unset, 7/8 of the pixel and 1/8 white (the selection); set, 5/8 of
+   it and 3/8 of macOS's blue (the window). The bytes repeat every twelve. */
+static void mix(const unsigned char *rgb, unsigned char *out, size_t bytes, int blue)
+{
+    static const unsigned char added[2][3] = {{31,31,31},{15,49,95}};
+    const ULONG *in = (const ULONG *)rgb;
+    ULONG *to = (ULONG *)out, add[3];
+    unsigned char pattern[12];
+    size_t i, groups = bytes/12;
+    for (i = 0; i < 12; ++i) pattern[i] = added[blue][i%3];
+    memcpy(add,pattern,sizeof(add));
+#define SHADE(n) v = in[n]; to[n] = blue ? ((v>>1)&0x7f7f7f7fUL)+((v>>3)&0x1f1f1f1fUL)+add[n] : \
+    v-((v>>3)&0x1f1f1f1fUL)+add[n]
+    for (i = 0; i < groups; ++i, in += 3, to += 3) {
+        ULONG v;
+        SHADE(0); SHADE(1); SHADE(2);
+    }
+#undef SHADE
+    for (i = groups*12; i < bytes; ++i) {
+        unsigned int v = rgb[i];
+        out[i] = (unsigned char)((blue ? (v>>1)+(v>>3) : v-(v>>3))+added[blue][i%3]);
+    }
 }
 
 static void blit(Capture *c, struct BitMap *from, const DockRect *r)
@@ -138,46 +145,13 @@ static void edges(const DockRect *r, DockRect out[4])
     out[3] = (DockRect){r->right-1,r->top,r->right,r->bottom};
 }
 
-/* The size beside the pointer, as macOS shows it. Its own digits: the
-   system's Text never returned here (ApolloOS R9.5). */
-static void draw_label(Capture *c, int x, int y)
-{
-    /* 5 x 7, one byte per row, bit 4 leftmost. */
-    static const unsigned char digits[10][7] = {
-        {14,17,19,21,25,17,14}, {4,12,4,4,4,4,14}, {14,17,1,2,4,8,31}, {31,2,4,2,1,17,14},
-        {2,6,10,18,31,2,2}, {31,16,30,1,1,17,14}, {6,8,16,30,17,17,14}, {31,1,2,4,8,8,8},
-        {14,17,17,14,17,17,14}, {14,17,17,15,1,2,12}};
-    enum { SCALE = 2, PAD = 4, ADVANCE = 6*SCALE, LINE = 9*SCALE,
-        MAX_WIDTH = 5*ADVANCE+2*PAD, HEIGHT = 2*LINE-2*SCALE+2*PAD };
-    static unsigned char pixels[MAX_WIDTH*HEIGHT*3];
-    char text[2][8];
-    int i, n, row, column, width, length = 0, left, top;
-    sprintf(text[0],"%d",c->selection.right-c->selection.left);
-    sprintf(text[1],"%d",c->selection.bottom-c->selection.top);
-    for (i = 0; i < 2; ++i) if ((int)strlen(text[i]) > length) length = strlen(text[i]);
-    width = length*ADVANCE+2*PAD-SCALE;
-    left = x+14; top = y+14;
-    if (left+width > c->width) left = x-14-width;
-    if (top+HEIGHT > c->height) top = y-14-HEIGHT;
-    if (left < 0 || top < 0) return;
-    c->label = (DockRect){left,top,left+width,top+HEIGHT};
-    memset(pixels,40,sizeof(pixels));
-    for (i = 0; i < 2; ++i) for (n = 0; text[i][n]; ++n)
-        for (row = 0; row < 7*SCALE; ++row) for (column = 0; column < 5*SCALE; ++column)
-            if (digits[text[i][n]-'0'][row/SCALE]&(16>>(column/SCALE)))
-                memset(pixels+((PAD+i*LINE+row)*width+PAD+n*ADVANCE+column)*3,255,3);
-    WritePixelArray(pixels,0,0,width*3,c->window->RPort,left,top,width,HEIGHT,RECTFMT_RGB);
-}
-
 /* Move what is drawn to selection (empty: none). */
-static void show(Capture *c, const DockRect *selection, int x, int y, int label)
+static void show(Capture *c, const DockRect *selection)
 {
     static const DockRect none = {0,0,0,0};
     DockRect old = c->selection, parts[4], lines[4];
     int i, count;
     if (!selection) selection = &none;
-    repaint(c,&c->label,selection);
-    c->label = none;
     count = dock_rect_subtract(&old,selection,parts);
     for (i = 0; i < count; ++i) repaint(c,&parts[i],selection);
     count = dock_rect_subtract(selection,&old,parts);
@@ -192,7 +166,6 @@ static void show(Capture *c, const DockRect *selection, int x, int y, int label)
     for (i = 0; i < 4; ++i)
         FillPixelArray(c->window->RPort,lines[i].left,lines[i].top,
             lines[i].right-lines[i].left,lines[i].bottom-lines[i].top,0x00ffffff);
-    if (label) draw_label(c,x,y);
 }
 
 static void pick_window(Capture *c, int x, int y)
@@ -202,8 +175,8 @@ static void pick_window(Capture *c, int x, int y)
         const DockRect *r = &c->frames[i];
         if (x >= r->left && x < r->right && y >= r->top && y < r->bottom) break;
     }
-    if (i == c->frame_count) show(c,NULL,x,y,0);
-    else if (memcmp(&c->selection,&c->frames[i],sizeof(c->selection))) show(c,&c->frames[i],x,y,0);
+    if (i == c->frame_count) show(c,NULL);
+    else if (memcmp(&c->selection,&c->frames[i],sizeof(c->selection))) show(c,&c->frames[i]);
 }
 
 static void set_pointer(Capture *c)
@@ -243,7 +216,7 @@ static int choose(Capture *c, DockRect *result)
             else if (cls == IDCMP_RAWKEY) {
                 if (code == KEY_ESC) return 0;
                 if (code == KEY_SPACE && !dragging) {
-                    show(c,NULL,x,y,0);
+                    show(c,NULL);
                     c->windows = !c->windows;
                     set_pointer(c);
                     moved = 1;
@@ -265,7 +238,7 @@ static int choose(Capture *c, DockRect *result)
         if (c->windows) pick_window(c,x,y);
         else if (dragging) {
             DockRect r;
-            show(c,dock_capture_rect(&r,anchor_x,anchor_y,x,y,c->width,c->height) ? &r : NULL,x,y,1);
+            show(c,dock_capture_rect(&r,anchor_x,anchor_y,x,y,c->width,c->height) ? &r : NULL);
         }
     }
 }
@@ -369,10 +342,8 @@ int amiga_capture_run(struct Screen *screen, const AmigaCaptureDock *dock,
     collect_windows(&c,screen,skip,dock ? &dock->panel : NULL);
     ReadPixelArray(rgb,0,0,c.width*3,&screen->RastPort,0,0,c.width,c.height,RECTFMT_RGB);
     add_dock(rgb,c.width,c.height,dock);
-    c.plain = mixed_bitmap(screen,rgb,work,0,0,0,0);
-    c.shaded = mixed_bitmap(screen,rgb,work,1,255,255,255);
-    c.tinted = mixed_bitmap(screen,rgb,work,3,40,130,255);
-    if (!c.plain || !c.shaded || !c.tinted) goto done;
+    c.plain = screen_bitmap(screen,rgb);
+    if (!c.plain) goto done;
     *error = "Cannot open the screen capture screen.";
     own = open_screen(screen);
     if (!own) goto done;
@@ -390,7 +361,14 @@ int amiga_capture_run(struct Screen *screen, const AmigaCaptureDock *dock,
     /* The dock stays until its copy is on the display. */
     settle(own,1);
     if (dock && dock->pixels && dock->hide) dock->hide(dock->context);
-    chosen = choose(&c,&result);
+    /* The tints now, with the crosshair already up: what the mouse does
+       meanwhile waits in the window's port. */
+    mix(rgb,work,bytes,0);
+    c.shaded = screen_bitmap(screen,work);
+    mix(rgb,work,bytes,1);
+    c.tinted = screen_bitmap(screen,work);
+    *error = "Not enough memory for a screen capture.";
+    chosen = c.shaded && c.tinted ? choose(&c,&result) : -1;
     ClearPointer(c.window);
     /* The dock is back over its own copy before the copy goes, and once
        more after, should the switch have turned it off. */
@@ -406,7 +384,8 @@ int amiga_capture_run(struct Screen *screen, const AmigaCaptureDock *dock,
     own = NULL;
     activate_again(screen,active);
     status = 0;
-    if (chosen) {
+    if (chosen < 0) status = -1;
+    else if (chosen) {
         *error = "Cannot save the screen capture. Check the Screenshots drawer.";
         status = save(drawer,rgb,c.width,&result) ? 1 : -1;
     }

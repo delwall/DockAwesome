@@ -8,8 +8,8 @@ window under the pointer marked by a fade; PNG files in a drawer chosen in Setti
 - [ ] Owner tries it with the real keyboard and mouse; other five systems untested.
 
 Found on the way: the module needs its own cybergraphics base (the global one is only open in
-the picture worker: Software Failure), and Text() into the capture window never returned on
-ApolloOS R9.5 (froze the machine; cause not traced), so the size label has its own digits.
+the picture worker: Software Failure). Text() into the capture window never returned on ApolloOS R9.5 (froze the machine;
+cause not traced): no text is drawn there. No size label (asked).
 Limits: the dock's screen only; a window is captured as it is seen, overlaps included; the
 dock does not animate while the capture is up; nothing flashes when a shot is taken (asked); PNG uses fixed Huffman codes.
 
