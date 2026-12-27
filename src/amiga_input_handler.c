@@ -8,6 +8,10 @@
 
 /* NewMouse drivers send the wheel as raw keys, some also in this class. */
 #define DOCK_IECLASS_NEWMOUSE 0x16
+#define RAWKEY_4 0x04
+
+/* LAmiga+LShift+4 presses so far. Outside App, whose layout is fixed. */
+volatile ULONG dock_capture_presses;
 
 static int wheel_event(const struct InputEvent *e)
 {
@@ -137,6 +141,12 @@ struct InputEvent *dock_input_observe(struct InputEvent *events, void *context)
             e->ie_EventAddress == c->shell_close) {
             dispatch_shell_close(c->shell_close,e);
             e->ie_EventAddress = NULL;
+            continue;
+        }
+        if (e->ie_Class == IECLASS_RAWKEY && e->ie_Code == RAWKEY_4 &&
+            (e->ie_Qualifier & (IEQUALIFIER_LCOMMAND|IEQUALIFIER_LSHIFT)) == (IEQUALIFIER_LCOMMAND|IEQUALIFIER_LSHIFT)) {
+            if (!(e->ie_Qualifier & IEQUALIFIER_REPEAT)) { ++dock_capture_presses; Signal(c->task,c->signal); }
+            e->ie_Class = IECLASS_NULL;
             continue;
         }
         InputSnapshot *s = c->active;

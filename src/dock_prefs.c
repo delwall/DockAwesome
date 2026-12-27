@@ -6,12 +6,12 @@
 
 enum { VERSION, SIZE, ZOOM, SCALE_PERCENT, LEVELS, EDGE, SNAPSHOT, PIP,
        PIP_X_OFFSET, PIP_Y_OFFSET, PATHS, FOLDER, SORTS, CLICKS, VIEWS, CLOCK, CLOCK_SECONDS, CLOCK_FACE,
-       FIELD_COUNT };
+       SCREENSHOTS, FIELD_COUNT };
 
 static const char *const keys[FIELD_COUNT] = {
     "version", "size", "zoom", "scale_percent", "levels", "edge", "snapshot", "pip",
     "pip_x_offset", "pip_y_offset", "paths", "folder", "sorts", "clicks", "views",
-    "clock", "clock_seconds", "clock_face"
+    "clock", "clock_seconds", "clock_face", "screenshots"
 };
 
 /* "sorts" and "clicks" may come before "paths": their entries wait here
@@ -65,7 +65,8 @@ static int valid_prefs(const DockPrefs *prefs)
         prefs->pip_y_offset < -128 || prefs->pip_y_offset > 128 ||
         (unsigned)prefs->count > DOCK_MAX_ITEMS ||
         prefs->clock_face < 0 || prefs->clock_face >= dock_clock_face_count ||
-        !memchr(prefs->folder,0,sizeof(prefs->folder))) return 0;
+        !memchr(prefs->folder,0,sizeof(prefs->folder)) ||
+        !memchr(prefs->screenshots,0,sizeof(prefs->screenshots))) return 0;
     for (i = 0; i < prefs->count; ++i)
         if (!prefs->paths[i][0] ||
             !memchr(prefs->paths[i], 0, DOCK_PREFS_PATH_CAP) ||
@@ -342,6 +343,7 @@ static int read_object(FILE *file, DockPrefs *prefs, PendingMaps *pending)
         case CLOCK: ok = read_integer(file,&pending->clock) && pending->clock >= 0; break;
         case CLOCK_SECONDS: ok = read_boolean(file,&prefs->clock_seconds); break;
         case CLOCK_FACE: ok = read_face(file,&prefs->clock_face); break;
+        case SCREENSHOTS: ok = read_string(file,prefs->screenshots,sizeof(prefs->screenshots)); break;
         }
         if (!ok) return 0;
         c = next_token(file);
@@ -496,7 +498,9 @@ int dock_prefs_write(FILE *file, const DockPrefs *prefs)
         (clock >= 0 && fprintf(file,",\n  \"clock\": %d",clock) < 0) ||
         ((clock >= 0 || prefs->clock_face) &&
             fprintf(file,",\n  \"clock_face\": \"%s\"",dock_clock_faces[prefs->clock_face].key) < 0) ||
-        (prefs->clock_seconds && fputs(",\n  \"clock_seconds\": true",file) == EOF)) return 0;
+        (prefs->clock_seconds && fputs(",\n  \"clock_seconds\": true",file) == EOF) ||
+        (prefs->screenshots[0] && (fputs(",\n  \"screenshots\": ",file) == EOF ||
+            !write_string(file,prefs->screenshots)))) return 0;
     return fputs("\n}\n",file) != EOF && !ferror(file);
 }
 

@@ -6,6 +6,9 @@
 #include <stdio.h>
 
 #define DOCK_PREFS_PATH_CAP 512
+/* The Screenshots drawer's name, with its NUL. */
+#define DOCK_SHOT_CAP 256
+#define DOCK_SHOT_DRAWER "SYS:Screenshots"
 /* The clock pin's entry in DockPrefs.paths, at its place in the row. No
    volume, so it is no file; its last part is the pin's label. In the file
    it is "clock": N, never a path. */
@@ -50,6 +53,7 @@ typedef struct {
     int clock_seconds; /* the clock pin's second hand is on */
     int clock_face;    /* its dial, an index of dock_clock_faces; in the
                           file its key, and the default for an unknown one */
+    char screenshots[DOCK_SHOT_CAP]; /* drawer; empty: DOCK_SHOT_DRAWER */
 } DockPrefs;
 
 void dock_prefs_defaults(DockPrefs *prefs);

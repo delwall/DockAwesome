@@ -2,6 +2,7 @@
    preferences, profiling and the event loop. The input handler, Workbench
    status, Workbench client and the surface backends are separate modules
    (amiga_app.h). */
+#include "amiga_capture.h"
 #include "amiga_picture.h"
 #include "amiga_app.h"
 #include "amiga_folder.h"
@@ -1162,6 +1163,50 @@ void ui_blocking(void *context, int blocking)
     amiga_pip_suspend(app->pip); app->pip_visible = 0; input_publish(app);
 }
 
+static const char *shot_drawer(const App *app);
+
+static void hide_for_capture(void *context) { ui_blocking(context,1); }
+
+/* LAmiga+LShift+4: a screen capture, on the dock's screen. */
+static void take_capture(App *app)
+{
+    extern volatile ULONG dock_capture_presses;
+    static ULONG seen;
+    const InputSnapshot *s;
+    AmigaCaptureDock dock = {0};
+    const char *error = NULL;
+    int status, i;
+    if (dock_capture_presses == seen) return;
+    seen = dock_capture_presses;
+    if (IntuitionBase->FirstScreen != app->screen || app->resetting) return;
+    interaction_cancel(app);
+    s = app->input_context.active;
+    if (app->pip && app->pip_visible && s) {
+        dock.pixels = amiga_pip_front_buffer(app->pip);
+        dock.stride = amiga_pip_stride(app->pip);
+        dock.left = app->left; dock.top = app->top;
+        dock.width = app->width; dock.height = app->height;
+        dock.panel = (DockRect){s->left+s->panel.left,s->top+s->panel.top,
+            s->left+s->panel.right,s->top+s->panel.bottom};
+        for (i = 0; i < s->count; ++i) {
+            const DockImage *im = s->image[i];
+            int x = s->left+s->placement[i].x, y = s->top+s->placement[i].y;
+            if (x < dock.panel.left) dock.panel.left = x;
+            if (y < dock.panel.top) dock.panel.top = y;
+            if (x+im->width > dock.panel.right) dock.panel.right = x+im->width;
+            if (y+im->height > dock.panel.bottom) dock.panel.bottom = y+im->height;
+        }
+        dock.hide = hide_for_capture;
+        dock.context = app;
+    }
+    /* No press or menu of the dock's own while the capture has the screen. */
+    input_attach_screen(app,NULL);
+    status = amiga_capture_run(app->screen,&dock,app->window,shot_drawer(app),&error);
+    input_attach_screen(app,app->screen);
+    seen = dock_capture_presses;
+    if (status < 0) message(error);
+}
+
 /* One cache level per pixel from Size to the zoom size, within limits. */
 static int zoom_levels(int base_size, int max_size)
 {
@@ -1219,10 +1264,16 @@ int ui_fit(void *context, const DockUIPrefs *draft)
 }
 
 /* The saved preferences as Settings shows them. */
+static const char *shot_drawer(const App *app)
+{
+    return app->prefs.screenshots[0] ? app->prefs.screenshots : DOCK_SHOT_DRAWER;
+}
+
 DockUIPrefs current_ui_prefs(const App *app)
 {
     DockUIPrefs prefs = {app->settings.base_size,displayed_scale(app),app->edge,
-        clock_index(app) >= 0,clock_seconds(),clock_face()};
+        clock_index(app) >= 0,clock_seconds(),clock_face(),""};
+    strcpy(prefs.screenshots,shot_drawer(app));
     return prefs;
 }
 
@@ -2860,6 +2911,11 @@ static __attribute__((noinline)) void event_loop(App *app)
             continue;
         }
         signals |= deferred; deferred = 0;
+        {
+            extern volatile ULONG dock_capture_presses;
+            static ULONG taken;
+            if (dock_capture_presses != taken) { take_capture(app); taken = dock_capture_presses; redraw = 1; }
+        }
         if (amiga_drag_preview_settle(app->drag_preview)) redraw = 1;
         if (launch_reap(app)) { redraw = 1; status_changed(app); }
         if ((signals & workbench) && (workbench_notify_poll(app) || app->workbench_closed)) {
@@ -2908,10 +2964,14 @@ static __attribute__((noinline)) void event_loop(App *app)
                 /* One save with everything in it: .bak then holds the
                    preferences as they were before. */
                 int clock = clock_differs(app,&action.prefs);
+                char drawer[DOCK_SHOT_CAP];
+                memcpy(drawer,app->prefs.screenshots,sizeof(drawer));
+                strcpy(app->prefs.screenshots,strcmp(action.prefs.screenshots,DOCK_SHOT_DRAWER) ?
+                    action.prefs.screenshots : "");
                 if (apply_preferences(app,&action.prefs,!clock)) {
                     if (clock) { apply_clock(app,&action.prefs,&recreate); save_config(app); }
                     dock_ui_close_dialog(app->ui);
-                }
+                } else memcpy(app->prefs.screenshots,drawer,sizeof(drawer));
                 if (app->failed) running = 0;
             }
             if (app->timer_failed) dock_ui_finish_folder_motion(app->ui);

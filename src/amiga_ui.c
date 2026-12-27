@@ -30,6 +30,8 @@
 #include <proto/layers.h>
 #include <proto/timer.h>
 #include <proto/utility.h>
+#include <libraries/asl.h>
+#include <proto/asl.h>
 #include <utility/hooks.h>
 #define GADTOOLS_BASE_NAME ui->gadtools
 #include <proto/gadtools.h>
@@ -47,7 +49,7 @@
 #define RPTAG_FgColor 0x80000081UL
 #endif
 
-enum { GID_CANCEL = 1, GID_SIZE, GID_SCALE, GID_POSITION, GID_SAVE, GID_CLOCK, GID_SECONDS, GID_FACE };
+enum { GID_CANCEL = 1, GID_SIZE, GID_SCALE, GID_POSITION, GID_SAVE, GID_CLOCK, GID_SECONDS, GID_FACE, GID_SHOTS };
 enum { SIZE_SLIDER, SCALE_SLIDER, SLIDER_COUNT };
 enum { FACE_MAX = 32 }; /* clock faces the gadget can list */
 static const int slider_min[] = {DOCK_MIN_ICON_SIZE,DOCK_SCALE_ONE};
@@ -233,6 +235,8 @@ typedef struct {
 
 typedef struct FolderReveal FolderReveal;
 
+
+struct Library *AslBase; /* open while the drawer requester is */
 
 struct DockUI {
     struct Screen *screen;
@@ -3179,6 +3183,11 @@ int dock_ui_open_settings(DockUI *ui, const DockUIPrefs *initial)
         g = s->position = gadget(ui,g,CYCLE_KIND,GID_POSITION,"_Position",x,y,
             text_length32(&measure,"Bottom")+48,row,PLACETEXT_LEFT,position_tags);
     }
+    {
+        static const struct TagItem drawer_tags[] = {{GT_Underscore,'_'}, {TAG_DONE,0}};
+        int button = text_length32(&measure,"Screenshots...")+24;
+        g = gadget(ui,g,BUTTON_KIND,GID_SHOTS,"Scree_nshots...",right-button,y,button,row,PLACETEXT_IN,drawer_tags);
+    }
     if (rows.clock) {
         y += row+rows.gap;
         const struct TagItem clock_tags[] = {
@@ -3715,11 +3724,30 @@ static int clock_changed(DockUI *ui, int on)
     return DOCK_UI_NONE;
 }
 
+/* The system's drawer requester; Save keeps the choice, Cancel does not. */
+static void choose_shot_drawer(DockUI *ui)
+{
+    struct FileRequester *request;
+    AslBase = OpenLibrary((STRPTR)"asl.library",39);
+    if (!AslBase) return;
+    request = AllocAslRequestTags(ASL_FileRequest,TAG_DONE);
+    if (request) {
+        if (AslRequestTags(request,ASLFR_Window,(ULONG)ui->dialog,ASLFR_SleepWindow,TRUE,
+                ASLFR_TitleText,(ULONG)"Drawer for screenshots",ASLFR_DrawersOnly,TRUE,
+                ASLFR_InitialDrawer,(ULONG)ui->draft.screenshots,TAG_DONE) &&
+            request->fr_Drawer[0] && strlen((const char *)request->fr_Drawer) < sizeof(ui->draft.screenshots))
+            strcpy(ui->draft.screenshots,(const char *)request->fr_Drawer);
+        FreeAslRequest(request);
+    }
+    CloseLibrary(AslBase);
+}
+
 static int settings_key(DockUI *ui, UWORD code)
 {
     SettingsView *s = &ui->settings;
     switch (code) {
         case 13: return DOCK_UI_SAVE;
+        case 'n': case 'N': choose_shot_drawer(ui); break;
         case 27: return DOCK_UI_CANCEL;
         case 'p': case 'P': {
             int choice = (position_index(ui->draft.edge)+(code == 'p' ? 1 : 2))%3;
@@ -3792,6 +3820,7 @@ static int dialog_poll(DockUI *ui)
                     ui->draft.edge = settings_edges[code];
                     update_limits(ui,1);
                 } else if (id == GID_CLOCK) action = clock_changed(ui,(g->Flags & GFLG_SELECTED) != 0);
+                else if (id == GID_SHOTS) choose_shot_drawer(ui);
                 else if (id == GID_SECONDS) ui->draft.clock_seconds = (g->Flags & GFLG_SELECTED) != 0;
                 else if (id == GID_FACE && code < dock_clock_face_count) ui->draft.clock_face = code;
                 else if (id == GID_SAVE) action = DOCK_UI_SAVE;
