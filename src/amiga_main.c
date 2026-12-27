@@ -1166,6 +1166,8 @@ void ui_blocking(void *context, int blocking)
 static const char *shot_drawer(const App *app);
 
 static void hide_for_capture(void *context) { ui_blocking(context,1); }
+static int full_frame(App *app);
+static void show_after_capture(void *context) { full_frame(context); }
 
 /* LAmiga+LShift+4: a screen capture, on the dock's screen. */
 static void take_capture(App *app)
@@ -1197,6 +1199,7 @@ static void take_capture(App *app)
             if (y+im->height > dock.panel.bottom) dock.panel.bottom = y+im->height;
         }
         dock.hide = hide_for_capture;
+        dock.show = show_after_capture;
         dock.context = app;
     }
     /* No press or menu of the dock's own while the capture has the screen. */

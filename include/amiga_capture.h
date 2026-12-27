@@ -13,6 +13,7 @@ typedef struct {
     int stride, left, top, width, height;
     DockRect panel; /* on the screen; offered in window mode */
     void (*hide)(void *context);
+    void (*show)(void *context); /* after hide: the screen is free again */
     void *context;
 } AmigaCaptureDock;
 

@@ -354,6 +354,8 @@ int amiga_capture_run(struct Screen *screen, const AmigaCaptureDock *dock,
     chosen = choose(&c,&result);
     ClearPointer(c.window);
     CloseWindow(c.window);
+    /* At once: saving takes a while, and the dock must not be gone for it. */
+    if (dock && dock->pixels && dock->show) dock->show(dock->context);
     status = 0;
     if (chosen) {
         DisplayBeep(screen); /* taken */
