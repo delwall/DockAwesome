@@ -106,7 +106,8 @@ int dock_ui_folder_loading(const DockUI *ui);
    page is read, the drawer cannot be read, or the cache has no free entry
    (the prefetch never evicts). */
 int dock_ui_prefetch_folder(DockUI *ui, int slot, DockEdge edge, int x, int y,
-    const char *path, int sort, int icon_size, DockUIReadIcon read_icon, const void *context);
+    const char *path, int sort, int view, int icon_size, DockUIReadIcon read_icon,
+    const void *context);
 /* The Folder Stack icon cache: live entries, entries, and the live entries
    of another path an open box overwrote. */
 void dock_ui_folder_cache_stats(const DockUI *ui, int *used, int *capacity, unsigned long *evicted);

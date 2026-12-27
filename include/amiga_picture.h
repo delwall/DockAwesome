@@ -10,6 +10,8 @@
 typedef struct AmigaPictureJob AmigaPictureJob;
 
 /* The thumbnail kept on disk for the file as it is now; 0 without one. */
+/* Whether a thumbnail of the file as it is now is kept on disk. */
+int amiga_picture_kept(const char *path, int size);
 int amiga_picture_cached(const char *path, int size, DockImage *out);
 /* Decode in a process of its own (it takes from a quarter of a second to
    many seconds). NULL when it cannot be started. */

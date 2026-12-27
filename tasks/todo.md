@@ -1,5 +1,12 @@
 # Picture view for Folder Stacks (branch stack-pictures, test build, not pushed)
 
+Speed (2026-12-27, ApolloOS R9.5, 72 JPEG in Personal:Pictures, tile 112):
+- Decode was 27 of 35 s; reading the files 0.4 s. A 90 px tile: only 6% less decode, so 112 stays.
+- Progressive JPEG stops after its first (DC) scan: decode 27.2 -> 20.9 s, whole pass 35.0 -> 28.4 s.
+- Picture stacks are read ahead into the disk cache (worker at priority -25): 83 files about 60 s
+  after the dock started; the box then opens with its pages filled.
+- Left: baseline Huffman decoding (an own 68080 thumbnail decoder); 5472x3648 takes 6 s.
+
 Owner: "drop the filenames, enlarge pictures and decrease padding."
 
 - [x] View > Icons / Pictures per stack ("views" in the preferences)

@@ -154,7 +154,9 @@ static void jpeg_failed(j_common_ptr cinfo)
 static void jpeg_silent(j_common_ptr cinfo) { (void)cinfo; }
 
 /* data is a whole JPEG file. It is decoded at the smallest eighth that
-   still covers size, which skips most of the work. */
+   still covers size, which skips most of the work. A progressive picture
+   stops after its first scan, the block averages of all colours, unless
+   that is too coarse for size: the later scans cost five times as much. */
 static __attribute__((noinline)) int decode_jpeg(const UBYTE *data, ULONG length, UBYTE *out, int size)
 {
     struct jpeg_decompress_struct c;
@@ -181,7 +183,11 @@ static __attribute__((noinline)) int decode_jpeg(const UBYTE *data, ULONG length
     c.dct_method = JDCT_IFAST;
     c.do_fancy_upsampling = FALSE;
     c.do_block_smoothing = FALSE;
+    if (c.progressive_mode && c.comps_in_scan == c.num_components && c.Ss == 0 &&
+        side/8 >= size*2/3)
+        c.buffered_image = TRUE;
     jpeg_start_decompress(&c);
+    if (c.buffered_image) jpeg_start_output(&c,1);
     rgb = AllocVec((ULONG)c.output_width*c.output_height*3,MEMF_ANY);
     if (!rgb) ERREXIT1(&c,JERR_OUT_OF_MEMORY,0);
     while (c.output_scanline < c.output_height) {
@@ -307,7 +313,7 @@ AmigaPictureJob *amiga_picture_start(const char *path, int size)
     strcpy(job->path,path);
     job->size = size;
     process = CreateNewProcTags(NP_Entry,(ULONG)worker,NP_Name,(ULONG)"DockAwesome picture",
-        NP_Priority,-1,NP_StackSize,65536,NP_CopyVars,FALSE,NP_WindowPtr,(ULONG)-1,TAG_DONE);
+        NP_Priority,(ULONG)-25,NP_StackSize,65536,NP_CopyVars,FALSE,NP_WindowPtr,(ULONG)-1,TAG_DONE);
     if (!process) { FreeVec(job); return NULL; }
     start.mn_Node.ln_Name = (char *)job;
     PutMsg(&process->pr_MsgPort,&start);
@@ -342,6 +348,25 @@ static int make_tile(const UBYTE *rgb, int size, DockImage *out)
         }
     }
     return 1;
+}
+
+int amiga_picture_kept(const char *path, int size)
+{
+    char name[sizeof(CACHE_DRAWER)+16];
+    CacheHeader *wanted = AllocVec(sizeof(*wanted),MEMF_ANY);
+    CacheHeader *found = AllocVec(sizeof(*found),MEMF_ANY);
+    BPTR file = 0;
+    int ok = 0;
+    if (wanted && found && describe(path,size,wanted)) {
+        cache_name(path,name);
+        if ((file = Open((STRPTR)name,MODE_OLDFILE)) != 0)
+            ok = Read(file,found,sizeof(*found)) == sizeof(*found) &&
+                !memcmp(found,wanted,sizeof(*found));
+    }
+    if (file) Close(file);
+    FreeVec(wanted);
+    FreeVec(found);
+    return ok;
 }
 
 int amiga_picture_cached(const char *path, int size, DockImage *out)

@@ -210,6 +210,7 @@ typedef struct {
     DockSort sort;
     DockFolderEntry *entries;
     size_t count, next;
+    int pictures; /* every file of a picture stack, not a first page */
 } FolderPrefetch;
 
 typedef struct {
@@ -2173,6 +2174,19 @@ void dock_ui_folder_cache_stats(const DockUI *ui, int *used, int *capacity, unsi
 }
 
 /* Keep a decoded picture; 1 when icon holds it. */
+static int collect_picture(DockUI *ui, DockImage *icon);
+
+/* Start decoding path; its thumbnail is collected later. */
+static int start_picture(DockUI *ui, unsigned long key, const char *path,
+    const DockFolderEntry *entry)
+{
+    if (!(ui->picture = amiga_picture_start(path,PICTURE_SIZE))) return 0;
+    strcpy(ui->picture_path,path);
+    ui->picture_key = key;
+    memcpy(ui->picture_stamp,entry->stamp,sizeof(ui->picture_stamp));
+    return 1;
+}
+
 static int collect_picture(DockUI *ui, DockImage *icon)
 {
     int ok = amiga_picture_finish(ui->picture,icon);
@@ -2189,8 +2203,8 @@ static __attribute__((noinline)) int picture_tile(DockUI *ui, unsigned long key,
     FolderView *f = &ui->folder;
     if (!entry->drawer) {
         int ours = ui->picture && ui->picture_key == key && !strcmp(ui->picture_path,path);
-        if (ui->picture && !amiga_picture_done(ui->picture)) return -1;
         if (ours) {
+            if (!amiga_picture_done(ui->picture)) return -1;
             if (collect_picture(ui,out)) return 1;
         } else {
             void *requesters = amiga_requesters_off();
@@ -2200,18 +2214,15 @@ static __attribute__((noinline)) int picture_tile(DockUI *ui, unsigned long key,
                 cache_folder_icon(ui,key,path,entry->stamp,out,1);
                 return 1;
             }
+            /* A kept tile does not wait for the one being decoded. */
+            if (ui->picture && !amiga_picture_done(ui->picture)) return -1;
             if (ui->picture) {
                 /* One left over from another page: kept for its next view. */
                 DockImage other = {0};
                 collect_picture(ui,&other);
                 free(other.pixels);
             }
-            if ((ui->picture = amiga_picture_start(path,PICTURE_SIZE)) != NULL) {
-                strcpy(ui->picture_path,path);
-                ui->picture_key = key;
-                memcpy(ui->picture_stamp,entry->stamp,sizeof(ui->picture_stamp));
-                return -1;
-            }
+            if (start_picture(ui,key,path,entry)) return -1;
         }
     }
     if (!read_icon_tile(path,f->anchor.icon_size,f->anchor.read_icon,f->anchor.context,out))
@@ -2313,16 +2324,64 @@ int dock_ui_folder_step(DockUI *ui)
     return 0;
 }
 
+/* One step of making a picture stack's thumbnails ahead: they are kept on
+   disk, so the box finds them however long ago they were made. 1 while
+   some are left. A few kept ones are passed per step. */
+static int prefetch_pictures(DockUI *ui, FolderPrefetch *p, const char *path)
+{
+    int looked;
+    if (ui->picture) {
+        DockImage done = {0};
+        if (!amiga_picture_done(ui->picture)) return 1;
+        collect_picture(ui,&done);
+        free(done.pixels);
+    }
+    for (looked = 0; looked < 4 && p->next < p->count; ++looked) {
+        char entry_path[DOCK_PREFS_PATH_CAP];
+        const DockFolderEntry *entry = &p->entries[p->next++];
+        void *requesters;
+        int started = 0;
+        if (entry->drawer) continue;
+        strcpy(entry_path,path);
+        if (!AddPart((STRPTR)entry_path,(STRPTR)entry->name,sizeof(entry_path))) continue;
+        requesters = amiga_requesters_off();
+        if (!amiga_picture_kept(entry_path,PICTURE_SIZE))
+            started = start_picture(ui,folder_path_key(entry_path)^0x5a5a5a5aUL,entry_path,entry);
+        amiga_requesters_restore(requesters);
+        if (started) return 1;
+    }
+    if (p->next < p->count || ui->picture) return 1;
+    free(p->entries); p->entries = NULL;
+    return 0;
+}
+
 int dock_ui_prefetch_folder(DockUI *ui, int slot, DockEdge edge, int x, int y,
-    const char *path, int sort, int icon_size, DockUIReadIcon read_icon, const void *context)
+    const char *path, int sort, int view, int icon_size, DockUIReadIcon read_icon,
+    const void *context)
 {
     FolderPrefetch *p;
     if (!ui || slot < 0 || slot >= DOCK_MAX_ITEMS || !path[0] ||
         strlen(path) >= sizeof(ui->prefetch[slot].path)) return 0;
     p = &ui->prefetch[slot];
+    if (view == DOCK_VIEW_PICTURES) {
+        /* The page being shown comes first. */
+        if (ui->popup && dock_ui_folder_pending(ui)) return 1;
+        if (strcmp(p->path,path) || p->sort != (DockSort)sort || !p->pictures) {
+            free(p->entries);
+            memset(p,0,sizeof(*p));
+            strcpy(p->path,path);
+            p->sort = (DockSort)sort;
+            p->pictures = 1;
+            if (!amiga_folder_read(path,(DockSort)sort,&p->entries,&p->count)) {
+                p->entries = NULL; p->count = 0;
+                return 0;
+            }
+        }
+        return prefetch_pictures(ui,p,path);
+    }
     /* A moved anchor (another Scale, a reordered pin) can change the page,
        another sort its entries. */
-    if (strcmp(p->path,path) || p->sort != (DockSort)sort || p->icon_size != icon_size ||
+    if (p->pictures || strcmp(p->path,path) || p->sort != (DockSort)sort || p->icon_size != icon_size ||
         p->edge != edge || p->x != x || p->y != y) {
         /* The first page the box would show at (edge,x,y): show_folder's
            grid, in its order. */

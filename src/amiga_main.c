@@ -2029,8 +2029,7 @@ static int prefetch_stack_icons(App *app)
     for (i = 0; i < app->count; ++i) {
         const Item *item = &app->items[i];
         int centre, distance;
-        /* Pictures are not read ahead: decoding one can take seconds. */
-        if (!stack_box(item) || !item->prefetch || item->view == DOCK_VIEW_PICTURES) continue;
+        if (!stack_box(item) || !item->prefetch) continue;
         centre = (app->edge == DOCK_EDGE_BOTTOM ? rest[i].x : rest[i].y)+rest[i].size/2;
         distance = abs(centre-pointer);
         if (best < 0 || item->prefetch_turns < app->items[best].prefetch_turns ||
@@ -2043,10 +2042,9 @@ static int prefetch_stack_icons(App *app)
     ++app->items[best].prefetch_turns;
     ++app->stats.prefetch_reads;
     if (!dock_ui_prefetch_folder(app->ui,best,app->edge,x,y,app->items[best].path,
-            app->items[best].sort,app->settings.base_size,read_folder_icon,app))
+            app->items[best].sort,app->items[best].view,app->settings.base_size,read_folder_icon,app))
         app->items[best].prefetch = 0;
-    for (i = 0; i < app->count; ++i) pending += stack_box(&app->items[i]) && app->items[i].prefetch &&
-        app->items[i].view != DOCK_VIEW_PICTURES;
+    for (i = 0; i < app->count; ++i) pending += stack_box(&app->items[i]) && app->items[i].prefetch;
     return pending > 0;
 }
 
