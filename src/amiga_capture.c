@@ -2,6 +2,7 @@
 #include <intuition/intuition.h>
 #include <intuition/intuitionbase.h>
 #include <intuition/screens.h>
+#include <graphics/displayinfo.h>
 #include <graphics/layers.h>
 #include <utility/date.h>
 #include <dos/dos.h>
@@ -297,6 +298,27 @@ static int shot_path(const char *drawer, char *path, size_t capacity)
     return 0;
 }
 
+/* The frozen copy gets a screen of its own, in the same mode: a window
+   over Workbench made every window and icon under it draw again when it
+   closed. Built behind, so it can be shown complete. */
+static struct Screen *open_screen(struct Screen *like)
+{
+    return OpenScreenTags(NULL, SA_LikeWorkbench,TRUE,
+        SA_DisplayID,GetVPModeID(&like->ViewPort), SA_Width,like->Width, SA_Height,like->Height,
+        SA_Depth,GetBitMapAttr(like->RastPort.BitMap,BMA_DEPTH),
+        SA_Quiet,TRUE, SA_ShowTitle,FALSE, SA_Behind,TRUE, SA_Type,CUSTOMSCREEN, TAG_DONE);
+}
+
+/* The window that had the keyboard, if it is still open. */
+static void activate_again(struct Screen *screen, struct Window *active)
+{
+    struct Window *w;
+    ULONG lock = LockIBase(0);
+    for (w = screen->FirstWindow; w && w != active; w = w->NextWindow) ;
+    UnlockIBase(lock);
+    if (w) ActivateWindow(w);
+}
+
 static int save(const char *drawer, const unsigned char *rgb, int width, const DockRect *r)
 {
     char path[600];
@@ -316,6 +338,8 @@ int amiga_capture_run(struct Screen *screen, const AmigaCaptureDock *dock,
 {
     static Capture c;
     unsigned char *rgb = NULL, *work = NULL;
+    struct Screen *own = NULL;
+    struct Window *active = IntuitionBase->ActiveWindow;
     DockRect result;
     size_t bytes;
     int status = -1, chosen = 0;
@@ -340,29 +364,40 @@ int amiga_capture_run(struct Screen *screen, const AmigaCaptureDock *dock,
     c.shaded = mixed_bitmap(screen,rgb,work,1,255,255,255);
     c.tinted = mixed_bitmap(screen,rgb,work,3,40,130,255);
     if (!c.plain || !c.shaded || !c.tinted) goto done;
-    c.window = OpenWindowTags(NULL, WA_CustomScreen,(ULONG)screen, WA_Left,0, WA_Top,0,
-        WA_Width,c.width, WA_Height,c.height, WA_Borderless,TRUE, WA_Activate,TRUE, WA_RMBTrap,TRUE,
+    *error = "Cannot open the screen capture screen.";
+    own = open_screen(screen);
+    if (!own) goto done;
+    c.window = OpenWindowTags(NULL, WA_CustomScreen,(ULONG)own, WA_Left,0, WA_Top,0,
+        WA_Width,c.width, WA_Height,c.height, WA_Borderless,TRUE, WA_Backdrop,TRUE, WA_RMBTrap,TRUE,
         WA_ReportMouse,TRUE, WA_SimpleRefresh,TRUE, WA_NoCareRefresh,TRUE,
         WA_BackFill,(ULONG)LAYERS_NOBACKFILL,
         WA_IDCMP,IDCMP_MOUSEMOVE|IDCMP_MOUSEBUTTONS|IDCMP_RAWKEY, TAG_DONE);
-    *error = "Cannot open the screen capture window.";
     if (!c.window) goto done;
     BltBitMapRastPort(c.plain,0,0,c.window->RPort,0,0,c.width,c.height,0xc0);
-    /* Only now, so the dock does not blink away before its copy shows. */
-    if (dock && dock->pixels && dock->hide) { WaitTOF(); dock->hide(dock->context); }
     set_pointer(&c);
+    WaitBlit();
+    ScreenToFront(own);
+    ActivateWindow(c.window);
+    /* The dock stays until its copy is on the display. */
+    if (dock && dock->pixels && dock->hide) { WaitTOF(); dock->hide(dock->context); }
     chosen = choose(&c,&result);
     ClearPointer(c.window);
     /* The dock is back over its own copy before the copy goes. */
     BltBitMapRastPort(c.plain,0,0,c.window->RPort,0,0,c.width,c.height,0xc0);
-    if (dock && dock->pixels && dock->show) { dock->show(dock->context); WaitTOF(); }
+    ScreenToBack(own);
+    if (dock && dock->pixels && dock->show) dock->show(dock->context);
+    WaitTOF();
     CloseWindow(c.window);
+    CloseScreen(own);
+    own = NULL;
+    activate_again(screen,active);
     status = 0;
     if (chosen) {
         *error = "Cannot save the screen capture. Check the Screenshots drawer.";
         status = save(drawer,rgb,c.width,&result) ? 1 : -1;
     }
 done:
+    if (own) CloseScreen(own);
     WaitBlit();
     if (c.plain) FreeBitMap(c.plain);
     if (c.shaded) FreeBitMap(c.shaded);
