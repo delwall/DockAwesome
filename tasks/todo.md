@@ -11,7 +11,7 @@ Found on the way: the module needs its own cybergraphics base (the global one is
 the picture worker: Software Failure), and Text() into the capture window never returned on
 ApolloOS R9.5 (froze the machine; cause not traced), so the size label has its own digits.
 Limits: the dock's screen only; a window is captured as it is seen, overlaps included; the
-dock does not animate while the capture is up; PNG uses fixed Huffman codes.
+dock does not animate while the capture is up; nothing flashes when a shot is taken (asked); PNG uses fixed Huffman codes.
 
 # Picture view for Folder Stacks (branch stack-pictures, test build, not pushed)
 

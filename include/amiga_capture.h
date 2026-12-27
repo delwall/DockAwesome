@@ -12,8 +12,8 @@ typedef struct {
     const unsigned char *pixels; /* big-endian RGB565, 0xF81F clear; NULL: none */
     int stride, left, top, width, height;
     DockRect panel; /* on the screen; offered in window mode */
-    void (*hide)(void *context);
-    void (*show)(void *context); /* after hide: the screen is free again */
+    void (*hide)(void *context); /* once the capture shows its copy */
+    void (*show)(void *context); /* before the copy goes: nothing blinks */
     void *context;
 } AmigaCaptureDock;
 

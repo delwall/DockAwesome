@@ -1166,8 +1166,11 @@ void ui_blocking(void *context, int blocking)
 static const char *shot_drawer(const App *app);
 
 static void hide_for_capture(void *context) { ui_blocking(context,1); }
-static int full_frame(App *app);
-static void show_after_capture(void *context) { full_frame(context); }
+static void show_after_capture(void *context)
+{
+    App *app = context;
+    app->pip_visible = amiga_pip_resume(app->pip);
+}
 
 /* LAmiga+LShift+4: a screen capture, on the dock's screen. */
 static void take_capture(App *app)

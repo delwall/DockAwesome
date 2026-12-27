@@ -349,16 +349,16 @@ int amiga_capture_run(struct Screen *screen, const AmigaCaptureDock *dock,
     if (!c.window) goto done;
     BltBitMapRastPort(c.plain,0,0,c.window->RPort,0,0,c.width,c.height,0xc0);
     /* Only now, so the dock does not blink away before its copy shows. */
-    if (dock && dock->pixels && dock->hide) dock->hide(dock->context);
+    if (dock && dock->pixels && dock->hide) { WaitTOF(); dock->hide(dock->context); }
     set_pointer(&c);
     chosen = choose(&c,&result);
     ClearPointer(c.window);
+    /* The dock is back over its own copy before the copy goes. */
+    BltBitMapRastPort(c.plain,0,0,c.window->RPort,0,0,c.width,c.height,0xc0);
+    if (dock && dock->pixels && dock->show) { dock->show(dock->context); WaitTOF(); }
     CloseWindow(c.window);
-    /* At once: saving takes a while, and the dock must not be gone for it. */
-    if (dock && dock->pixels && dock->show) dock->show(dock->context);
     status = 0;
     if (chosen) {
-        DisplayBeep(screen); /* taken */
         *error = "Cannot save the screen capture. Check the Screenshots drawer.";
         status = save(drawer,rgb,c.width,&result) ? 1 : -1;
     }
