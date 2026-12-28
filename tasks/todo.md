@@ -6474,3 +6474,13 @@ and the kept thumbnail. A failure is shown and the picture stays.
       `right_passed` while held. amiga (no warnings), installed.
 - [ ] The owner tries the held button. Coffin: also delete
       `SYS:T/DockAwesome-locked-delete-12`.
+
+## Closing the Folder Stack box (2026-12-28)
+
+- [x] Measured on Coffin, box 512x440: the shrink closed in 141 ms with 5
+      frames, the first 36 ms. The owner chose a slide into the dock: rows are
+      copied, nothing scaled. An interrupted opening still shrinks back.
+- [x] host-test, amiga (no warnings). No review round. Installed, running with
+      --profile for the owner's try.
+- [ ] Frame count and feel of the slide. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-13`.
