@@ -6466,3 +6466,6 @@ and the kept thumbnail. A failure is shown and the picture stays.
 - [x] The first build of the icons failed to compile and the old binary was
       copied back; fixed, rebuilt (518704 bytes) and installed.
 - [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-10`.
+- [x] The menu had 28 px after "Delete..." and 12 before its icon (owner's
+      shot): the same room on both sides now. Installed.
+- [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-11`.

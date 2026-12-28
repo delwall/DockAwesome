@@ -3711,8 +3711,9 @@ static void ask_layout(const DockUI *ui, AskLayout *l)
         int width, x, y;
         InitRastPort(&measure);
         SetFont(&measure,folder_font(ui));
-        /* The pad round a row, the icon and the longer text. */
-        width = 8+3*ASK_PAD+ASK_ICON+text_length32(&measure,"Delete...")+16;
+        /* As much room after the longer text as before the icon: 4 px round
+           the row and ASK_PAD in it, on both sides. */
+        width = 8+3*ASK_PAD+ASK_ICON+text_length32(&measure,"Delete...");
         x = dock_clamp(f->ask_x,f->body_left+4,f->body_left+f->body_width-4-width);
         y = dock_clamp(f->ask_y,4,f->body_height-12-2*control);
         l->box = (DockRect){x,y,x+width,y+2*control+8};
