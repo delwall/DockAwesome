@@ -6555,3 +6555,18 @@ and the kept thumbnail. A failure is shown and the picture stays.
       its thumbnail made without the box being opened; test files removed.
       host-test, amiga (no warnings). No review round. Coffin not updated.
 - [ ] After an ApolloOS reboot delete `SYS:T/DockAwesome-locked-delete-2` too.
+
+## One process keeps the thumbnails of every pinned drawer (2026-12-28)
+
+- [x] The owner: the dock should go through all its drawers and make or
+      delete thumbnails, in a low priority process. `amiga_thumbs_set` starts
+      "DockAwesome thumbnails" (priority -26): a drawer whose date changed and
+      held still is scanned (pictures by their first bytes), then kept
+      thumbnails of another size or of a deleted picture are dropped. It
+      replaces the pictures read-ahead in the UI and the drawer watch.
+- [x] ApolloOS: 115 thumbnails made for the pinned drawers in about 35 s, the
+      old 112 px ones dropped; a copied picture got one, deleting it removed
+      it; the dock quit cleanly and restarted. host-test, amiga (no warnings).
+- [ ] No review round, host-sanitize not run, quitting mid-scan not tried,
+      Coffin not updated. After an ApolloOS reboot delete
+      `SYS:T/DockAwesome-locked-delete-3` too.

@@ -10,6 +10,8 @@
    is kept on disk, so a picture is decoded once. */
 /* Sent to the task that started a job when it is done. */
 #define AMIGA_PICTURE_SIGNAL SIGBREAKF_CTRL_F
+/* The side of a Folder Stack picture tile. */
+enum { AMIGA_PICTURE_TILE = 96 };
 
 typedef struct AmigaPictureJob AmigaPictureJob;
 
@@ -24,6 +26,14 @@ int amiga_picture_done(const AmigaPictureJob *job);
 /* Wait for the job, free it, and give the thumbnail. 0 when the file is no
    picture, or one too large to decode. */
 int amiga_picture_finish(AmigaPictureJob *job, DockImage *out);
+
+/* The dock's drawers (other paths are passed over). A low priority process
+   of its own keeps their pictures' thumbnails on disk: it makes the missing
+   ones, again when a drawer changes, and drops those whose picture is gone.
+   Call whenever the pins may have changed: it starts the process. */
+void amiga_thumbs_set(const char *const *paths, int count);
+/* Before the program is unloaded: waits for the picture being decoded. */
+void amiga_thumbs_stop(void);
 
 /* Drop the kept thumbnail of a picture that is gone. */
 void amiga_picture_forget(const char *path);

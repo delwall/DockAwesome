@@ -7,6 +7,7 @@
 #include <dos/dosextens.h>
 #include <dos/dostags.h>
 #include <exec/memory.h>
+#include <exec/semaphores.h>
 #include <graphics/rastport.h>
 #include <proto/alib.h>
 #include <proto/cybergraphics.h>
@@ -28,6 +29,8 @@
 
 struct Library *DataTypesBase;
 struct Library *CyberGfxBase;
+/* The two bases are shared by the box's job and the thumbnail process. */
+static struct SignalSemaphore datatypes_lock;
 
 /* MAX_BYTES: a 5 MB JPEG takes 7 s. */
 enum { CORNER = 6, PICTURE_MAX = 256, MAX_SIDE = 8192, MAX_BYTES = 8*1024*1024, PATH_BYTES = 512 };
@@ -295,6 +298,7 @@ static int read_picture(const char *path, struct Screen *screen, UBYTE *out, int
 static int decode_datatypes(const char *path, UBYTE *out, int size)
 {
     int result = 0;
+    ObtainSemaphore(&datatypes_lock);
     DataTypesBase = OpenLibrary((STRPTR)"datatypes.library",39);
     CyberGfxBase = OpenLibrary((STRPTR)"cybergraphics.library",40);
     if (DataTypesBase && CyberGfxBase) {
@@ -309,6 +313,7 @@ static int decode_datatypes(const char *path, UBYTE *out, int size)
     }
     if (CyberGfxBase) CloseLibrary(CyberGfxBase);
     if (DataTypesBase) CloseLibrary(DataTypesBase);
+    ReleaseSemaphore(&datatypes_lock);
     return result > 0;
 }
 
@@ -358,6 +363,7 @@ AmigaPictureJob *amiga_picture_start(const char *path, int size)
     strcpy(job->path,path);
     job->size = size;
     job->owner = FindTask(NULL);
+    if (!datatypes_lock.ss_Link.ln_Type) InitSemaphore(&datatypes_lock);
     process = CreateNewProcTags(NP_Entry,(ULONG)worker,NP_Name,(ULONG)"DockAwesome picture",
         NP_Priority,(ULONG)-25,NP_StackSize,65536,NP_CopyVars,FALSE,NP_WindowPtr,(ULONG)-1,TAG_DONE);
     if (!process) { FreeVec(job); return NULL; }
@@ -444,4 +450,169 @@ int amiga_picture_finish(AmigaPictureJob *job, DockImage *out)
     FreeVec(job->pixels);
     FreeVec(job);
     return ok;
+}
+
+enum { THUMB_DRAWERS = DOCK_MAX_ITEMS, THUMB_NAME = 108, THUMB_FILES = 1024,
+    THUMB_LOOK_TICKS = 150 };
+typedef struct {
+    char path[PATH_BYTES];
+    struct DateStamp seen, done;
+} ThumbDrawer;
+static struct SignalSemaphore thumbs_lock;
+static char thumb_paths[THUMB_DRAWERS][PATH_BYTES]; /* under thumbs_lock */
+static struct Task *thumb_owner;
+static struct Process *thumb_process;
+static volatile int thumb_stop, thumb_gone;
+
+/* The names in a drawer (files only), THUMB_NAME bytes each; the count. The
+   lock is not held while they are worked on. */
+static int list_files(const char *path, char *names, int cap, struct DateStamp *date)
+{
+    struct FileInfoBlock *fib = AllocDosObject(DOS_FIB,NULL);
+    BPTR lock = Lock((STRPTR)path,ACCESS_READ);
+    int count = 0;
+    if (fib && lock && Examine(lock,fib) && fib->fib_DirEntryType > 0) {
+        if (date) *date = fib->fib_Date;
+        while (names && count < cap && !thumb_stop && ExNext(lock,fib))
+            if (fib->fib_DirEntryType < 0) {
+                strncpy(names+(size_t)count*THUMB_NAME,(const char *)fib->fib_FileName,THUMB_NAME-1);
+                names[(size_t)count*THUMB_NAME+THUMB_NAME-1] = 0;
+                ++count;
+            }
+    } else count = -1;
+    if (lock) UnLock(lock);
+    if (fib) FreeDosObject(DOS_FIB,fib);
+    return count;
+}
+
+/* By its first bytes: a scan must not hand every file to the datatypes. */
+static int looks_like_picture(const char *path)
+{
+    UBYTE head[12];
+    BPTR file = Open((STRPTR)path,MODE_OLDFILE);
+    int got = file ? Read(file,head,sizeof(head)) : 0;
+    if (file) Close(file);
+    if (got < 12) return 0;
+    return (head[0] == 0xff && head[1] == 0xd8) || !memcmp(head,"\x89PNG",4) ||
+        !memcmp(head,"GIF8",4) || !memcmp(head,"BM",2) ||
+        !memcmp(head,"II*\0",4) || !memcmp(head,"MM\0*",4) ||
+        (!memcmp(head,"FORM",4) && !memcmp(head+8,"ILBM",4));
+}
+
+/* One file's thumbnail, unless it is there. A picture that cannot be decoded
+   leaves its header alone, so it is not tried again until it changes. */
+static void keep_thumb(const char *path, CacheHeader *header, UBYTE *pixels)
+{
+    if (amiga_picture_kept(path,AMIGA_PICTURE_TILE) || !looks_like_picture(path) ||
+        !describe(path,AMIGA_PICTURE_TILE,header)) return;
+    if (decode(path,header->file_size,pixels,AMIGA_PICTURE_TILE)) cache_write(header,pixels);
+    else {
+        char name[sizeof(CACHE_DRAWER)+16];
+        BPTR file;
+        cache_name(path,name);
+        if ((file = Open((STRPTR)name,MODE_NEWFILE)) != 0) {
+            Write(file,header,sizeof(*header));
+            Close(file);
+        }
+    }
+}
+
+/* Delete kept thumbnails of another size or kind, and those whose picture is
+   gone; one on an absent disk is left. */
+static void drop_stale(char *names, CacheHeader *header)
+{
+    int i, count = list_files(CACHE_DRAWER,names,THUMB_FILES,NULL);
+    for (i = 0; i < count && !thumb_stop; ++i) {
+        const char *entry = names+(size_t)i*THUMB_NAME;
+        char name[sizeof(CACHE_DRAWER)+16];
+        BPTR file, lock;
+        int stale;
+        if (strlen(entry) != 8) continue;
+        strcpy(name,CACHE_DRAWER "/");
+        strcat(name,entry);
+        file = Open((STRPTR)name,MODE_OLDFILE);
+        if (!file) continue; /* being written */
+        stale = Read(file,header,sizeof(*header)) != sizeof(*header) ||
+            header->magic != CACHE_MAGIC || header->size != AMIGA_PICTURE_TILE;
+        Close(file);
+        if (!stale) {
+            header->path[PATH_BYTES-1] = 0;
+            lock = Lock((STRPTR)header->path,ACCESS_READ);
+            stale = !lock && IoErr() == ERROR_OBJECT_NOT_FOUND;
+            if (lock) UnLock(lock);
+        }
+        if (stale) DeleteFile((STRPTR)name);
+    }
+}
+
+static void thumbs_worker(void)
+{
+    ThumbDrawer *drawers = AllocVec(sizeof(*drawers)*THUMB_DRAWERS,MEMF_ANY|MEMF_CLEAR);
+    char *names = AllocVec((ULONG)THUMB_FILES*THUMB_NAME,MEMF_ANY);
+    CacheHeader *header = AllocVec(sizeof(*header),MEMF_ANY);
+    char *path = AllocVec(PATH_BYTES,MEMF_ANY);
+    UBYTE *pixels = AllocVec((ULONG)AMIGA_PICTURE_TILE*AMIGA_PICTURE_TILE*3,MEMF_ANY);
+    int i, f, ticks;
+    while (drawers && names && header && path && pixels && !thumb_stop) {
+        int changed = 0;
+        for (i = 0; i < THUMB_DRAWERS && !thumb_stop; ++i) {
+            ThumbDrawer *drawer = &drawers[i];
+            struct DateStamp date;
+            int count;
+            ObtainSemaphore(&thumbs_lock);
+            if (strcmp(drawer->path,thumb_paths[i])) {
+                memset(drawer,0,sizeof(*drawer));
+                strcpy(drawer->path,thumb_paths[i]);
+            }
+            ReleaseSemaphore(&thumbs_lock);
+            if (!drawer->path[0] || list_files(drawer->path,NULL,0,&date) < 0) continue;
+            /* A changed date is scanned once it holds still for a look, so a
+               picture being saved is left to finish. */
+            if (CompareDates(&date,&drawer->seen)) { drawer->seen = date; continue; }
+            if (!CompareDates(&date,&drawer->done)) continue;
+            count = list_files(drawer->path,names,THUMB_FILES,NULL);
+            for (f = 0; f < count && !thumb_stop; ++f) {
+                strcpy(path,drawer->path);
+                if (AddPart((STRPTR)path,(STRPTR)(names+(size_t)f*THUMB_NAME),PATH_BYTES))
+                    keep_thumb(path,header,pixels);
+            }
+            drawer->done = date;
+            changed = 1;
+        }
+        if (changed && !thumb_stop) drop_stale(names,header);
+        for (ticks = 0; ticks < THUMB_LOOK_TICKS && !thumb_stop; ticks += 10) Delay(10);
+    }
+    FreeVec(drawers);
+    FreeVec(names);
+    FreeVec(header);
+    FreeVec(path);
+    FreeVec(pixels);
+    Forbid(); /* gone before the dock can unload this code */
+    thumb_gone = 1;
+    Signal(thumb_owner,AMIGA_PICTURE_SIGNAL);
+}
+
+void amiga_thumbs_set(const char *const *paths, int count)
+{
+    int i;
+    if (!thumbs_lock.ss_Link.ln_Type) InitSemaphore(&thumbs_lock);
+    if (!datatypes_lock.ss_Link.ln_Type) InitSemaphore(&datatypes_lock);
+    ObtainSemaphore(&thumbs_lock);
+    for (i = 0; i < THUMB_DRAWERS; ++i) {
+        const char *path = i < count && strlen(paths[i]) < PATH_BYTES ? paths[i] : "";
+        if (strcmp(thumb_paths[i],path)) strcpy(thumb_paths[i],path);
+    }
+    ReleaseSemaphore(&thumbs_lock);
+    if (thumb_process || thumb_stop) return;
+    thumb_owner = FindTask(NULL);
+    thumb_process = CreateNewProcTags(NP_Entry,(ULONG)thumbs_worker,
+        NP_Name,(ULONG)"DockAwesome thumbnails",NP_Priority,(ULONG)-26,NP_StackSize,65536,
+        NP_CopyVars,FALSE,NP_WindowPtr,(ULONG)-1,TAG_DONE);
+}
+
+void amiga_thumbs_stop(void)
+{
+    thumb_stop = 1;
+    if (thumb_process) while (!thumb_gone) Delay(5);
+    thumb_process = NULL;
 }

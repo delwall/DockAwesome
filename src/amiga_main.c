@@ -2073,21 +2073,13 @@ static void arm_prefetch(App *app)
     }
 }
 
-/* Pictures added to a picture stack's drawer (a screenshot, a download) get
-   their thumbnails before the box is next opened: every third look. */
-static void watch_picture_stacks(App *app)
+/* The thumbnail process looks through every pinned drawer. */
+static void watch_drawers(App *app)
 {
-    static int looks;
+    const char *paths[DOCK_MAX_ITEMS];
     int i;
-    if (++looks < 3) return;
-    looks = 0;
-    for (i = 0; i < app->count; ++i) {
-        Item *item = &app->items[i];
-        if (!stack_box(item) || item->view != DOCK_VIEW_PICTURES ||
-            !dock_ui_pictures_changed(app->ui,i,item->path)) continue;
-        item->prefetch = 1;
-        app->prefetch_pending = 1;
-    }
+    for (i = 0; i < app->count; ++i) paths[i] = app->items[i].path;
+    amiga_thumbs_set(paths,app->count);
 }
 
 /* One idle read-ahead step, round robin over the stacks still pending
@@ -2101,21 +2093,12 @@ static int prefetch_stack_icons(App *app)
         app->screen->MouseY-app->top;
     if (!dock_edge_layout(&app->settings,app->edge,app->count,app->width,app->height,0,0,0,rest))
         memcpy(rest,app->placement,(size_t)app->count*sizeof(*rest));
-    /* Pictures are decoded by their own task, one at a time: each step only
-       starts the next, so they take no turns from the icons. */
-    for (i = 0; i < app->count; ++i) {
-        Item *item = &app->items[i];
-        if (!stack_box(item) || !item->prefetch || item->view != DOCK_VIEW_PICTURES) continue;
-        stack_anchor(app,i,&x,&y);
-        if (!dock_ui_prefetch_folder(app->ui,i,app->edge,x,y,item->path,item->sort,item->view,
-                app->settings.base_size,read_folder_icon,app))
-            item->prefetch = 0;
-        break;
-    }
     for (i = 0; i < app->count; ++i) {
         const Item *item = &app->items[i];
         int centre, distance;
-        if (!stack_box(item) || !item->prefetch || item->view == DOCK_VIEW_PICTURES) continue;
+        /* Pictures are the thumbnail process's (watch_drawers). */
+        if (item->view == DOCK_VIEW_PICTURES) app->items[i].prefetch = 0;
+        if (!stack_box(item) || !item->prefetch) continue;
         centre = (app->edge == DOCK_EDGE_BOTTOM ? rest[i].x : rest[i].y)+rest[i].size/2;
         distance = abs(centre-pointer);
         if (best < 0 || item->prefetch_turns < app->items[best].prefetch_turns ||
@@ -3130,7 +3113,7 @@ static __attribute__((noinline)) void event_loop(App *app)
            dock: read one more Folder Stack icon ahead of its opening. */
         if ((due || (signals & AMIGA_PICTURE_SIGNAL)) && !app->active && !app->gesture.active &&
             !animation_needed(app)) {
-            if (due) watch_picture_stacks(app);
+            if (due) watch_drawers(app);
             /* The labels first: each is wanted at the first hover. */
             if (!(app->label_max_width && prebuild_label(app)) && !clock_prebuild(app) &&
                 app->prefetch_pending)
@@ -3523,6 +3506,7 @@ done:
     app->input_context.ui_busy = 0;
     remove_input(app);
     amiga_capture_finish(); /* its process runs this program's code */
+    amiga_thumbs_stop(); /* and so does this one */
     reset_watch_close(app);
     if (app->pip_dump[0] && app->source_valid && app->canvas.pixels) {
         int source_ok = dump_ppm(app->pip_dump, "source", &app->backdrop);
