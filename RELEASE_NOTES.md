@@ -1,5 +1,20 @@
 # Release notes
 
+## Unreleased
+
+**Screen capture**
+- **LAmiga + LShift + 4** freezes the screen: drag out a rectangle, or press
+  **Space** and pick a window. The result is a PNG in `SYS:Screenshots`, or
+  the drawer chosen with **Settings** > **Screenshots...**.
+
+**Folder Stacks**
+- **View** > **Pictures** shows a drawer as thumbnails. A click opens a
+  picture, a right-click offers **Open** and **Delete...** (which removes the
+  file for good after asking), and the title opens the drawer.
+- Thumbnails are made ahead by a low priority task and kept in
+  `SYS:Storage/DockAwesomeThumbs`.
+- The box slides up out of the dock when it opens, and back when it closes.
+
 ## 1.1
 
 Changes since 1.0. Checked on ApolloOS, Coffin, AmigaOS 3.1.4.1,

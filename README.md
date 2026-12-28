@@ -40,8 +40,17 @@ double-click `DockAwesome`. If you use WBDock, move it to
 | Right-click a running program | **Quit**, **Close** or **Keep in Dock** |
 | Right-click the Shell pin | **New Shell**; while a Shell is open, **Show Shell** and **Quit** |
 | Right-click a Folder Stack | **Sort by** Name, Date Modified or Kind; **Click to** **Show Stack** or **Open Folder** |
+| Right-click a Folder Stack, **View** | **Icons** or **Pictures** (thumbnails without names) |
+| In a Pictures stack | Click a picture to open it, right-click it for **Open** and **Delete...**, click the title to open the drawer |
+| **LAmiga + LShift + 4** | Capture part of the screen; **Space** switches to picking a window, **Esc** or the right button cancels |
 | Right-click a disk | The same as a Folder Stack (**Open Folder** by default), and **Close** while its window is open |
 | **Settings** > **Clock** | Show the clock; **Second hand** adds one, **Face** chooses the dial. **Terminal** has no hands, so **Second hand** does nothing on it. Drag the clock out to **Remove** to turn it off |
+
+**Delete...** asks first and then removes the file for good; there is no
+Trashcan step. Captures are PNG files in `SYS:Screenshots`, or the drawer
+chosen with **Settings** > **Screenshots...**. Thumbnails are kept in
+`SYS:Storage/DockAwesomeThumbs`, about 28 KB a picture; a low priority task
+makes them for the pinned drawers.
 
 **Settings** sets the icon size, the zoom, the screen edge and the clock. Pins and
 settings are saved in `ENVARC:DockAwesome.json`; the version before the
