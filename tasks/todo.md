@@ -6518,3 +6518,7 @@ and the kept thumbnail. A failure is shown and the picture stays.
       Installed with --profile.
 - [ ] Frame count and feel. Coffin: also delete
       `SYS:T/DockAwesome-locked-delete-18`.
+- [x] At 220 ms closing ran 10 even frames, but the owner found it a little
+      slow. Now 180 ms. host-test, amiga (no warnings), installed.
+- [ ] The owner's verdict at 180 ms. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-19`.
