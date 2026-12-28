@@ -144,6 +144,9 @@ typedef struct {
        shown: a press there closes the stack and the pair is consumed. */
     volatile int close_valid, close_held;
     volatile int close_left, close_top, close_right, close_bottom;
+    /* A picture view takes a right press inside it itself. */
+    volatile int pictures_open;
+    volatile int pictures_left, pictures_top, pictures_right, pictures_bottom;
     /* The armed drop receiver over the plate in screen coordinates,
        half-open (empty when not armed): a left press there between icons
        is consumed with its release, or it activated the receiver and the

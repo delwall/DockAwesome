@@ -6456,3 +6456,7 @@ and the kept thumbnail. A failure is shown and the picture stays.
 - [x] Installed on Coffin with a test copy `Shot 9999 test.png`.
 - [ ] Not run at all on screen: my clicks do not open the stack on Coffin.
 - [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-7`.
+- [x] The owner: a right click closed the box. The input handler took every
+      right press while a popup was open; it now lets one inside a picture
+      view through. amiga (no warnings), installed on Coffin.
+- [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-8`.

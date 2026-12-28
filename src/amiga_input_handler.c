@@ -211,7 +211,12 @@ struct InputEvent *dock_input_observe(struct InputEvent *events, void *context)
                 e->ie_Class = IECLASS_NULL; continue;
             }
             if (e->ie_Code == MENUDOWN && c->popup_open &&
-                c->dock_screen && IntuitionBase->FirstScreen == c->dock_screen) {
+                c->dock_screen && IntuitionBase->FirstScreen == c->dock_screen &&
+                !(c->pictures_open &&
+                    c->dock_screen->MouseX >= c->pictures_left &&
+                    c->dock_screen->MouseX < c->pictures_right &&
+                    c->dock_screen->MouseY >= c->pictures_top &&
+                    c->dock_screen->MouseY < c->pictures_bottom)) {
                 /* The popup owns this pair even after dismissal closes its window. */
                 c->menu_screen = c->dock_screen;
                 c->right_held = c->popup_dismiss = 1;

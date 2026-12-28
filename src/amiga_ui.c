@@ -2916,6 +2916,12 @@ int dock_ui_popup_bounds(const DockUI *ui, DockRect *bounds)
     return window_bounds(ui->popup,bounds);
 }
 
+int dock_ui_pictures_bounds(const DockUI *ui, DockRect *bounds)
+{
+    if (!ui || !ui->popup || !ui->folder.path[0] || !ui->folder.anchor.pictures) return 0;
+    return window_bounds(ui->popup,bounds);
+}
+
 int dock_ui_dialog_bounds(const DockUI *ui, DockRect *bounds)
 {
     if (!ui) return 0;

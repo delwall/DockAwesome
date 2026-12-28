@@ -79,6 +79,8 @@ int dock_ui_open_folder(DockUI *ui, DockEdge edge, int x, int y, const char *pat
     int icon_size, DockUIReadIcon read_icon, const void *context, int profile);
 void dock_ui_dismiss_popup(DockUI *ui);
 int dock_ui_popup_bounds(const DockUI *ui, DockRect *bounds);
+/* The bounds of an open picture view, which answers the right button. */
+int dock_ui_pictures_bounds(const DockUI *ui, DockRect *bounds);
 void dock_ui_popup_span(const DockUI *ui, int row, int *left, int *right);
 int dock_ui_folder_pending(const DockUI *ui);
 /* The Folder Stack view is open and not closing. */

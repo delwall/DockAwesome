@@ -2487,8 +2487,14 @@ static int update_drag_preview(App *app)
 
 static void sync_input_ui(App *app)
 {
-    DockRect bounds;
+    DockRect bounds, pictures = {0,0,0,0};
+    int open = dock_ui_pictures_bounds(app->ui,&pictures);
     Disable();
+    app->input_context.pictures_open = open;
+    app->input_context.pictures_left = pictures.left;
+    app->input_context.pictures_top = pictures.top;
+    app->input_context.pictures_right = pictures.right;
+    app->input_context.pictures_bottom = pictures.bottom;
     app->input_context.popup_open = dock_ui_popup_bounds(app->ui,&bounds);
     app->input_context.ui_busy = dock_ui_holds_dock(app->ui);
     if (app->input_context.ui_busy) app->input_context.active = NULL;
