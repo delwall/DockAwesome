@@ -112,6 +112,14 @@ static void check_whole(int width, int height)
 
 int main(void)
 {
+    {
+        /* A chunk length that wraps a 32-bit step is refused, not looped. */
+        static const unsigned char wrap[64] = {'F','O','R','M',0,0,0,56,'I','L','B','M',
+            'A','N','N','O',0xff,0xff,0xff,0xf8};
+        unsigned char *out = NULL;
+        int side;
+        assert(!decode(wrap,sizeof(wrap),112,&out,&side));
+    }
     check_whole(400,40);
     check_whole(40,400);
     static const char *const names[5] = {"tests/data/quad.png","tests/data/quad-rgba.png",

@@ -176,6 +176,7 @@ typedef struct {
     int title_hot; /* the pointer is on a title that opens the drawer */
     int ask, ask_slot, ask_x, ask_y;
     int ask_over, ask_pressed; /* the button under the pointer and pressed: 1, 2 */
+    int ask_gone; /* the picture went though the notice is up: read again */
     char ask_path[DOCK_PREFS_PATH_CAP], ask_why[82];
     int next_icon, artwork_ready, needs_repaint;
     /* --profile: the icons of this page, EClock ticks from the first load
@@ -2221,7 +2222,10 @@ static __attribute__((noinline)) int read_icon_tile(const char *path, int icon_s
 {
     DockImage source = {0}, icon = {0};
     void *requesters = amiga_requesters_off();
-    int y, left = (PICTURE_SIZE-icon_size)/2, ok = 0;
+    int y, left, ok = 0;
+    /* Icon sizes go to 192; the tile does not. */
+    if (icon_size > PICTURE_SIZE) icon_size = PICTURE_SIZE;
+    left = (PICTURE_SIZE-icon_size)/2;
     if (read_icon(context,path,&source) && dock_icon_build(&icon,&source,icon_size) &&
         (out->pixels = calloc(PICTURE_SIZE*PICTURE_SIZE,4)) != NULL) {
         out->width = out->height = PICTURE_SIZE;
@@ -3808,13 +3812,30 @@ static int ask_about(DockUI *ui, int slot, int x, int y)
 }
 
 /* Delete the file asked about, then its icon, and read the drawer again. */
+/* The drawer as it is now, on the page it was. */
+static void reread_drawer(DockUI *ui)
+{
+    FolderView *f = &ui->folder;
+    char drawer[DOCK_PREFS_PATH_CAP];
+    const size_t page = f->page;
+    strcpy(drawer,f->path);
+    f->ask = ASK_NONE;
+    f->ask_gone = 0;
+    show_folder(ui,f->anchor,drawer,f->root_length,0);
+    if (page && ui->popup && ui->folder.path[0]) {
+        size_t last = folder_last_page(&ui->folder);
+        ui->folder.page = page < last ? page : last;
+        if (ui->folder.page) reset_folder_page(ui);
+    }
+}
+
 static void delete_picture(DockUI *ui)
 {
     FolderView *f = &ui->folder;
-    char icon[DOCK_PREFS_PATH_CAP+5], drawer[DOCK_PREFS_PATH_CAP];
+    char icon[DOCK_PREFS_PATH_CAP+5];
     void *requesters = amiga_requesters_off();
-    const size_t page = f->page;
     LONG error = 0;
+    f->ask_gone = 0;
     if (!DeleteFile((STRPTR)f->ask_path)) error = IoErr();
     if (!error) {
         amiga_picture_forget(f->ask_path);
@@ -3825,6 +3846,7 @@ static void delete_picture(DockUI *ui)
             strcpy(f->ask_why,"Icon kept: ");
             Fault(why,NULL,(STRPTR)f->ask_why+11,(LONG)sizeof(f->ask_why)-11);
             error = -1;
+            f->ask_gone = 1;
         }
     } else Fault(error,NULL,(STRPTR)f->ask_why,(LONG)sizeof(f->ask_why));
     amiga_requesters_restore(requesters);
@@ -3834,14 +3856,7 @@ static void delete_picture(DockUI *ui)
         show_ask(ui);
         return;
     }
-    strcpy(drawer,f->path);
-    f->ask = ASK_NONE;
-    show_folder(ui,f->anchor,drawer,f->root_length,0);
-    if (page && ui->popup && ui->folder.path[0]) {
-        size_t last = folder_last_page(&ui->folder);
-        ui->folder.page = page < last ? page : last;
-        if (ui->folder.page) reset_folder_page(ui);
-    }
+    reread_drawer(ui);
 }
 
 /* Input while something lies over the box. Returns DOCK_UI_OPEN_PATH with
@@ -3880,6 +3895,9 @@ static int ask_event(DockUI *ui, ULONG cls, UWORD code, int x, int y, char *path
         f->ask_over = f->ask_pressed = 0;
     } else if (f->ask == ASK_DELETE && chosen == 2) {
         delete_picture(ui);
+        return DOCK_UI_NONE;
+    } else if (f->ask == ASK_FAILED && f->ask_gone) {
+        reread_drawer(ui);
         return DOCK_UI_NONE;
     } else f->ask = ASK_NONE;
     show_ask(ui);

@@ -6579,3 +6579,19 @@ and the kept thumbnail. A failure is shown and the picture stays.
       host-test, amiga (no warnings), installed on ApolloOS.
 - [ ] Look at the window. After an ApolloOS reboot delete
       `SYS:T/DockAwesome-locked-delete-4` too.
+
+## Review of the branch (Opus, 2026-12-28): ten findings, all fixed
+
+- [x] ILBM chunk length near 2^32 looped for ever on 32 bits (quit hung too);
+      icon size over 96 wrote outside a picture tile; bright datatype pictures
+      wrapped; a half-read JPEG could reach the datatypes; a failed capture
+      save showed a requester that could freeze the dock; files locked during
+      a copy and transient read failures are tried again; a kept icon leaves
+      no ghost tile; `seen[]` bounded; semaphores set up by an own flag.
+      No path was found that deletes a wrong file.
+- [x] host-test, host-sanitize, amiga (no warnings); the reviewer's 32-bit
+      ILBM hang case returns. ApolloOS: dock runs, a copied picture got a
+      thumbnail and lost it when deleted.
+- [ ] Not exercised on the Amiga: the capture-failure notice, the kept-icon
+      re-read, icon size over 96. Coffin not updated. After an ApolloOS
+      reboot delete `SYS:T/DockAwesome-locked-delete-5` too.

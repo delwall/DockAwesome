@@ -3111,6 +3111,14 @@ static __attribute__((noinline)) void event_loop(App *app)
         if (due) program_poll_schedule(app);
         /* A background poll while nothing moves and the pointer is off the
            dock: read one more Folder Stack icon ahead of its opening. */
+        if (signals & AMIGA_PICTURE_SIGNAL) {
+            const char *unsaved = amiga_capture_failed();
+            if (unsaved) {
+                char text[700];
+                snprintf(text,sizeof(text),"Cannot save the screen capture to\n%s",unsaved);
+                message(text);
+            }
+        }
         if ((due || (signals & AMIGA_PICTURE_SIGNAL)) && !app->active && !app->gesture.active &&
             !animation_needed(app)) {
             if (due) watch_drawers(app);

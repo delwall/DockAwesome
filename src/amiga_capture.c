@@ -21,6 +21,7 @@
 #include <string.h>
 #include "amiga_capture.h"
 #include "dock_capture.h"
+#include "amiga_picture.h"
 
 static struct Library *capture_cyber;
 
@@ -49,7 +50,8 @@ static void collect_windows(Capture *c, struct Screen *screen, const struct Wind
     int count = 0, i;
     if (panel && dock_rect_intersect(&c->frames[c->frame_count],panel,&whole)) ++c->frame_count;
     LockLayerInfo(&screen->LayerInfo);
-    for (layer = screen->LayerInfo.top_layer; layer && c->frame_count < MAX_WINDOWS; layer = layer->back) {
+    for (layer = screen->LayerInfo.top_layer; layer && c->frame_count < MAX_WINDOWS && count < MAX_WINDOWS;
+        layer = layer->back) {
         const struct Window *w = layer->Window;
         DockRect r;
         if (!w || w == skip) continue;
@@ -342,7 +344,8 @@ static struct {
     int width;
     DockRect area;
     char path[600];
-    volatile int running;
+    volatile int running, failed;
+    struct Task *owner;
 } saving;
 
 static int to_file(void *context, const unsigned char *data, size_t length)
@@ -370,14 +373,19 @@ static void saver(void)
     }
     FreeVec(work);
     FreeVec(saving.rgb);
-    if (!ok) {
-        static struct EasyStruct failed = {sizeof(failed),0,(STRPTR)"DockAwesome",
-            (STRPTR)"Cannot save the screen capture to\n%s",(STRPTR)"OK"};
-        ULONG args[1] = {(ULONG)saving.path};
-        EasyRequestArgs(NULL,&failed,NULL,args);
-    }
+    /* No requester here: the dock would wait for its answer in
+       amiga_capture_finish with its input stopped. */
+    saving.failed = !ok;
     Forbid(); /* gone before the dock can unload this code */
+    if (!ok) Signal(saving.owner,AMIGA_PICTURE_SIGNAL);
     saving.running = 0;
+}
+
+const char *amiga_capture_failed(void)
+{
+    if (saving.running || !saving.failed) return NULL;
+    saving.failed = 0;
+    return saving.path;
 }
 
 void amiga_capture_finish(void)
@@ -395,6 +403,8 @@ static int save(const char *drawer, UBYTE *rgb, int width, const DockRect *area)
     saving.width = width;
     saving.area = *area;
     saving.running = 1;
+    saving.failed = 0;
+    saving.owner = FindTask(NULL);
     process = CreateNewProcTags(NP_Entry,(ULONG)saver,NP_Name,(ULONG)"DockAwesome screenshot",
         NP_Priority,(ULONG)-25,NP_StackSize,65536,NP_CopyVars,FALSE,TAG_DONE);
     if (!process) { saving.running = 0; return 0; }

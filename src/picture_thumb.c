@@ -159,6 +159,9 @@ static int parse_ilbm(const unsigned char *d, size_t n, Picture *p)
             p->body_length = there;
             break;
         }
+        /* A cut-off chunk is the last: with a 32-bit size_t a length near
+           2^32 stepped nowhere. */
+        if (length > n-at-8) break;
         at += 8+(size_t)length+(length&1);
     }
     if (!header || !p->body || p->packed > 1) return 0;
