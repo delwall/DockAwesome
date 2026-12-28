@@ -6426,3 +6426,8 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
       sized, with its name. Here: a 52 px ring and "Open Folder" in its tile.
 - [x] amiga (no warnings). No review round. Installed on Coffin.
 - [ ] Not seen on screen (my clicks do not open the stack on Coffin).
+- [x] The large arrow did not work among pictures (owner): in a picture view
+      with files it is now a small button in the header, in the same faded
+      tone as before; the grid holds only pictures. Icon view unchanged.
+      amiga (no warnings), installed on Coffin; not yet seen on screen.
+- [ ] Coffin: `SYS:T/DockAwesome-locked-delete`, `-2`, `-3`, `-4` after reboot.

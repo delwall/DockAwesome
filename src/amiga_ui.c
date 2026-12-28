@@ -138,7 +138,7 @@ enum {
 enum { PICTURE_SIZE = 96, PICTURE_GAP = 4, PICTURE_COLS = 6 };
 /* The picture view's Open Folder arrow, drawn as an icon of this size (its
    ring is 36 % of it in radius) with the label under it. */
-enum { PICTURE_OPEN_ICON = 72, PICTURE_OPEN_GAP = 8 };
+enum { PICTURE_OPEN_ICON = 72, PICTURE_OPEN_GAP = 8, PICTURE_OPEN_BUTTON = 30 };
 /* The hovered picture's frame: a hairline in the gap, with a dark line
    between it and the picture. */
 enum { RING_OUT = PICTURE_GAP/2, RING_WIDTH = 1, RING_RADIUS = 8 };
@@ -1065,9 +1065,17 @@ static void paint_popup_hover(DockUI *ui, int previous)
     for (i = 0; i < count; ++i) paint_popup_item(ui,rows[i]);
 }
 
+/* Open Folder is a button in the header of a picture view with files, and
+   the grid's last cell otherwise: among pictures a cell of its own looked
+   lost. */
+static int folder_open_button(const FolderView *f)
+{
+    return f->anchor.pictures && f->count;
+}
+
 static size_t folder_page_size(const FolderView *f)
 {
-    return f->cols*f->rows-1; /* Reserve one tile for opening the drawer in Workbench. */
+    return f->cols*f->rows-!folder_open_button(f);
 }
 
 static size_t folder_last_page(const FolderView *f)
@@ -1141,7 +1149,11 @@ static void folder_fit_count(FolderView *f, int rows)
 {
     while (f->cols > 3 && (size_t)(f->cols-1)*(f->cols-1) > f->count &&
         (size_t)(f->cols-1)*rows > f->count) --f->cols;
-    f->rows = f->count/(size_t)f->cols >= (size_t)rows ? rows : (int)(f->count/f->cols)+1;
+    {
+        size_t cells = f->count+!folder_open_button(f);
+        size_t needed = (cells+f->cols-1)/f->cols;
+        f->rows = needed > (size_t)rows ? rows : (int)needed;
+    }
 }
 
 static void fit_folder_text(struct RastPort *rp, const char *text, int width, char *label)
@@ -1388,7 +1400,17 @@ static void paint_folder_content(DockUI *ui, struct RastPort *rp, int parts, Doc
         centered_folder_text(ui,rp,target,f->read_ok ? "Empty drawer" : "Cannot read drawer",
             offset+width/2,f->header,width-2*f->pad,FOLDER_GLYPH);
     }
-    for (i = 0; i <= visible; ++i) {
+    if (folder_open_button(f)) {
+        /* Its ring as wide as the other controls are high. */
+        int x = offset+width-f->pad-control/2, y = f->header/2;
+        if (labels && target)
+            folder_open_glyph_aa(target,x-PICTURE_OPEN_BUTTON/2,y-PICTURE_OPEN_BUTTON/2,
+                PICTURE_OPEN_BUTTON,folder_open_radius(PICTURE_OPEN_BUTTON),
+                folder_open_weight(PICTURE_OPEN_BUTTON),menu_colors[FOLDER_GLYPH]);
+        else if (labels && glyphs)
+            folder_glyph(ui,rp,x,y,0,1);
+    }
+    for (i = 0; i < visible+!folder_open_button(f); ++i) {
         int open = i == visible;
         int center = offset+(f->count ? f->pad+(i%f->cols)*f->cell_width+f->cell_width/2 : width/2);
         int top = f->header+(i/f->cols)*f->cell_height+(f->count ? 0 : font_height+6);
@@ -3437,6 +3459,9 @@ static int folder_hit(const DockUI *ui, int x, int y)
     x -= f->body_left;
     if (folder_nested(f) && y >= top && y < top+control &&
         x >= f->pad && x < f->pad+control) return FOLDER_BACK;
+    /* The header's button picks what the last cell would. */
+    if (folder_open_button(f) && y >= top && y < top+control &&
+        x >= width-f->pad-control && x < width-f->pad) return folder_visible_files(f);
     top = f->body_height-f->footer;
     if (folder_last_page(f) && y >= top && y < top+control) {
         if (f->page && x >= f->pad && x < f->pad+control) return FOLDER_PREV;
@@ -3450,7 +3475,7 @@ static int folder_hit(const DockUI *ui, int x, int y)
     row = y/f->cell_height;
     if (col >= f->cols || row >= f->rows) return FOLDER_OUTSIDE;
     slot = row*f->cols+col;
-    return slot <= folder_visible_files(f) ? slot : FOLDER_OUTSIDE;
+    return slot < folder_visible_files(f)+!folder_open_button(f) ? slot : FOLDER_OUTSIDE;
 }
 
 /* The two pages side by side in a bitmap, the sliding area of each:
