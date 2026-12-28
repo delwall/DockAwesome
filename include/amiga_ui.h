@@ -108,6 +108,7 @@ int dock_ui_folder_loading(const DockUI *ui);
    1 while icons of the first page remain (or a popup is open); 0 when the
    page is read, the drawer cannot be read, or the cache has no free entry
    (the prefetch never evicts). */
+int dock_ui_pictures_changed(DockUI *ui, int slot, const char *path);
 int dock_ui_prefetch_folder(DockUI *ui, int slot, DockEdge edge, int x, int y,
     const char *path, int sort, int view, int icon_size, DockUIReadIcon read_icon,
     const void *context);

@@ -303,6 +303,8 @@ struct DockUI {
     char picture_path[DOCK_PREFS_PATH_CAP];
     unsigned long picture_key, picture_stamp[4];
     FolderPrefetch prefetch[DOCK_MAX_ITEMS];
+    /* A picture stack's drawer date: as last seen, and as read ahead for. */
+    struct DateStamp drawer_seen[DOCK_MAX_ITEMS], drawer_read[DOCK_MAX_ITEMS];
     FolderReveal *folder_reveal;
     unsigned long folder_pages_shown; /* reset_folder_page calls, for --pip-dump */
     char folder_open_path[DOCK_PREFS_PATH_CAP];
@@ -2439,7 +2441,35 @@ static int prefetch_pictures(DockUI *ui, FolderPrefetch *p, const char *path)
     }
     if (p->next < p->count || ui->picture) return 1;
     free(p->entries); p->entries = NULL;
+    p->pictures = 0; /* asked again, the drawer is read again */
     return 0;
+}
+
+/* 1 once when the drawer's date has changed and then held still from one
+   look to the next (a picture being saved is left to finish). */
+int dock_ui_pictures_changed(DockUI *ui, int slot, const char *path)
+{
+    struct FileInfoBlock *info;
+    void *requesters;
+    BPTR lock;
+    int changed = 0;
+    if (!ui || slot < 0 || slot >= DOCK_MAX_ITEMS || !path[0]) return 0;
+    info = AllocDosObject(DOS_FIB,NULL);
+    if (!info) return 0;
+    requesters = amiga_requesters_off();
+    lock = Lock((STRPTR)path,ACCESS_READ);
+    if (lock && Examine(lock,info)) {
+        if (CompareDates(&info->fib_Date,&ui->drawer_seen[slot]))
+            ui->drawer_seen[slot] = info->fib_Date;
+        else if (CompareDates(&info->fib_Date,&ui->drawer_read[slot])) {
+            ui->drawer_read[slot] = info->fib_Date;
+            changed = 1;
+        }
+    }
+    if (lock) UnLock(lock);
+    amiga_requesters_restore(requesters);
+    FreeDosObject(DOS_FIB,info);
+    return changed;
 }
 
 int dock_ui_prefetch_folder(DockUI *ui, int slot, DockEdge edge, int x, int y,

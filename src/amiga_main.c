@@ -2073,6 +2073,23 @@ static void arm_prefetch(App *app)
     }
 }
 
+/* Pictures added to a picture stack's drawer (a screenshot, a download) get
+   their thumbnails before the box is next opened: every third look. */
+static void watch_picture_stacks(App *app)
+{
+    static int looks;
+    int i;
+    if (++looks < 3) return;
+    looks = 0;
+    for (i = 0; i < app->count; ++i) {
+        Item *item = &app->items[i];
+        if (!stack_box(item) || item->view != DOCK_VIEW_PICTURES ||
+            !dock_ui_pictures_changed(app->ui,i,item->path)) continue;
+        item->prefetch = 1;
+        app->prefetch_pending = 1;
+    }
+}
+
 /* One idle read-ahead step, round robin over the stacks still pending
    (fewest turns first; ties to the stack nearest the pointer along the
    dock). 1 while any stack is pending. */
@@ -3113,6 +3130,7 @@ static __attribute__((noinline)) void event_loop(App *app)
            dock: read one more Folder Stack icon ahead of its opening. */
         if ((due || (signals & AMIGA_PICTURE_SIGNAL)) && !app->active && !app->gesture.active &&
             !animation_needed(app)) {
+            if (due) watch_picture_stacks(app);
             /* The labels first: each is wanted at the first hover. */
             if (!(app->label_max_width && prebuild_label(app)) && !clock_prebuild(app) &&
                 app->prefetch_pending)

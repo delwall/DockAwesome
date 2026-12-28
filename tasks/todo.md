@@ -6543,3 +6543,15 @@ and the kept thumbnail. A failure is shown and the picture stays.
 - [ ] The owner's look on ApolloOS (the box, open/close, pictures). Delete
       that file after an ApolloOS reboot; Coffin's `SYS:T/DockAwesome-locked*`
       when Coffin is up (its volume is not mounted here).
+
+## Thumbnails ahead for pictures added while running (2026-12-28)
+
+- [x] The owner's idea (make previews in the background) mostly existed: a
+      pictures stack is read ahead at start and on a view change, decoding at
+      priority -25. Missing: pictures added later. Every third poll the
+      drawer's date is compared; changed and settled arms the read-ahead
+      again. No field added to App or Item.
+- [x] ApolloOS: a picture copied into Screenshots with the dock running had
+      its thumbnail made without the box being opened; test files removed.
+      host-test, amiga (no warnings). No review round. Coffin not updated.
+- [ ] After an ApolloOS reboot delete `SYS:T/DockAwesome-locked-delete-2` too.
