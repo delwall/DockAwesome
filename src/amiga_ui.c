@@ -136,6 +136,9 @@ enum {
 };
 /* The picture view's thumbnails and the space between them. */
 enum { PICTURE_SIZE = 96, PICTURE_GAP = 4, PICTURE_COLS = 6 };
+/* The picture view's Open Folder arrow, drawn as an icon of this size (its
+   ring is 36 % of it in radius) with the label under it. */
+enum { PICTURE_OPEN_ICON = 72, PICTURE_OPEN_GAP = 8 };
 /* The hovered picture's frame: a hairline in the gap, with a dark line
    between it and the picture. */
 enum { RING_OUT = PICTURE_GAP/2, RING_WIDTH = 1, RING_RADIUS = 8 };
@@ -1391,14 +1394,23 @@ static void paint_folder_content(DockUI *ui, struct RastPort *rp, int parts, Doc
         int top = f->header+(i/f->cols)*f->cell_height+(f->count ? 0 : font_height+6);
         int label_top = top+icon+f->label_gap;
         int glyph_top = top+(thumb-icon)/2;
+        int glyph = icon;
+        if (open && f->anchor.pictures) {
+            /* Ring and label centred in the tile together. */
+            int radius = folder_open_radius(PICTURE_OPEN_ICON);
+            int middle = top+(thumb-2*radius-PICTURE_OPEN_GAP-font_height)/2+radius;
+            glyph = PICTURE_OPEN_ICON;
+            glyph_top = middle-glyph/2;
+            label_top = middle+radius+PICTURE_OPEN_GAP;
+        }
         /* The open glyph is antialiased wherever the labels are (into an
            RGBA target); a native pass draws it only with native labels. */
         if (open && labels && target)
-            folder_open_glyph_aa(target,center-icon/2,glyph_top,icon,folder_open_radius(icon),
-                folder_open_weight(icon),menu_colors[FOLDER_GLYPH]);
+            folder_open_glyph_aa(target,center-glyph/2,glyph_top,glyph,folder_open_radius(glyph),
+                folder_open_weight(glyph),menu_colors[FOLDER_GLYPH]);
         else if (glyphs && (open ? labels : !f->loaded[i].pixels))
-            folder_glyph(ui,rp,center,glyph_top+icon/2,!open && f->entries[first+i].drawer,open);
-        if (!labels || f->anchor.pictures) continue;
+            folder_glyph(ui,rp,center,glyph_top+glyph/2,!open && f->entries[first+i].drawer,open);
+        if (!labels || (f->anchor.pictures && !open)) continue;
         /* The tile in the shared control tone, behind the real icons. */
         centered_folder_text(ui,rp,target,open ? FOLDER_OPEN_LABEL : f->entries[first+i].name,
             center,label_top,f->cell_width-6,open ? FOLDER_GLYPH : MENU_TEXT);

@@ -6419,3 +6419,10 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
       `SYS:T/DockAwesome-locked-delete-2`.
 - [ ] Not seen on screen: my clicks did not open the stack on Coffin.
 - [ ] Coffin: delete `SYS:T/DockAwesome-locked-delete#?` after a reboot.
+
+## Open Folder in the picture view, as macOS (2026-12-28)
+
+- [x] The owner's macOS screenshot: the arrow stays last in the grid, icon
+      sized, with its name. Here: a 52 px ring and "Open Folder" in its tile.
+- [x] amiga (no warnings). No review round. Installed on Coffin.
+- [ ] Not seen on screen (my clicks do not open the stack on Coffin).
