@@ -138,9 +138,7 @@ enum {
 enum { PICTURE_SIZE = 96, PICTURE_GAP = 4, PICTURE_COLS = 6 };
 /* The picture view's Open Folder arrow, drawn as an icon of this size (its
    ring is 36 % of it in radius) with the label under it. */
-enum { PICTURE_OPEN_ICON = 72, PICTURE_OPEN_GAP = 8, PICTURE_OPEN_BUTTON = 26 };
-/* The header button's room to the box's top and right edges. */
-enum { PICTURE_BUTTON_EDGE = 8 };
+enum { PICTURE_OPEN_ICON = 72, PICTURE_OPEN_GAP = 8 };
 /* The hovered picture's frame: a hairline in the gap, with a dark line
    between it and the picture. */
 enum { RING_OUT = PICTURE_GAP/2, RING_WIDTH = 1, RING_RADIUS = 8 };
@@ -169,6 +167,7 @@ typedef struct {
     int pad, label_gap;
     int thumb; /* the side of an entry's image: icon_size, or PICTURE_SIZE */
     int hover; /* pictures: the framed tile whose name the title shows, else -1 */
+    int title_hot; /* the pointer is on a title that opens the drawer */
     int next_icon, artwork_ready, needs_repaint;
     /* --profile: the icons of this page, EClock ticks from the first load
        to the last, and per icon read. */
@@ -1067,17 +1066,16 @@ static void paint_popup_hover(DockUI *ui, int previous)
     for (i = 0; i < count; ++i) paint_popup_item(ui,rows[i]);
 }
 
-/* Open Folder is a button in the header of a picture view with files, and
-   the grid's last cell otherwise: among pictures a cell of its own looked
-   lost. */
-static int folder_open_button(const FolderView *f)
+/* A picture view with files opens its drawer from the title, any other view
+   from the grid's last cell: among pictures a cell of its own looked lost. */
+static int folder_title_opens(const FolderView *f)
 {
     return f->anchor.pictures && f->count;
 }
 
 static size_t folder_page_size(const FolderView *f)
 {
-    return f->cols*f->rows-!folder_open_button(f);
+    return f->cols*f->rows-!folder_title_opens(f);
 }
 
 static size_t folder_last_page(const FolderView *f)
@@ -1135,11 +1133,11 @@ static int folder_grid(const DockUI *ui, FolderView *f, int *max_height, int *ex
     f->footer = control+8;
     f->thumb = icon;
     f->hover = -1;
+    f->title_hot = 0;
     if (anchor->pictures) {
         f->thumb = PICTURE_SIZE;
         f->pad = 8-PICTURE_GAP/2;
         f->cell_width = f->cell_height = PICTURE_SIZE+PICTURE_GAP;
-        f->header = control+2*PICTURE_BUTTON_EDGE;
     }
     *extra_bottom = f->pad;
     f->cols = dock_clamp((max_width-2*f->pad)/f->cell_width,0,anchor->pictures ? PICTURE_COLS : FOLDER_COLS);
@@ -1153,7 +1151,7 @@ static void folder_fit_count(FolderView *f, int rows)
     while (f->cols > 3 && (size_t)(f->cols-1)*(f->cols-1) > f->count &&
         (size_t)(f->cols-1)*rows > f->count) --f->cols;
     {
-        size_t cells = f->count+!folder_open_button(f);
+        size_t cells = f->count+!folder_title_opens(f);
         size_t needed = (cells+f->cols-1)/f->cols;
         f->rows = needed > (size_t)rows ? rows : (int)needed;
     }
@@ -1328,11 +1326,12 @@ static void folder_button(DockUI *ui, struct RastPort *rp, int direction,
 /* folder_button antialiased into an RGBA target, 4x4 samples per pixel
    (dock_button_coverage): a faint disc of the text colour over the glass
    and a round-capped chevron or return arrow stroke. */
-static void folder_button_aa(DockImage *target, int direction, int x, int y, int width, int height)
+static void folder_button_aa(DockImage *target, int direction, int x, int y, int width, int height,
+    int role, int discs)
 {
     /* The disc keeps the text colour's faint tint, the glyph the shared
        control tone. */
-    ULONG tint = menu_colors[MENU_TEXT], color = menu_colors[FOLDER_GLYPH];
+    ULONG tint = menu_colors[MENU_TEXT], color = menu_colors[role];
     unsigned int red = (color>>16)&255, green = (color>>8)&255, blue = color&255;
     DockButtonGlyph glyph;
     int px, py;
@@ -1346,7 +1345,7 @@ static void folder_button_aa(DockImage *target, int direction, int x, int y, int
             if (px < 0 || px >= target->width) continue;
             stroke = dock_button_coverage(&glyph,px,py,&disc);
             pixel = target->pixels+((size_t)py*target->width+px)*4;
-            if (disc) amiga_blend_coverage(pixel,(tint>>16)&255,(tint>>8)&255,tint&255,(unsigned int)disc*3);
+            if (disc && discs) amiga_blend_coverage(pixel,(tint>>16)&255,(tint>>8)&255,tint&255,(unsigned int)disc*3);
             if (stroke) amiga_blend_coverage(pixel,red,green,blue,((unsigned int)stroke*255+8)/16);
         }
     }
@@ -1357,32 +1356,69 @@ static void folder_button_aa(DockImage *target, int direction, int x, int y, int
 static void folder_control(DockUI *ui, struct RastPort *rp, DockImage *target, int parts,
     int direction, int x, int y, int width, int height)
 {
-    if ((parts&FOLDER_PAINT_LABELS) && target) folder_button_aa(target,direction,x,y,width,height);
+    if ((parts&FOLDER_PAINT_LABELS) && target) folder_button_aa(target,direction,x,y,width,height,
+        FOLDER_GLYPH,1);
     else if ((parts&FOLDER_PAINT_LABELS) && (parts&FOLDER_PAINT_GLYPHS))
         folder_button(ui,rp,direction,x,y,width,height);
 }
 
-/* The box's title: the hovered picture's name, else the drawer's (a disk's
-   root without its colon, as its pin's label says). */
+/* The drawer's name; a disk's root without its colon, as its pin's label
+   says. volume holds DOCK_PREFS_PATH_CAP bytes. */
+static const char *folder_name(const FolderView *f, char *volume)
+{
+    const char *name = (const char *)FilePart((STRPTR)f->path);
+    size_t length = strlen(f->path);
+    if (name[0]) return name;
+    if (length <= 1 || f->path[length-1] != ':') return f->path;
+    memcpy(volume,f->path,length-1);
+    volume[length-1] = '\0';
+    return volume;
+}
+
+/* The room a title that opens the drawer has for its name, beside the
+   chevron and clear of the corner controls. */
+static int folder_title_room(const DockUI *ui)
+{
+    int font_height = folder_font(ui)->tf_YSize;
+    return ui->folder.body_width-4*(font_height+10)-2*font_height;
+}
+
+/* Half the width that such a title answers to. */
+static int folder_title_half(const DockUI *ui)
+{
+    char volume[DOCK_PREFS_PATH_CAP], label[DOCK_PREFS_PATH_CAP+3];
+    struct RastPort measure;
+    InitRastPort(&measure);
+    SetFont(&measure,folder_font(ui));
+    fit_folder_text(&measure,folder_name(&ui->folder,volume),folder_title_room(ui),label);
+    return (text_length32(&measure,label)+folder_font(ui)->tf_YSize)/2+6;
+}
+
+/* The box's title: the hovered picture's name, else the drawer's. One that
+   opens the drawer is muted, with a chevron, and lights up under the
+   pointer. */
 static void paint_folder_title(DockUI *ui, struct RastPort *rp, DockImage *target)
 {
     FolderView *f = &ui->folder;
     int font_height = folder_font(ui)->tf_YSize;
     int width = f->body_width, control = font_height+10;
-    const char *title = (const char *)FilePart((STRPTR)f->path);
-    char volume[DOCK_PREFS_PATH_CAP];
-    if (!title[0]) {
-        size_t length = strlen(f->path);
-        title = f->path;
-        if (length > 1 && f->path[length-1] == ':') {
-            memcpy(volume,f->path,length-1);
-            volume[length-1] = '\0';
-            title = volume;
-        }
+    int center = f->body_left+width/2, top = (f->header-font_height)/2;
+    char volume[DOCK_PREFS_PATH_CAP], label[DOCK_PREFS_PATH_CAP+3];
+    const char *title = folder_name(f,volume);
+    if (f->hover >= 0 || !folder_title_opens(f)) {
+        if (f->hover >= 0) title = f->entries[f->page*folder_page_size(f)+f->hover].name;
+        centered_folder_text(ui,rp,target,title,center,top,width-4*control,FOLDER_GLYPH);
+        return;
     }
-    if (f->hover >= 0) title = f->entries[f->page*folder_page_size(f)+f->hover].name;
-    centered_folder_text(ui,rp,target,title,f->body_left+width/2,(f->header-font_height)/2,
-        width-4*control,FOLDER_GLYPH);
+    {
+        const int role = f->title_hot ? MENU_TEXT : FOLDER_MUTED;
+        fit_folder_text(rp,title,folder_title_room(ui),label);
+        center -= font_height/2;
+        centered_folder_text(ui,rp,target,label,center,top,folder_title_room(ui),role);
+        if (target)
+            folder_button_aa(target,DOCK_BUTTON_RIGHT,center-text_length32(rp,label)/2+
+                text_length32(rp,label),top,font_height,font_height,role,0);
+    }
 }
 
 static void paint_folder_content(DockUI *ui, struct RastPort *rp, int parts, DockImage *target)
@@ -1403,18 +1439,7 @@ static void paint_folder_content(DockUI *ui, struct RastPort *rp, int parts, Doc
         centered_folder_text(ui,rp,target,f->read_ok ? "Empty drawer" : "Cannot read drawer",
             offset+width/2,f->header,width-2*f->pad,FOLDER_GLYPH);
     }
-    if (folder_open_button(f)) {
-        /* In the muted tone, and clear of the box's corner. */
-        int x = offset+width-PICTURE_BUTTON_EDGE-control+control/2;
-        int y = (f->header-control)/2+control/2;
-        if (labels && target)
-            folder_open_glyph_aa(target,x-PICTURE_OPEN_BUTTON/2,y-PICTURE_OPEN_BUTTON/2,
-                PICTURE_OPEN_BUTTON,folder_open_radius(PICTURE_OPEN_BUTTON),
-                folder_open_weight(PICTURE_OPEN_BUTTON),menu_colors[FOLDER_MUTED]);
-        else if (labels && glyphs)
-            folder_glyph(ui,rp,x,y,0,1);
-    }
-    for (i = 0; i < visible+!folder_open_button(f); ++i) {
+    for (i = 0; i < visible+!folder_title_opens(f); ++i) {
         int open = i == visible;
         int center = offset+(f->count ? f->pad+(i%f->cols)*f->cell_width+f->cell_width/2 : width/2);
         int top = f->header+(i/f->cols)*f->cell_height+(f->count ? 0 : font_height+6);
@@ -1883,6 +1908,7 @@ static void reset_folder_page(DockUI *ui)
 {
     FolderView *f = &ui->folder;
     f->hover = -1;
+    f->title_hot = 0;
     ++ui->folder_pages_shown;
     f->next_icon = f->artwork_ready = f->needs_repaint = 0;
     f->fill_start = f->read_sum = f->read_max = 0;
@@ -3463,10 +3489,11 @@ static int folder_hit(const DockUI *ui, int x, int y)
     x -= f->body_left;
     if (folder_nested(f) && y >= top && y < top+control &&
         x >= f->pad && x < f->pad+control) return FOLDER_BACK;
-    /* The header's button picks what the last cell would. */
-    if (folder_open_button(f) && y >= top && y < top+control &&
-        x >= width-PICTURE_BUTTON_EDGE-control && x < width-PICTURE_BUTTON_EDGE)
-        return folder_visible_files(f);
+    /* The title picks what the last cell would. */
+    if (folder_title_opens(f) && y >= top && y < top+control) {
+        int half = folder_title_half(ui);
+        if (x >= width/2-half && x < width/2+half) return folder_visible_files(f);
+    }
     top = f->body_height-f->footer;
     if (folder_last_page(f) && y >= top && y < top+control) {
         if (f->page && x >= f->pad && x < f->pad+control) return FOLDER_PREV;
@@ -3480,7 +3507,7 @@ static int folder_hit(const DockUI *ui, int x, int y)
     row = y/f->cell_height;
     if (col >= f->cols || row >= f->rows) return FOLDER_OUTSIDE;
     slot = row*f->cols+col;
-    return slot < folder_visible_files(f)+!folder_open_button(f) ? slot : FOLDER_OUTSIDE;
+    return slot < folder_visible_files(f)+!folder_title_opens(f) ? slot : FOLDER_OUTSIDE;
 }
 
 /* The two pages side by side in a bitmap, the sliding area of each:
@@ -3526,6 +3553,7 @@ static __attribute__((noinline)) void slide_folder_page(DockUI *ui, int forward)
     ++ui->folder_pages_shown;
     f->next_icon = f->needs_repaint = f->artwork_ready = 0;
     f->hover = -1;
+    f->title_hot = 0;
     free_folder_icons(f);
     memset(f->shown,0,sizeof(f->shown));
     for (i = 0; i < folder_visible_files(f); ++i) {
@@ -3625,10 +3653,12 @@ static __attribute__((noinline)) void hover_folder(DockUI *ui, int hit)
     FolderView *f = &ui->folder;
     int hover = hit >= 0 && hit < folder_visible_files(f) ? hit : -1;
     int font_height, control, x, y, width, row, previous = f->hover;
-    if (!f->anchor.pictures || f->motion || hover == previous) return;
-    if (previous >= 0) paint_ring(ui,previous,0);
+    int hot = folder_title_opens(f) && hit == folder_visible_files(f);
+    if (!f->anchor.pictures || f->motion || (hover == previous && hot == f->title_hot)) return;
+    f->title_hot = hot;
+    if (hover != previous && previous >= 0) paint_ring(ui,previous,0);
     f->hover = hover;
-    if (hover >= 0) paint_ring(ui,hover,1);
+    if (hover != previous && hover >= 0) paint_ring(ui,hover,1);
     if (!f->artwork_ready || !ui->folder_aa || !ui->popup_glass.pixels) {
         paint_folder(ui);
         return;

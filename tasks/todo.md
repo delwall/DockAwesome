@@ -6435,3 +6435,12 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
       shot): smaller, muted tone, 8 px to the top and right. amiga (no
       warnings), installed on Coffin; not yet seen on screen.
 - [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-5`.
+
+## The picture view's title opens the drawer (2026-12-28)
+
+- [x] The header button still looked clumsy (owner). Gone: the title is the
+      drawer's name with a chevron, lights up under the pointer and opens the
+      drawer on a click. Icon view and an empty drawer keep the tile.
+- [x] host-test, amiga (no warnings). No review round. Installed on Coffin.
+- [ ] Not seen on screen: hover, click and the chevron.
+- [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-6`.
