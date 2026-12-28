@@ -24,7 +24,8 @@
 
 static struct Library *capture_cyber;
 
-enum { KEY_ESC = 0x45, KEY_SPACE = 0x40, MAX_WINDOWS = 64, POINTER_ROWS = 16 };
+enum { KEY_ESC = 0x45, KEY_SPACE = 0x40, MAX_WINDOWS = 64, POINTER_ROWS = 16,
+    POINTER_HOT = 7, POINTER_SHIFTS = POINTER_HOT+1, POINTER_WORDS = (POINTER_ROWS+2)*2 };
 
 typedef struct {
     struct Window *window;
@@ -32,7 +33,8 @@ typedef struct {
     int width, height;
     DockRect frames[MAX_WINDOWS];
     int frame_count;
-    UWORD *pointer; /* chip: the crosshair, then the camera */
+    UWORD *pointer; /* chip: the crosshair at every shift, then the camera */
+    UWORD *shown;
     /* What is drawn now. */
     DockRect selection;
     int windows; /* window mode */
@@ -180,10 +182,16 @@ static void pick_window(Capture *c, int x, int y)
     else if (memcmp(&c->selection,&c->frames[i],sizeof(c->selection))) show(c,&c->frames[i]);
 }
 
-static void set_pointer(Capture *c)
+/* The hot spot is the middle of the image. A sprite that would start left of
+   the screen is not moved there, so near the left edge the image is shifted
+   inside the sprite instead. */
+static void set_pointer(Capture *c, int x)
 {
-    UWORD *image = c->pointer+(c->windows ? (POINTER_ROWS+2)*2 : 0);
-    SetPointer(c->window,image,POINTER_ROWS,16,-7,-7);
+    int shift = x >= POINTER_HOT ? 0 : POINTER_HOT-(x > 0 ? x : 0);
+    UWORD *image = c->pointer+((c->windows ? POINTER_SHIFTS : 0)+shift)*POINTER_WORDS;
+    if (image == c->shown) return;
+    c->shown = image;
+    SetPointer(c->window,image,POINTER_ROWS,16,shift-POINTER_HOT,-POINTER_HOT);
 }
 
 static void build_pointers(UWORD *data)
@@ -192,10 +200,14 @@ static void build_pointers(UWORD *data)
         0x0100,0x0100,0x0100,0x0100,0x0100,0x0100,0x0100,0x0000};
     static const UWORD camera[POINTER_ROWS] = {0x0000,0x0000,0x0000,0x07c0,0x0fe0,0x7ffc,0x783c,0x739c,
         0x66cc,0x66cc,0x739c,0x783c,0x7ffc,0x0000,0x0000,0x0000};
-    int i;
-    for (i = 0; i < POINTER_ROWS; ++i) {
-        data[2+i*2] = data[3+i*2] = cross[i];
-        data[(POINTER_ROWS+2)*2+2+i*2] = data[(POINTER_ROWS+2)*2+3+i*2] = camera[i];
+    int shift, i;
+    for (shift = 0; shift < POINTER_SHIFTS; ++shift) {
+        UWORD *crosshair = data+shift*POINTER_WORDS;
+        UWORD *shutter = data+(POINTER_SHIFTS+shift)*POINTER_WORDS;
+        for (i = 0; i < POINTER_ROWS; ++i) {
+            crosshair[2+i*2] = crosshair[3+i*2] = (UWORD)(cross[i] << shift);
+            shutter[2+i*2] = shutter[3+i*2] = (UWORD)(camera[i] << shift);
+        }
     }
 }
 
@@ -219,7 +231,7 @@ static int choose(Capture *c, DockRect *result)
                 if (code == KEY_SPACE && !dragging) {
                     show(c,NULL);
                     c->windows = !c->windows;
-                    set_pointer(c);
+                    set_pointer(c,x);
                     moved = 1;
                 }
             } else if (cls == IDCMP_MOUSEBUTTONS) {
@@ -236,6 +248,7 @@ static int choose(Capture *c, DockRect *result)
             }
         }
         if (!moved) continue;
+        set_pointer(c,x);
         if (c->windows) pick_window(c,x,y);
         else if (dragging) {
             DockRect r;
@@ -392,7 +405,7 @@ int amiga_capture_run(struct Screen *screen, const AmigaCaptureDock *dock,
     *error = "Not enough memory for a screen capture.";
     rgb = AllocVec(bytes,MEMF_ANY);
     work = AllocVec(bytes,MEMF_ANY);
-    c.pointer = AllocVec((POINTER_ROWS+2)*2*2*sizeof(UWORD),MEMF_CHIP|MEMF_CLEAR);
+    c.pointer = AllocVec(POINTER_SHIFTS*2*POINTER_WORDS*sizeof(UWORD),MEMF_CHIP|MEMF_CLEAR);
     if (!rgb || !work || !c.pointer) goto done;
     build_pointers(c.pointer);
     collect_windows(&c,screen,skip,dock ? &dock->panel : NULL);
@@ -410,7 +423,7 @@ int amiga_capture_run(struct Screen *screen, const AmigaCaptureDock *dock,
         WA_IDCMP,IDCMP_MOUSEMOVE|IDCMP_MOUSEBUTTONS|IDCMP_RAWKEY, TAG_DONE);
     if (!c.window) goto done;
     BltBitMapRastPort(c.plain,0,0,c.window->RPort,0,0,c.width,c.height,0xc0);
-    set_pointer(&c);
+    set_pointer(&c,c.window->MouseX);
     WaitBlit();
     ScreenToFront(own);
     ActivateWindow(c.window);
