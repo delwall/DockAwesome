@@ -966,3 +966,10 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
 - Rule: when a throwaway build multiplies something single, check every static
   it shares, and log a full cycle (here a minute with second hands) on the
   Amiga before the owner sees it.
+
+## Swapping the dock: wait until the old one is gone (2026-12-28)
+- A swap quit the dock, waited 4 s and started the new one; I did not check
+  that it came up, and the owner found no dock. A second start while the old
+  one still runs ends without a word.
+- Rule: poll `RAM:quit -q` until `task=0` before WBRun, then check `task=1`
+  afterwards and, when the change is visible, look at it on the screen.

@@ -8,9 +8,12 @@ enum { MAX_SIDE = 8192, WINDOW = 32768, CHUNK = 65536, LOOK = 10 };
 enum { BACK_R = 40, BACK_G = 40, BACK_B = 44 };
 
 /* The centre square of a width*height picture, each factor*factor pixels
-   summed into one: side of them a side. Rows may come in any order. */
+   summed into one: side of them a side. Rows may come in any order. A very
+   wide or tall picture is taken whole instead: the square is its long side,
+   and what it does not cover stays the box's colour. */
 typedef struct {
     int factor, side, left, top, span; /* span = side*factor source pixels */
+    int width, first, end;             /* the picture's width and rows used */
     uint32_t *sum;                     /* side*side*3 */
 } Square;
 
@@ -221,12 +224,32 @@ static int parse(const unsigned char *d, size_t n, int size, Picture *p)
 
 static void square_shape(const Picture *p, int size, Square *q)
 {
-    int side = p->width < p->height ? p->width : p->height;
+    int shorter = p->width < p->height ? p->width : p->height;
+    int longer = p->width < p->height ? p->height : p->width;
+    int side = longer > 2*shorter ? longer : shorter;
     q->factor = side/size > 1 ? side/size : 1;
     q->side = side/q->factor;
     q->span = q->side*q->factor;
     q->left = (p->width-q->span)/2;
     q->top = (p->height-q->span)/2;
+    q->width = p->width;
+    q->first = q->top > 0 ? q->top : 0;
+    q->end = q->top+q->span < p->height ? q->top+q->span : p->height;
+}
+
+/* A square wider than the picture: sums of differences from the box's
+   colour, which every output pixel starts as. */
+static void whole_row(const Square *q, const unsigned char *rgb, uint32_t *sum)
+{
+    int x;
+    for (x = 0; x < q->span; ++x) {
+        int from = q->left+x;
+        uint32_t *to = sum+x/q->factor*3;
+        if (from < 0 || from >= q->width) continue;
+        to[0] += (uint32_t)(rgb[from*3]-BACK_R);
+        to[1] += (uint32_t)(rgb[from*3+1]-BACK_G);
+        to[2] += (uint32_t)(rgb[from*3+2]-BACK_B);
+    }
 }
 
 /* One row of the picture, RGB for each of its pixels. */
@@ -237,6 +260,7 @@ static void square_row(Square *q, int y, const unsigned char *rgb)
     y -= q->top;
     if (y < 0 || y >= q->span) return;
     sum = q->sum+(size_t)(y/q->factor)*q->side*3;
+    if (q->left < 0 || q->top < 0) { whole_row(q,rgb,sum); return; }
     rgb += q->left*3;
     for (x = 0; x < q->side; ++x, sum += 3) {
         uint32_t r = sum[0], g = sum[1], b = sum[2];
@@ -519,7 +543,7 @@ static __attribute__((noinline)) int drain(Png *z)
         unsigned char *swap;
         if (!unfilter(z,z->out[z->taken],z->out+z->taken+1)) return 0;
         /* Rows above the square are still needed by the ones below. */
-        if (z->y >= z->square->top) {
+        if (z->y >= z->square->first) {
             if (z->picture->colour == 2 && z->picture->depth == 8)
                 square_row(z->square,z->y,z->row);
             else {
@@ -529,7 +553,7 @@ static __attribute__((noinline)) int drain(Png *z)
         }
         swap = z->previous; z->previous = z->row; z->row = swap;
         z->taken += z->stride+1;
-        if (++z->y >= z->square->top+z->square->span) return 0;
+        if (++z->y >= z->square->end) return 0;
     }
     keep = z->at > WINDOW ? z->at-WINDOW : 0;
     if (keep > z->taken) keep = z->taken;
@@ -717,7 +741,7 @@ static int png(const unsigned char *data, size_t length, const Picture *p, Squar
         else return 0;
     }
     drain(z);
-    return z->y >= q->top+q->span;
+    return z->y >= q->end;
 }
 
 /* ---- GIF -------------------------------------------------------------- */
@@ -867,13 +891,13 @@ static int ilbm(const Picture *p, Square *q, unsigned char *planes, unsigned cha
     int stored = p->planes+(p->masking == 1), y, x, k;
     int ham = !p->chunky && p->planes >= 6 && p->planes <= 8 && (p->viewmode&0x800);
     int half = !p->chunky && p->planes == 6 && (p->viewmode&0x80);
-    for (y = 0; y < p->height && y < q->top+q->span; ++y) {
+    for (y = 0; y < q->end; ++y) {
         if (p->chunky) {
             if (!body_row(&from,end,index,(size_t)(p->width+1)&~1,p->packed)) return 0;
         } else
             for (k = 0; k < stored; ++k)
                 if (!body_row(&from,end,planes+k*row,row,p->packed)) return 0;
-        if (y < q->top) continue;
+        if (y < q->first) continue;
         if (p->planes >= 24) {
             /* Red, green and blue, eight planes each. */
             for (k = 0; k < 3; ++k) {
@@ -910,7 +934,7 @@ static int ilbm(const Picture *p, Square *q, unsigned char *planes, unsigned cha
         }
         square_row(q,y,rgb);
     }
-    return y >= q->top+q->span;
+    return y >= q->end;
 }
 
 /* ---- BMP -------------------------------------------------------------- */
@@ -919,7 +943,7 @@ static int bmp(const unsigned char *data, const Picture *p, Square *q, unsigned 
 {
     size_t stride = ((size_t)p->width*p->bits+31)/32*4;
     int y, x;
-    for (y = q->top; y < q->top+q->span; ++y) {
+    for (y = q->first; y < q->end; ++y) {
         const unsigned char *s = data+p->pixels+stride*(p->upward ? p->height-1-y : y);
         unsigned char *to = rgb;
         if (p->bits >= 24)
@@ -1005,7 +1029,12 @@ int dock_picture_thumb(const unsigned char *data, size_t length, int size, void 
     row = w+l.rgb;
     rows = w+l.rows;
     n = (size_t)q.side*q.side*3;
-    memset(q.sum,0,n*sizeof(*q.sum));
+    count = (uint32_t)q.factor*q.factor;
+    if (q.left < 0 || q.top < 0)
+        for (i = 0; i < n; i += 3) {
+            q.sum[i] = BACK_R*count; q.sum[i+1] = BACK_G*count; q.sum[i+2] = BACK_B*count;
+        }
+    else memset(q.sum,0,n*sizeof(*q.sum));
 
     if (p.kind == KIND_PNG) {
         Png *z = (Png *)(w+l.state);
@@ -1031,7 +1060,6 @@ int dock_picture_thumb(const unsigned char *data, size_t length, int size, void 
     }
     if (!ok) return 0;
 
-    count = (uint32_t)q.factor*q.factor;
     for (i = 0; i < n; ++i) out[i] = (q.sum[i]+count/2)/count;
     *rgb = out;
     *side = q.side;

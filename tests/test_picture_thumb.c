@@ -85,8 +85,35 @@ static void damage(const char *name)
     free(data);
 }
 
+/* More than twice as wide as high, or the reverse: whole in its square,
+   the box's colour round it. A 24-bit BMP of one colour. */
+static void check_whole(int width, int height)
+{
+    static unsigned char data[54+1210*400];
+    size_t stride = (width*3+3)/4*4, length = 54+stride*height;
+    unsigned char *out;
+    int side, x, y;
+    memset(data,0,54);
+    data[0] = 'B'; data[1] = 'M'; data[10] = 54; data[14] = 40; data[26] = 1; data[28] = 24;
+    data[18] = width&255; data[19] = width>>8; data[22] = height&255; data[23] = height>>8;
+    memset(data+54,200,stride*height);
+    assert(decode(data,length,112,&out,&side));
+    assert(side >= 112);
+    for (y = 0; y < side; ++y)
+        for (x = 0; x < side; ++x) {
+            const unsigned char *pixel = out+((size_t)y*side+x)*3;
+            int across = width > height ? y : x;
+            /* The middle line is the picture, the edge the box. */
+            if (across == side/2) assert(pixel[0] == 200 && pixel[2] == 200);
+            if (!across) assert(pixel[0] == 40 && pixel[2] == 44);
+        }
+    free(out);
+}
+
 int main(void)
 {
+    check_whole(400,40);
+    check_whole(40,400);
     static const char *const names[5] = {"tests/data/quad.png","tests/data/quad-rgba.png",
         "tests/data/quad.gif","tests/data/quad.bmp","tests/data/quad.iff"};
     int i;

@@ -40,7 +40,7 @@ typedef struct {
     ULONG magic, size, file_size, days, minutes, ticks;
     char path[PATH_BYTES];
 } CacheHeader; /* then size*size RGB pixels */
-#define CACHE_MAGIC 0x44415431UL /* "DAT1" */
+#define CACHE_MAGIC 0x44415432UL /* "DAT2" */
 
 struct AmigaPictureJob {
     char path[PATH_BYTES];

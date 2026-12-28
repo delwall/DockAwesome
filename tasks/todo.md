@@ -6385,3 +6385,14 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
       (`refresh_desktop_icons`).
 - [x] Build 652 installed; the test dock with all seven runs from RAM:.
 - [ ] The owner looks at sizes and digits on the monitor.
+
+## Very wide or tall pictures in a folder (branch stack-pictures, 2026-12-28)
+
+- [x] A dock window capture (626x52) showed only the icon in its middle: the
+      tile took the centre square. A side ratio over 2 is now shown whole on
+      the box's colour; `CACHE_MAGIC` is DAT2.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round.
+- [x] Installed on AmigaOS 3.2.3; the strip shows whole in Screenshots.
+- [ ] The dock was gone once after a swap (13:05). Likely my swap: it waited a
+      fixed 4 s, and a start while the old dock still runs ends quietly. Not
+      reproduced: exit took under 2 s in two later tries.

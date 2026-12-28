@@ -40,6 +40,7 @@ typedef struct {
     int progressive, scan_count, shift;
     int scale;               /* output pixels per 8 source pixels: 1 or 2 */
     int side, left, top;     /* the centre square in the scaled picture */
+    int wide, high;          /* the scaled picture */
     const unsigned char *scan;
     size_t scan_length;
     Component component[3];
@@ -157,7 +158,10 @@ static int parse(const unsigned char *data, size_t length, int size, Frame *f)
             }
             if (adobe_rgb && f->components == 3) return 0;
             if (f->components == 3 && f->component[0].id == 'R') return 0;
+            /* Very wide or tall: whole, not cut to its centre. */
             side = f->width < f->height ? f->width : f->height;
+            if ((f->width < f->height ? f->height : f->width) > 2*side)
+                side = f->width < f->height ? f->height : f->width;
             if (f->progressive) {
                 /* DC only: eighths, stretched a little where need be. */
                 if (side/8 < size*2/3) return 0;
@@ -169,6 +173,9 @@ static int parse(const unsigned char *data, size_t length, int size, Frame *f)
             {
                 int wide = (f->width*f->scale+7)/8, high = (f->height*f->scale+7)/8;
                 f->side = wide < high ? wide : high;
+                if ((wide < high ? high : wide) > 2*f->side) f->side = wide < high ? high : wide;
+                f->wide = wide;
+                f->high = high;
                 f->left = (wide-f->side)/2;
                 f->top = (high-f->side)/2;
             }
@@ -465,6 +472,11 @@ int dock_jpeg_thumb(const unsigned char *data, size_t length, int size, void *wo
     r->position = 0;
     r->end = (uint32_t)scan*8;
     r->bad = 0;
+    /* The box's colour round a picture that does not fill the square. */
+    if (f.left < 0 || f.top < 0)
+        for (i = 0; i < f.side*f.side; ++i) {
+            out[i*3] = 40; out[i*3+1] = 40; out[i*3+2] = 44;
+        }
     for (i = 0; i < f.components; ++i) {
         const Component *c = &f.component[i];
         if (!build(&r->huff[0][c->dc],f.huff_source[0][c->dc],0) ||
@@ -517,10 +529,11 @@ int dock_jpeg_thumb(const unsigned char *data, size_t length, int size, void *wo
                 int x, y;
                 for (y = 0; y < mcu_height; ++y) {
                     unsigned char *to;
-                    if (y0+y < 0 || y0+y >= f.side) continue;
+                    /* Not the blocks' padding past the picture's edges. */
+                    if (y0+y < 0 || y0+y >= f.side || y0+y >= f.high-f.top) continue;
                     x = x0 < 0 ? -x0 : 0;
                     to = out+((size_t)(y0+y)*f.side+x0+x)*3;
-                    for (; x < mcu_width && x0+x < f.side; ++x, to += 3) {
+                    for (; x < mcu_width && x0+x < f.side && x0+x < f.wide-f.left; ++x, to += 3) {
                         int luma = sample[0][y*4+x];
                         if (f.components == 1) {
                             to[0] = to[1] = to[2] = luma;
