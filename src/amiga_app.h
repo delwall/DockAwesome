@@ -146,6 +146,8 @@ typedef struct {
     volatile int close_left, close_top, close_right, close_bottom;
     /* A picture view takes a right press inside it itself. */
     volatile int pictures_open;
+    /* That press, while it is held: the dock's own, not a menu's. */
+    volatile int right_passed;
     volatile int pictures_left, pictures_top, pictures_right, pictures_bottom;
     /* The armed drop receiver over the plate in screen coordinates,
        half-open (empty when not armed): a left press there between icons
@@ -606,7 +608,8 @@ static inline const DockPlacement *row_placement(const App *app)
 
 static inline int native_menu_held(const App *app)
 {
-    return (PeekQualifier() & IEQUALIFIER_RBUTTON) && !app->input_context.right_held;
+    return (PeekQualifier() & IEQUALIFIER_RBUTTON) && !app->input_context.right_held &&
+        !app->input_context.right_passed;
 }
 
 /* A native menu is up: its button is held, or (AmigaOS 3.x) the active

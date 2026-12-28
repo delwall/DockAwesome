@@ -6469,3 +6469,8 @@ and the kept thumbnail. A failure is shown and the picture stays.
 - [x] The menu had 28 px after "Delete..." and 12 before its icon (owner's
       shot): the same room on both sides now. Installed.
 - [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-11`.
+- [x] Holding the right button in the picture view hid the dock: the passed
+      press was taken for a native menu's (`native_menu_held`). Now marked
+      `right_passed` while held. amiga (no warnings), installed.
+- [ ] The owner tries the held button. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-12`.

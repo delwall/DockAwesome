@@ -153,6 +153,8 @@ struct InputEvent *dock_input_observe(struct InputEvent *events, void *context)
         int external_was_held = c->external_held;
         int right_press = e->ie_Class == IECLASS_RAWMOUSE && e->ie_Code == MENUDOWN;
         if (c->right_held && IntuitionBase->FirstScreen != c->menu_screen) c->menu_cancelled = 1;
+        if (right_press || (e->ie_Class == IECLASS_RAWMOUSE && e->ie_Code == MENUUP))
+            c->right_passed = 0;
         if (c->external_held) {
             int x = c->external_screen->MouseX, y = c->external_screen->MouseY;
             if (x-c->external_x > DOCK_DRAG_THRESHOLD || c->external_x-x > DOCK_DRAG_THRESHOLD ||
@@ -210,13 +212,15 @@ struct InputEvent *dock_input_observe(struct InputEvent *events, void *context)
                 c->close_held = c->popup_dismiss = 1;
                 e->ie_Class = IECLASS_NULL; continue;
             }
-            if (e->ie_Code == MENUDOWN && c->popup_open &&
+            if (e->ie_Code == MENUDOWN && c->popup_open && c->pictures_open &&
                 c->dock_screen && IntuitionBase->FirstScreen == c->dock_screen &&
-                !(c->pictures_open &&
-                    c->dock_screen->MouseX >= c->pictures_left &&
-                    c->dock_screen->MouseX < c->pictures_right &&
-                    c->dock_screen->MouseY >= c->pictures_top &&
-                    c->dock_screen->MouseY < c->pictures_bottom)) {
+                c->dock_screen->MouseX >= c->pictures_left &&
+                c->dock_screen->MouseX < c->pictures_right &&
+                c->dock_screen->MouseY >= c->pictures_top &&
+                c->dock_screen->MouseY < c->pictures_bottom)
+                c->right_passed = 1; /* on to the picture view */
+            else if (e->ie_Code == MENUDOWN && c->popup_open &&
+                c->dock_screen && IntuitionBase->FirstScreen == c->dock_screen) {
                 /* The popup owns this pair even after dismissal closes its window. */
                 c->menu_screen = c->dock_screen;
                 c->right_held = c->popup_dismiss = 1;
