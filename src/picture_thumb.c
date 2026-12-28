@@ -1068,3 +1068,51 @@ int dock_picture_thumb(const unsigned char *data, size_t length, int size, void 
     *side = q.side;
     return 1;
 }
+
+/* Positions are in 1/size of a source pixel: an output pixel covers side of
+   them. One source row, averaged across, 8 fraction bits kept. */
+static void resample_row(const unsigned char *row, int side, int size, uint32_t *out)
+{
+    int x, at = 0, left = size; /* the source pixel, and what is left of it */
+    for (x = 0; x < size; ++x, out += 3) {
+        uint32_t r = 0, g = 0, b = 0;
+        int need = side;
+        while (need) {
+            const int weight = need < left ? need : left;
+            r += row[at*3]*(uint32_t)weight;
+            g += row[at*3+1]*(uint32_t)weight;
+            b += row[at*3+2]*(uint32_t)weight;
+            need -= weight;
+            left -= weight;
+            if (!left) { ++at; left = size; }
+        }
+        out[0] = (r*256+side/2)/side;
+        out[1] = (g*256+side/2)/side;
+        out[2] = (b*256+side/2)/side;
+    }
+}
+
+void dock_picture_resample(const unsigned char *rgb, int width, int height, unsigned char *out,
+    int size)
+{
+    const int side = width < height ? width : height;
+    const unsigned char *corner = rgb+((size_t)((height-side)/2)*width+(width-side)/2)*3;
+    const uint32_t whole = (uint32_t)side*256;
+    uint32_t line[256*3], sum[256*3];
+    int y, i, at = 0, left = size, have = -1;
+    if (side < 1 || size < 1 || size > 256) return;
+    for (y = 0; y < size; ++y, out += size*3) {
+        int need = side;
+        memset(sum,0,(size_t)size*3*sizeof(*sum));
+        while (need) {
+            const int weight = need < left ? need : left;
+            /* A row on a border is averaged once for both its pixels. */
+            if (at != have) { resample_row(corner+(size_t)at*width*3,side,size,line); have = at; }
+            for (i = 0; i < size*3; ++i) sum[i] += line[i]*(uint32_t)weight;
+            need -= weight;
+            left -= weight;
+            if (!left) { ++at; left = size; }
+        }
+        for (i = 0; i < size*3; ++i) out[i] = (sum[i]+whole/2)/whole;
+    }
+}

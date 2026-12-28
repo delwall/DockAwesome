@@ -110,8 +110,31 @@ static void check_whole(int width, int height)
     free(out);
 }
 
+/* Stripes one pixel wide, shrunk 180 to 96, come out even; a flat colour
+   stays itself at any ratio; two pixels enlarged meet smoothly. */
+static void check_resample(void)
+{
+    static unsigned char in[190*180*3], out[96*96*3];
+    int x, y, i, sides[] = {1,7,95,96,97,180}, k;
+    for (y = 0; y < 180; ++y)
+        for (x = 0; x < 190*3; ++x) in[y*190*3+x] = (x/3)&1 ? 255 : 0;
+    dock_picture_resample(in,190,180,out,96);
+    for (i = 0; i < 96*96*3; ++i) assert(out[i] >= 119 && out[i] <= 136);
+    memset(in,201,sizeof(in));
+    for (k = 0; k < 6; ++k) {
+        memset(out,0,sizeof(out));
+        dock_picture_resample(in,sides[k],sides[k],out,96);
+        for (i = 0; i < 96*96*3; ++i) assert(out[i] == 201);
+    }
+    memset(in,0,12);
+    for (i = 3; i < 6; ++i) in[i] = in[i+6] = 255;
+    dock_picture_resample(in,2,2,out,5);
+    assert(out[0] == 0 && out[6] == 128 && out[12] == 255);
+}
+
 int main(void)
 {
+    check_resample();
     {
         /* A chunk length that wraps a 32-bit step is refused, not looped. */
         static const unsigned char wrap[64] = {'F','O','R','M',0,0,0,56,'I','L','B','M',

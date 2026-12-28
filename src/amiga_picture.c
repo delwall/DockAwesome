@@ -53,7 +53,7 @@ typedef struct {
     ULONG magic, size, file_size, days, minutes, ticks;
     char path[PATH_BYTES];
 } CacheHeader; /* then size*size RGB pixels */
-#define CACHE_MAGIC 0x44415432UL /* "DAT2" */
+#define CACHE_MAGIC 0x44415433UL /* "DAT3" */
 
 struct AmigaPictureJob {
     char path[PATH_BYTES];
@@ -134,45 +134,6 @@ static void cache_write(const CacheHeader *header, const UBYTE *pixels)
     Close(file);
 }
 
-/* Each output pixel is the mean of the pixels it covers in the centre
-   square of an RGB picture. */
-static void sample_square(const UBYTE *rgb, int width, int height, UBYTE *out, int size)
-{
-    int side = width < height ? width : height, x, y;
-    const UBYTE *corner = rgb+((size_t)((height-side)/2)*width+(width-side)/2)*3;
-    /* The columns of each output pixel, found once: offset and count. */
-    UWORD from_x[PICTURE_MAX], wide[PICTURE_MAX];
-    for (x = 0; x < size; ++x) {
-        int x0 = x*side/size, x1 = (x+1)*side/size;
-        from_x[x] = x0*3;
-        wide[x] = x1 > x0 ? x1-x0 : 1;
-    }
-    for (y = 0; y < size; ++y) {
-        int y0 = y*side/size, y1 = (y+1)*side/size, high;
-        ULONG last = 0, inverse = 0;
-        const UBYTE *row = corner+(size_t)y0*width*3;
-        high = y1 > y0 ? y1-y0 : 1;
-        for (x = 0; x < size; ++x, out += 3) {
-            const UBYTE *line = row+from_x[x];
-            int sx, sy;
-            ULONG r = 0, g = 0, b = 0, count = (ULONG)wide[x]*high;
-            for (sy = 0; sy < high; ++sy, line += width*3) {
-                const UBYTE *from = line;
-                for (sx = 0; sx < wide[x]; ++sx, from += 3) { r += from[0]; g += from[1]; b += from[2]; }
-            }
-            if (count == 1) { out[0] = r; out[1] = g; out[2] = b; continue; }
-            /* Over many pixels the rounded-up inverse passed 255 and wrapped. */
-            if (count > 256) { out[0] = r/count; out[1] = g/count; out[2] = b/count; continue; }
-            /* Two or three counts per row: divide once for each, rounding
-               the inverse up so that even pixels stay what they were. */
-            if (count != last) { last = count; inverse = (65536+count-1)/count; }
-            out[0] = (r*inverse)>>16;
-            out[1] = (g*inverse)>>16;
-            out[2] = (b*inverse)>>16;
-        }
-    }
-}
-
 typedef struct {
     struct jpeg_error_mgr base;
     jmp_buf failed;
@@ -216,7 +177,7 @@ static __attribute__((noinline)) int decode_jpeg(const UBYTE *data, ULONG length
     c.do_fancy_upsampling = FALSE;
     c.do_block_smoothing = FALSE;
     if (c.progressive_mode && c.comps_in_scan == c.num_components && c.Ss == 0 &&
-        side/8 >= size*2/3)
+        side/8 >= size)
         c.buffered_image = TRUE;
     jpeg_start_decompress(&c);
     if (c.buffered_image) jpeg_start_output(&c,1);
@@ -226,7 +187,7 @@ static __attribute__((noinline)) int decode_jpeg(const UBYTE *data, ULONG length
         JSAMPROW row = rgb+(size_t)c.output_scanline*c.output_width*3;
         jpeg_read_scanlines(&c,&row,1);
     }
-    sample_square(rgb,c.output_width,c.output_height,out,size);
+    dock_picture_resample(rgb,c.output_width,c.output_height,out,size);
     jpeg_destroy_decompress(&c);
     FreeVec(rgb);
     return 1;
@@ -240,7 +201,7 @@ static int decode_jpeg_thumb(const UBYTE *data, ULONG length, UBYTE *out, int si
     const unsigned char *rgb;
     int side, ok = 0;
     if (work && dock_jpeg_thumb(data,length,size,work,&rgb,&side)) {
-        sample_square(rgb,side,side,out,size);
+        dock_picture_resample(rgb,side,side,out,size);
         ok = 1;
     }
     FreeVec(work);
@@ -256,7 +217,7 @@ static int decode_other(const UBYTE *data, ULONG length, UBYTE *out, int size)
     const unsigned char *rgb;
     int side, ok = 0;
     if (work && dock_picture_thumb(data,length,size,work,&rgb,&side)) {
-        sample_square(rgb,side,side,out,size);
+        dock_picture_resample(rgb,side,side,out,size);
         ok = 1;
     }
     FreeVec(work);
@@ -296,7 +257,7 @@ static int read_picture(const char *path, struct Screen *screen, UBYTE *out, int
                 source.BitMap = bitmap;
                 if (rgb && ReadPixelArray(rgb,0,0,side*3,&source,(width-side)/2,
                         (height-side)/2,side,side,RECTFMT_RGB)) {
-                    sample_square(rgb,side,side,out,size);
+                    dock_picture_resample(rgb,side,side,out,size);
                     result = 1;
                 }
                 FreeVec(rgb);

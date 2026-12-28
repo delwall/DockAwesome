@@ -6595,3 +6595,14 @@ and the kept thumbnail. A failure is shown and the picture stays.
 - [ ] Not exercised on the Amiga: the capture-failure notice, the kept-icon
       re-read, icon size over 96. Coffin not updated. After an ApolloOS
       reboot delete `SYS:T/DockAwesome-locked-delete-5` too.
+
+## Thumbnail scaling and PNG speed (2026-12-28)
+
+- [x] Scaling: area-weighted (`dock_picture_resample`, host tested), so uneven
+      ratios are even and small pictures enlarge smoothly; progressive JPEG
+      too coarse for 96 px goes to libjpeg; cache "DAT3". ApolloOS: 115
+      remade in 47 s (35 s before).
+- [x] PNG, measured on the Vampire (1280x720, us/decode): inflate 536 of 583
+      ms. Tried: literal runs and pattern copies (593 vs 583, dock PNG 1116
+      vs 1117); matches >= 4 in the writer (1089 vs 1116, file +2 %). Neither
+      kept. The dock's PNGs are 750k matches of 3.5 bytes on average.

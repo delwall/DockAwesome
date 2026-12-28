@@ -164,7 +164,7 @@ static int parse(const unsigned char *data, size_t length, int size, Frame *f)
                 side = f->width < f->height ? f->height : f->width;
             if (f->progressive) {
                 /* DC only: eighths, stretched a little where need be. */
-                if (side/8 < size*2/3) return 0;
+                if (side/8 < size) return 0;
                 f->scale = 1;
             } else {
                 for (f->scale = 1; f->scale <= 2 && side*f->scale/8 < size; ++f->scale) ;

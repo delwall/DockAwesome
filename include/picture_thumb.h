@@ -20,4 +20,11 @@ size_t dock_picture_thumb_work(const unsigned char *data, size_t length, int siz
 int dock_picture_thumb(const unsigned char *data, size_t length, int size, void *work,
     const unsigned char **rgb, int *side);
 
+/* The centre square of an RGB picture as size*size (size 1..256): each
+   output pixel is the mean of the area it covers, parts of source pixels
+   too, so any ratio comes out even and a smaller picture is enlarged with
+   smooth edges. */
+void dock_picture_resample(const unsigned char *rgb, int width, int height, unsigned char *out,
+    int size);
+
 #endif
