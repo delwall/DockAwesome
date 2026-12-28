@@ -6499,3 +6499,7 @@ and the kept thumbnail. A failure is shown and the picture stays.
       move in over the content (three copies a row, no resampling). Installed.
 - [ ] Frame count and feel. Coffin: also delete
       `SYS:T/DockAwesome-locked-delete-16`.
+- [x] Measured: 6 frames on both box sizes (was 3-4 on 512x440), compose
+      7.5 ms; one field apart, except a two-field gap early in two of five
+      closes of the large box. Dock restarted without --profile.
+- [ ] The owner's verdict on the feel.
