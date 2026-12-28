@@ -6522,3 +6522,7 @@ and the kept thumbnail. A failure is shown and the picture stays.
       slow. Now 180 ms. host-test, amiga (no warnings), installed.
 - [ ] The owner's verdict at 180 ms. Coffin: also delete
       `SYS:T/DockAwesome-locked-delete-19`.
+- [x] 180 ms was still a little sluggish: now 150 ms. host-test, amiga (no
+      warnings), installed.
+- [ ] The owner's verdict at 150 ms. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-20`.

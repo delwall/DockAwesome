@@ -127,7 +127,7 @@ static const char about_url[] = "https://github.com/delwall/DockAwesome";
 enum {
     FOLDER_COLS = 12, FOLDER_ROWS = 10,
 
-    FOLDER_OPEN_MS = 130, FOLDER_CLOSE_MS = 180, FOLDER_SLIDE_MS = 180,
+    FOLDER_OPEN_MS = 130, FOLDER_CLOSE_MS = 150, FOLDER_SLIDE_MS = 180,
     FOLDER_TIP = 7, FOLDER_TIP_HALF = 9, FOLDER_BACKDROP_LAYERS = 16,
     FOLDER_GAP = 10, /* between the box and the anchor at the dock */
     FOLDER_MARGIN = 10, /* and the least between it and the screen's edges */
