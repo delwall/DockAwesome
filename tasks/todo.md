@@ -6570,3 +6570,12 @@ and the kept thumbnail. A failure is shown and the picture stays.
 - [ ] No review round, host-sanitize not run, quitting mid-scan not tried,
       Coffin not updated. After an ApolloOS reboot delete
       `SYS:T/DockAwesome-locked-delete-3` too.
+
+## Screenshot keys in Settings (2026-12-28)
+
+- [x] The owner asked for the keys and Space in Settings: two lines above the
+      buttons ("Screenshot: LAmiga + LShift + 4", "then Space: window, Esc:
+      cancel"), dropped on a screen too low for them and the clock rows.
+      host-test, amiga (no warnings), installed on ApolloOS.
+- [ ] Look at the window. After an ApolloOS reboot delete
+      `SYS:T/DockAwesome-locked-delete-4` too.

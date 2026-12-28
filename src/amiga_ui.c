@@ -3139,6 +3139,7 @@ int dock_ui_open_settings(DockUI *ui, const DockUIPrefs *initial)
     struct Gadget *g;
     DockDialogRows rows;
     int width, line, row, left, right, x, y, label, readout, save, cancel, faces, i;
+    int room, clock_fits, hint;
     enum { MARGIN = 12, GAP = 6, /* across */ BOX_WIDTH = 26, BOX_HEIGHT = 11 }; /* GadTools' own check box */
 
     if (!ui || !initial || !ready(ui)) return 0;
@@ -3168,11 +3169,18 @@ int dock_ui_open_settings(DockUI *ui, const DockUIPrefs *initial)
     SetFont(&measure,ui->draw->dri_Font);
     label = text_length32(&measure,"Position")+MARGIN;
     /* The same room as open_dialog has. */
-    if (!dock_dialog_rows(line,ui->screen->Height-ui->screen->BarHeight-2-ui->screen->WBorTop-ui->font_height-2,
-        label+2*BOX_WIDTH+2*MARGIN+8+text_length32(&measure,"Second hand") <= width-2*MARGIN,&rows)) return 0;
+    room = ui->screen->Height-ui->screen->BarHeight-2-ui->screen->WBorTop-ui->font_height-2;
+    clock_fits = label+2*BOX_WIDTH+2*MARGIN+8+text_length32(&measure,"Second hand") <= width-2*MARGIN;
+    /* The screenshot keys above the buttons, on a screen with room for them
+       and the clock's rows. */
+    hint = 2*line+8;
+    if (!dock_dialog_rows(line,room-hint,clock_fits,&rows) || (clock_fits && !rows.clock)) {
+        hint = 0;
+        if (!dock_dialog_rows(line,room,clock_fits,&rows)) return 0;
+    }
     row = rows.row;
     strcpy(ui->dialog_title,"Dock Settings");
-    ui->dialog = w = open_dialog(ui,ui->dialog_title,width,rows.height,
+    ui->dialog = w = open_dialog(ui,ui->dialog_title,width,rows.height+hint,
         BUTTONIDCMP|CYCLEIDCMP|SLIDERIDCMP|CHECKBOXIDCMP|IDCMP_VANILLAKEY);
     if (!w) return 0;
 
@@ -3252,7 +3260,17 @@ int dock_ui_open_settings(DockUI *ui, const DockUIPrefs *initial)
         };
         g = s->face = gadget(ui,g,CYCLE_KIND,GID_FACE,"_Face",x,y,faces,row,PLACETEXT_LEFT,face_tags);
     }
-    y += row+rows.margin;
+    y += row;
+    if (hint) {
+        static const char *const keys[] = {"Screenshot: LAmiga + LShift + 4",
+            "then Space: window, Esc: cancel"};
+        y += 8;
+        for (i = 0; i < 2; ++i, y += line) {
+            const struct TagItem key_tags[] = {{GTTX_Text,(ULONG)keys[i]}, {TAG_DONE,0}};
+            g = gadget(ui,g,TEXT_KIND,0,NULL,left,y,right-left,line,0,key_tags);
+        }
+    }
+    y += rows.margin;
     g = s->cancel = gadget(ui,g,BUTTON_KIND,GID_CANCEL,"Cancel",right-save-cancel-GAP,y,cancel,row,PLACETEXT_IN,NULL);
     g = s->save = gadget(ui,g,BUTTON_KIND,GID_SAVE,"Save",right-save,y,save,row,PLACETEXT_IN,NULL);
     if (!g) goto fail;
