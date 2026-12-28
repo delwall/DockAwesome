@@ -6503,3 +6503,6 @@ and the kept thumbnail. A failure is shown and the picture stays.
       7.5 ms; one field apart, except a two-field gap early in two of five
       closes of the large box. Dock restarted without --profile.
 - [ ] The owner's verdict on the feel.
+- [x] Measured the owner's six opens and closes (512x440): every close 6
+      frames, one field apart, no gaps. Opening is now the rough one: 4-5
+      frames, the last two or three fields apart, up to 44 ms (scaling).
