@@ -6444,3 +6444,15 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
 - [x] host-test, amiga (no warnings). No review round. Installed on Coffin.
 - [ ] Not seen on screen: hover, click and the chevron.
 - [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-6`.
+
+## Deleting a picture from the stack (2026-12-28)
+
+Right-click a picture: Open / Delete..., then a question inside the box with
+the tile and name; Cancel is the default. A permanent delete (owner said go;
+Codex and Opus, asked apart, both chose it over a Trashcan), then the `.info`
+and the kept thumbnail. A failure is shown and the picture stays.
+
+- [x] Built; host-test, amiga (no warnings). No review round, not sanitized.
+- [x] Installed on Coffin with a test copy `Shot 9999 test.png`.
+- [ ] Not run at all on screen: my clicks do not open the stack on Coffin.
+- [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-7`.

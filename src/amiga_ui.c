@@ -66,14 +66,14 @@ enum { POPUP_RADIUS = 6, LABEL_GAP = DOCK_UI_LABEL_GAP, LABEL_MARGIN = 4, LABEL_
     LABEL_VPAD = 5 };
 enum {
     MENU_SURFACE, MENU_RIM, MENU_HOVER, MENU_TEXT, MENU_HOVER_TEXT,
-    FOLDER_MUTED, FOLDER_GLYPH, MENU_COLORS
+    FOLDER_MUTED, FOLDER_GLYPH, MENU_DANGER, MENU_COLORS
 };
 static const ULONG menu_colors[MENU_COLORS] = {
     0xff1b1f27UL, 0xff4b515cUL, 0xff374153UL, 0xfff2f4f8UL, 0xfff2f4f8UL,
     /* FOLDER_GLYPH: every control in a Folder Stack box (page and parent
        buttons, the Open Folder tile, title, page count and notices); the
        menu text 30% of the way to the muted tone, 15% less contrast. */
-    0xffaeb8c7UL, 0xffdee2e9UL
+    0xffaeb8c7UL, 0xffdee2e9UL, 0xffff7b72UL
 };
 typedef struct { const char *label; int action; } MenuItem;
 /* The menu's Click to row and the Folder Stack box's last tile: both open
@@ -143,6 +143,10 @@ enum { PICTURE_OPEN_ICON = 72, PICTURE_OPEN_GAP = 8 };
    between it and the picture. */
 enum { RING_OUT = PICTURE_GAP/2, RING_WIDTH = 1, RING_RADIUS = 8 };
 enum { FOLDER_STILL, FOLDER_OPENING, FOLDER_CLOSING };
+/* What lies over a picture view: the right-click menu, the question before a
+   picture is deleted, or why it was not. */
+enum { ASK_NONE, ASK_MENU, ASK_DELETE, ASK_FAILED };
+enum { ASK_WIDTH = 300, ASK_HEIGHT = 116 };
 typedef struct {
     DockEdge edge;
     int x, y;
@@ -168,6 +172,9 @@ typedef struct {
     int thumb; /* the side of an entry's image: icon_size, or PICTURE_SIZE */
     int hover; /* pictures: the framed tile whose name the title shows, else -1 */
     int title_hot; /* the pointer is on a title that opens the drawer */
+    int ask, ask_slot, ask_x, ask_y;
+    int ask_over, ask_pressed; /* the button under the pointer and pressed: 1, 2 */
+    char ask_path[DOCK_PREFS_PATH_CAP], ask_why[82];
     int next_icon, artwork_ready, needs_repaint;
     /* --profile: the icons of this page, EClock ticks from the first load
        to the last, and per icon read. */
@@ -1134,6 +1141,7 @@ static int folder_grid(const DockUI *ui, FolderView *f, int *max_height, int *ex
     f->thumb = icon;
     f->hover = -1;
     f->title_hot = 0;
+    f->ask = ASK_NONE;
     if (anchor->pictures) {
         f->thumb = PICTURE_SIZE;
         f->pad = 8-PICTURE_GAP/2;
@@ -1909,6 +1917,7 @@ static void reset_folder_page(DockUI *ui)
     FolderView *f = &ui->folder;
     f->hover = -1;
     f->title_hot = 0;
+    f->ask = ASK_NONE;
     ++ui->folder_pages_shown;
     f->next_icon = f->artwork_ready = f->needs_repaint = 0;
     f->fill_start = f->read_sum = f->read_max = 0;
@@ -3554,6 +3563,7 @@ static __attribute__((noinline)) void slide_folder_page(DockUI *ui, int forward)
     f->next_icon = f->needs_repaint = f->artwork_ready = 0;
     f->hover = -1;
     f->title_hot = 0;
+    f->ask = ASK_NONE;
     free_folder_icons(f);
     memset(f->shown,0,sizeof(f->shown));
     for (i = 0; i < folder_visible_files(f); ++i) {
@@ -3683,6 +3693,220 @@ static __attribute__((noinline)) void hover_folder(DockUI *ui, int hit)
     amiga_display_present_tile(ui->popup_display,ui->popup,folder_background(ui),x,y,width,font_height);
 }
 
+typedef struct { DockRect box, first, second; } AskLayout;
+
+/* Where the overlay and its two buttons lie, for drawing and for hits. */
+static void ask_layout(const DockUI *ui, AskLayout *l)
+{
+    const FolderView *f = &ui->folder;
+    const int control = folder_font(ui)->tf_YSize+10;
+    if (f->ask == ASK_MENU) {
+        struct RastPort measure;
+        int width, x, y;
+        InitRastPort(&measure);
+        SetFont(&measure,folder_font(ui));
+        width = text_length32(&measure,"Delete...")+40;
+        x = dock_clamp(f->ask_x,f->body_left+4,f->body_left+f->body_width-4-width);
+        y = dock_clamp(f->ask_y,4,f->body_height-12-2*control);
+        l->box = (DockRect){x,y,x+width,y+2*control+8};
+        l->first = (DockRect){x+4,y+4,x+width-4,y+4+control};
+        l->second = (DockRect){x+4,y+4+control,x+width-4,y+4+2*control};
+    } else {
+        const int x = f->body_left+(f->body_width-ASK_WIDTH)/2;
+        const int y = (f->body_height-ASK_HEIGHT)/2;
+        const int left = x+116, bottom = y+ASK_HEIGHT-10;
+        const int width = (ASK_WIDTH-126-8)/2;
+        l->box = (DockRect){x,y,x+ASK_WIDTH,y+ASK_HEIGHT};
+        l->first = (DockRect){left,bottom-control,left+width,bottom};
+        l->second = f->ask == ASK_DELETE ?
+            (DockRect){left+width+8,bottom-control,left+2*width+8,bottom} : (DockRect){0,0,0,0};
+    }
+}
+
+static void ask_fill(DockImage *art, DockRect r, int radius, ULONG rgb)
+{
+    dock_ring(art,r.left,r.top,r.right-r.left,r.bottom-r.top,radius,r.bottom-r.top+r.right-r.left,
+        rgb&0xffffffUL);
+}
+
+static void ask_text(DockUI *ui, struct RastPort *rp, const char *text, DockRect r, int color)
+{
+    centered_folder_text(ui,rp,&ui->folder.artwork,text,(r.left+r.right)/2,
+        r.top+(r.bottom-r.top-folder_font(ui)->tf_YSize)/2,r.right-r.left-4,color);
+}
+
+/* The overlay, into an artwork that holds the box without it. */
+static void paint_ask(DockUI *ui)
+{
+    FolderView *f = &ui->folder;
+    DockImage *art = &f->artwork;
+    const int font_height = folder_font(ui)->tf_YSize;
+    struct RastPort measure;
+    AskLayout l;
+    DockRect line;
+    if (f->ask == ASK_NONE) return;
+    ask_layout(ui,&l);
+    InitRastPort(&measure);
+    SetFont(&measure,folder_font(ui));
+    if (f->ask == ASK_MENU) paint_ring(ui,f->ask_slot,1);
+    ask_fill(art,l.box,8,menu_colors[MENU_SURFACE]);
+    dock_ring(art,l.box.left,l.box.top,l.box.right-l.box.left,l.box.bottom-l.box.top,8,1,
+        menu_colors[MENU_RIM]&0xffffffUL);
+    if (f->ask == ASK_MENU) {
+        if (f->ask_over) ask_fill(art,f->ask_over == 1 ? l.first : l.second,5,menu_colors[MENU_HOVER]);
+        ask_text(ui,&measure,"Open",l.first,MENU_TEXT);
+        ask_text(ui,&measure,"Delete...",l.second,MENU_TEXT);
+        return;
+    }
+    dock_blend(art,&f->loaded[f->ask_slot],l.box.left+10,l.box.top+10);
+    line = (DockRect){l.first.left,l.box.top+14,l.box.right-10,l.box.top+14+font_height};
+    ask_text(ui,&measure,(const char *)FilePart((STRPTR)f->ask_path),line,MENU_TEXT);
+    line.top += font_height+8; line.bottom += font_height+8;
+    ask_text(ui,&measure,f->ask == ASK_DELETE ? "This cannot be undone." : f->ask_why,
+        line,FOLDER_MUTED);
+    /* The safe answer carries the fill: it is what Return gives. */
+    ask_fill(art,l.first,5,menu_colors[MENU_HOVER]);
+    if (f->ask_over == 1)
+        dock_ring(art,l.first.left,l.first.top,l.first.right-l.first.left,
+            l.first.bottom-l.first.top,5,1,menu_colors[MENU_TEXT]&0xffffffUL);
+    ask_text(ui,&measure,f->ask == ASK_DELETE ? "Cancel" : "OK",l.first,MENU_TEXT);
+    if (f->ask != ASK_DELETE) return;
+    if (f->ask_over == 2) ask_fill(art,l.second,5,menu_colors[MENU_HOVER]);
+    dock_ring(art,l.second.left,l.second.top,l.second.right-l.second.left,
+        l.second.bottom-l.second.top,5,1,menu_colors[MENU_DANGER]&0xffffffUL);
+    ask_text(ui,&measure,"Delete",l.second,MENU_DANGER);
+}
+
+/* The box drawn again from its pictures, with whatever lies over it. */
+static void show_ask(DockUI *ui)
+{
+    FolderView *f = &ui->folder;
+    int i, row;
+    f->artwork_ready = 0;
+    if (!prepare_folder_artwork(ui)) {
+        f->ask = ASK_NONE;
+        paint_folder(ui);
+        return;
+    }
+    for (i = 0; i < folder_visible_files(f); ++i)
+        if (f->loaded[i].pixels)
+            dock_blend(&f->artwork,&f->loaded[i],folder_icon_left(f,i),folder_icon_top(f,i));
+    /* The question darkens the rest, inside the box's outline. */
+    if (f->ask >= ASK_DELETE)
+        for (row = 1; row < f->artwork.height-1; ++row) {
+            unsigned char *p = f->artwork.pixels+(size_t)row*f->artwork.width*4;
+            int lo, hi, x;
+            popup_span(f,f->artwork.width,f->artwork.height,POPUP_RADIUS,row,&lo,&hi);
+            for (x = lo+1; x < hi-1; ++x) {
+                unsigned char *q = p+x*4;
+                q[0] >>= 1; q[1] >>= 1; q[2] >>= 1; q[3] += (255-q[3])/2;
+            }
+        }
+    paint_ask(ui);
+    paint_folder(ui);
+}
+
+/* A right click on a picture; 0 where there is nothing to ask about. */
+static int ask_about(DockUI *ui, int slot, int x, int y)
+{
+    FolderView *f = &ui->folder;
+    const DockFolderEntry *entry;
+    if (!f->anchor.pictures || f->motion || dock_ui_folder_pending(ui) || !ui->folder_aa ||
+        !ui->popup_glass.pixels || slot < 0 || slot >= folder_visible_files(f) ||
+        !f->loaded[slot].pixels || f->body_width < ASK_WIDTH+4 || f->body_height < ASK_HEIGHT+4)
+        return 0;
+    entry = &f->entries[f->page*folder_page_size(f)+slot];
+    if (entry->drawer) return 0;
+    /* The path, not the place: it is what gets deleted. */
+    strcpy(f->ask_path,f->path);
+    if (!AddPart((STRPTR)f->ask_path,(STRPTR)entry->name,sizeof(f->ask_path))) return 0;
+    f->ask = ASK_MENU;
+    f->ask_slot = slot; f->ask_x = x; f->ask_y = y;
+    f->ask_over = f->ask_pressed = 0;
+    f->hover = -1; f->title_hot = 0;
+    show_ask(ui);
+    return 1;
+}
+
+/* Delete the file asked about, then its icon, and read the drawer again. */
+static void delete_picture(DockUI *ui)
+{
+    FolderView *f = &ui->folder;
+    char icon[DOCK_PREFS_PATH_CAP+5], drawer[DOCK_PREFS_PATH_CAP];
+    void *requesters = amiga_requesters_off();
+    const size_t page = f->page;
+    LONG error = 0;
+    if (!DeleteFile((STRPTR)f->ask_path)) error = IoErr();
+    if (!error) {
+        amiga_picture_forget(f->ask_path);
+        strcpy(icon,f->ask_path);
+        strcat(icon,".info");
+        if (!DeleteFile((STRPTR)icon) && IoErr() != ERROR_OBJECT_NOT_FOUND) {
+            LONG why = IoErr();
+            strcpy(f->ask_why,"Icon kept: ");
+            Fault(why,NULL,(STRPTR)f->ask_why+11,(LONG)sizeof(f->ask_why)-11);
+            error = -1;
+        }
+    } else Fault(error,NULL,(STRPTR)f->ask_why,(LONG)sizeof(f->ask_why));
+    amiga_requesters_restore(requesters);
+    if (error) {
+        f->ask = ASK_FAILED;
+        f->ask_over = f->ask_pressed = 0;
+        show_ask(ui);
+        return;
+    }
+    strcpy(drawer,f->path);
+    f->ask = ASK_NONE;
+    show_folder(ui,f->anchor,drawer,f->root_length,0);
+    if (page && ui->popup && ui->folder.path[0]) {
+        size_t last = folder_last_page(&ui->folder);
+        ui->folder.page = page < last ? page : last;
+        if (ui->folder.page) reset_folder_page(ui);
+    }
+}
+
+/* Input while something lies over the box. Returns DOCK_UI_OPEN_PATH with
+   path set when the picture is to be opened. */
+static int ask_event(DockUI *ui, ULONG cls, UWORD code, int x, int y, char *path)
+{
+    FolderView *f = &ui->folder;
+    AskLayout l;
+    int over, chosen = 0;
+    ask_layout(ui,&l);
+    over = x >= l.first.left && x < l.first.right && y >= l.first.top && y < l.first.bottom ? 1 :
+        x >= l.second.left && x < l.second.right && y >= l.second.top && y < l.second.bottom ? 2 : 0;
+    if (cls == IDCMP_MOUSEMOVE && over != f->ask_over) {
+        f->ask_over = over;
+        show_ask(ui);
+    } else if (cls == IDCMP_RAWKEY && (code == 0x45 || code == 0x44)) chosen = -1;
+    else if (cls == IDCMP_MOUSEBUTTONS && code == MENUDOWN) chosen = -1;
+    else if (cls == IDCMP_MOUSEBUTTONS && code == SELECTDOWN) {
+        f->ask_pressed = over;
+        /* A press beside the overlay puts it away. */
+        if (!over && (x < l.box.left || x >= l.box.right || y < l.box.top || y >= l.box.bottom))
+            chosen = -1;
+    } else if (cls == IDCMP_MOUSEBUTTONS && code == SELECTUP) {
+        if (over && over == f->ask_pressed) chosen = over;
+        f->ask_pressed = 0;
+    }
+    if (!chosen) return DOCK_UI_NONE;
+    if (f->ask == ASK_MENU && chosen == 1) {
+        strcpy(path,f->ask_path);
+        f->ask = ASK_NONE;
+        show_ask(ui);
+        return DOCK_UI_OPEN_PATH;
+    }
+    if (f->ask == ASK_MENU && chosen == 2) {
+        f->ask = ASK_DELETE;
+        f->ask_over = f->ask_pressed = 0;
+    } else if (f->ask == ASK_DELETE && chosen == 2) {
+        delete_picture(ui);
+        return DOCK_UI_NONE;
+    } else f->ask = ASK_NONE;
+    show_ask(ui);
+    return DOCK_UI_NONE;
+}
+
 static int popup_poll(DockUI *ui, DockUIAction *result)
 {
     struct IntuiMessage *msg;
@@ -3690,6 +3914,7 @@ static int popup_poll(DockUI *ui, DockUIAction *result)
     while (ui->popup && (msg = (struct IntuiMessage *)GetMsg(ui->popup->UserPort))) {
         ULONG cls = msg->Class;
         UWORD code = msg->Code;
+        int mouse_x = msg->MouseX, mouse_y = msg->MouseY;
         int folder = ui->folder.path[0] != 0;
         int hit = folder ? folder_hit(ui,msg->MouseX,msg->MouseY) : popup_hit(ui,msg->MouseX,msg->MouseY);
         if (!close && cls == IDCMP_REFRESHWINDOW) {
@@ -3699,11 +3924,24 @@ static int popup_poll(DockUI *ui, DockUIAction *result)
         }
         ReplyMsg((struct Message *)msg);
         if (close || ui->folder.motion == FOLDER_CLOSING) continue;
-        if (cls == IDCMP_INACTIVEWINDOW || (cls == IDCMP_RAWKEY && code == 0x45)) close = 1;
+        if (folder && ui->folder.ask && cls != IDCMP_INACTIVEWINDOW) {
+            if (ask_event(ui,cls,code,mouse_x,mouse_y,result->path) == DOCK_UI_OPEN_PATH) {
+                /* As a click on the picture opens it. */
+                action = DOCK_UI_OPEN_PATH;
+                dock_ui_dismiss_popup(ui);
+                if (ui->popup) {
+                    strcpy(ui->folder_open_path,result->path);
+                    return DOCK_UI_REFRESH;
+                }
+                return action;
+            }
+        }
+        else if (cls == IDCMP_INACTIVEWINDOW || (cls == IDCMP_RAWKEY && code == 0x45)) close = 1;
         else if (folder) {
             int selected = FOLDER_OUTSIDE;
             if (cls == IDCMP_MOUSEMOVE) hover_folder(ui,hit);
-            if (cls == IDCMP_MOUSEBUTTONS && code == MENUDOWN) close = 1;
+            if (cls == IDCMP_MOUSEBUTTONS && code == MENUDOWN &&
+                !ask_about(ui,hit,mouse_x,mouse_y)) close = 1;
             if (cls == IDCMP_MOUSEBUTTONS && code == SELECTDOWN) ui->popup_pressed = hit;
             if (cls == IDCMP_MOUSEBUTTONS && code == SELECTUP) {
                 if (hit == ui->popup_pressed) selected = hit;

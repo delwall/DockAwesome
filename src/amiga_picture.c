@@ -396,6 +396,13 @@ static int make_tile(const UBYTE *rgb, int size, DockImage *out)
     return 1;
 }
 
+void amiga_picture_forget(const char *path)
+{
+    char name[sizeof(CACHE_DRAWER)+16];
+    cache_name(path,name);
+    DeleteFile((STRPTR)name);
+}
+
 int amiga_picture_kept(const char *path, int size)
 {
     char name[sizeof(CACHE_DRAWER)+16];

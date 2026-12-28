@@ -25,4 +25,6 @@ int amiga_picture_done(const AmigaPictureJob *job);
    picture, or one too large to decode. */
 int amiga_picture_finish(AmigaPictureJob *job, DockImage *out);
 
+/* Drop the kept thumbnail of a picture that is gone. */
+void amiga_picture_forget(const char *path);
 #endif
