@@ -3711,7 +3711,8 @@ static void ask_layout(const DockUI *ui, AskLayout *l)
         int width, x, y;
         InitRastPort(&measure);
         SetFont(&measure,folder_font(ui));
-        width = text_length32(&measure,"Delete...")+40;
+        /* The pad round a row, the icon and the longer text. */
+        width = 8+3*ASK_PAD+ASK_ICON+text_length32(&measure,"Delete...")+16;
         x = dock_clamp(f->ask_x,f->body_left+4,f->body_left+f->body_width-4-width);
         y = dock_clamp(f->ask_y,4,f->body_height-12-2*control);
         l->box = (DockRect){x,y,x+width,y+2*control+8};
@@ -3741,6 +3742,39 @@ static void ask_text(DockUI *ui, struct RastPort *rp, const char *text, DockRect
         r.top+(r.bottom-r.top-folder_font(ui)->tf_YSize)/2,r.right-r.left-4,color);
 }
 
+/* The menu's icons, one pixel lines: '#' full, '+' a corner half as strong. */
+enum { ASK_ICON = 14, ASK_PAD = 8 };
+static const char *const open_icon[ASK_ICON] = {
+    "..............", ".+####..#####.", ".#.........##.", ".#........#.#.",
+    ".#.......#..#.", ".#......#.....", ".#.....#......", ".#.........#..",
+    ".#.........#..", ".#.........#..", ".#.........#..", ".#.........#..",
+    ".+#########+..", ".............."
+};
+static const char *const delete_icon[ASK_ICON] = {
+    "....+####+....", "....#....#....", ".############.", "..#........#..",
+    "..#..#..#..#..", "..#..#..#..#..", "..#..#..#..#..", "..#..#..#..#..",
+    "..#..#..#..#..", "..#..#..#..#..", "..#........#..", "..#........#..",
+    "..+########+..", ".............."
+};
+
+/* One row of the menu: the icon, and its text in the column they share. */
+static void ask_row(DockUI *ui, struct RastPort *rp, DockRect r, const char *const *icon,
+    const char *text)
+{
+    DockImage *art = &ui->folder.artwork;
+    const ULONG color = menu_colors[MENU_TEXT];
+    const int left = r.left+ASK_PAD, top = r.top+(r.bottom-r.top-ASK_ICON)/2;
+    const int text_left = left+ASK_ICON+ASK_PAD, width = text_length32(rp,text);
+    int x, y;
+    for (y = 0; y < ASK_ICON; ++y)
+        for (x = 0; x < ASK_ICON; ++x)
+            if (icon[y][x] != '.')
+                amiga_blend_coverage(art->pixels+((size_t)(top+y)*art->width+left+x)*4,
+                    (color>>16)&255,(color>>8)&255,color&255,icon[y][x] == '#' ? 255 : 128);
+    centered_folder_text(ui,rp,art,text,text_left+width/2,
+        r.top+(r.bottom-r.top-folder_font(ui)->tf_YSize)/2,width+2,MENU_TEXT);
+}
+
 /* The overlay, into an artwork that holds the box without it. */
 static void paint_ask(DockUI *ui)
 {
@@ -3760,8 +3794,8 @@ static void paint_ask(DockUI *ui)
         menu_colors[MENU_RIM]&0xffffffUL);
     if (f->ask == ASK_MENU) {
         if (f->ask_over) ask_fill(art,f->ask_over == 1 ? l.first : l.second,5,menu_colors[MENU_HOVER]);
-        ask_text(ui,&measure,"Open",l.first,MENU_TEXT);
-        ask_text(ui,&measure,"Delete...",l.second,MENU_TEXT);
+        ask_row(ui,&measure,l.first,open_icon,"Open");
+        ask_row(ui,&measure,l.second,delete_icon,"Delete...");
         return;
     }
     dock_blend(art,&f->loaded[f->ask_slot],l.box.left+10,l.box.top+10);

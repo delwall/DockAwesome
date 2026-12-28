@@ -6460,3 +6460,6 @@ and the kept thumbnail. A failure is shown and the picture stays.
       right press while a popup was open; it now lets one inside a picture
       view through. amiga (no warnings), installed on Coffin.
 - [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-8`.
+- [x] The menu works (owner's shot). It lacked icons and its texts did not
+      line up: a 14 px icon per row and a shared text column. Installed.
+- [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-9`.
