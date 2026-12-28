@@ -6512,3 +6512,9 @@ and the kept thumbnail. A failure is shown and the picture stays.
       host-test, amiga (no warnings). No review round. Installed with --profile.
 - [ ] Frame count and feel of the opening. Coffin: also delete
       `SYS:T/DockAwesome-locked-delete-17`.
+- [x] Measured the sliding opening: 6 frames on 512x440, the last two fields
+      apart. The owner: still stutters, let closing take longer. Closing
+      130 -> 220 ms, and only half quadratic so the last steps are smaller.
+      Installed with --profile.
+- [ ] Frame count and feel. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-18`.

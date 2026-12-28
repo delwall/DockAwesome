@@ -127,7 +127,7 @@ static const char about_url[] = "https://github.com/delwall/DockAwesome";
 enum {
     FOLDER_COLS = 12, FOLDER_ROWS = 10,
 
-    FOLDER_OPEN_MS = 130, FOLDER_CLOSE_MS = 130, FOLDER_SLIDE_MS = 180,
+    FOLDER_OPEN_MS = 130, FOLDER_CLOSE_MS = 220, FOLDER_SLIDE_MS = 180,
     FOLDER_TIP = 7, FOLDER_TIP_HALF = 9, FOLDER_BACKDROP_LAYERS = 16,
     FOLDER_GAP = 10, /* between the box and the anchor at the dock */
     FOLDER_MARGIN = 10, /* and the least between it and the screen's edges */
@@ -1963,12 +1963,13 @@ static int advance_folder_motion(DockUI *ui)
         return 1;
     }
     if (elapsed < f->motion_ticks) {
-        /* Quadratic: opening slows as it arrives, closing gathers speed
-           from wherever the box is. At 50 Hz the motion has 6-7 frames, and
-           a cubic curve spent most of the way in the first one. */
+        /* Opening slows as it arrives (quadratic; a cubic curve spent most
+           of the way in the first frame). Closing gathers speed from
+           wherever the box is, but only half quadratically: the steps at the
+           end are what stutter. */
         int t = (int)(elapsed*256/f->motion_ticks), rest = 256-t;
         int weight = 256-rest*rest/256;
-        const int slid = closing ? f->slid_from+(256-f->slid_from)*(t*t/256)/256 : rest*rest/256;
+        const int slid = closing ? f->slid_from+(256-f->slid_from)*((t+t*t/256)/2)/256 : rest*rest/256;
         const int offset = extent*slid/256, shown = extent-f->reveal_presented;
         ULONG composed;
         DockRect rect = {0,0,0,0};
