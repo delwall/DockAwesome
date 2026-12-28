@@ -135,8 +135,9 @@ enum {
 };
 /* The picture view's thumbnails and the space between them. */
 enum { PICTURE_SIZE = 112, PICTURE_GAP = 4, PICTURE_COLS = 6 };
-/* The hovered picture's frame: its outer half lies in the gap. */
-enum { RING_OUT = PICTURE_GAP/2, RING_WIDTH = 3, RING_RADIUS = 8 };
+/* The hovered picture's frame: a hairline in the gap, with a dark line
+   between it and the picture. */
+enum { RING_OUT = PICTURE_GAP/2, RING_WIDTH = 1, RING_RADIUS = 8 };
 enum { FOLDER_STILL, FOLDER_OPENING, FOLDER_CLOSING };
 typedef struct {
     DockEdge edge;
