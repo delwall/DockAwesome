@@ -188,6 +188,10 @@ typedef struct {
        start of this motion. */
     int reveal_shown, reveal_presented, reveal_from;
     ULONG motion_start, motion_ticks;
+    /* The last step's time, how long the motion has waited for a busy layer
+       and how many frames that was. */
+    ULONG motion_step, motion_waited;
+    int motion_skipped;
     ULONG motion_prepare_sum, motion_present_sum; /* --profile: EClock ticks per stage */
     ULONG motion_field; /* --profile: fields between frames, as digits */
     UWORD motion_frame_us[12]; /* --profile: compose+present per frame */
@@ -1847,6 +1851,9 @@ static void start_folder_clock(FolderView *f, int duration)
     f->motion_ticks = ReadEClock(&now)*duration/1000;
     f->motion_start = now.ev_lo;
     f->motion_frames = 0;
+    f->motion_step = now.ev_lo;
+    f->motion_waited = 0;
+    f->motion_skipped = 0;
     f->motion_prepare_sum = f->motion_present_sum = 0;
     f->motion_fields[0] = 0;
 }
@@ -1988,9 +1995,20 @@ static int advance_folder_motion(DockUI *ui)
                     rect.right-rect.left,rect.bottom-rect.top)) {
                 f->slid = slid;
                 f->reveal_shown = f->reveal_presented = extent-offset;
+            } else {
+                /* Workbench has the layer (a click on the desktop). The
+                   motion waits, or it would end with frames never shown;
+                   not for ever. */
+                ++f->motion_skipped;
+                if (f->motion_waited < 3*f->motion_ticks) {
+                    const ULONG lost = now.ev_lo-f->motion_step;
+                    f->motion_start += lost;
+                    f->motion_waited += lost;
+                }
             }
         } else if (closing && present_folder_strip(ui,&f->motion_backdrop,f->reveal_presented,f->reveal_shown))
             f->reveal_presented = f->reveal_shown;
+        f->motion_step = composed;
         ++f->motion_frames;
         if (f->anchor.profile && f->motion_frames <= 12) {
             ULONG done;
@@ -2018,12 +2036,12 @@ static int advance_folder_motion(DockUI *ui)
     if (f->anchor.profile && hz) {
         int frames = f->motion_frames ? f->motion_frames : 1;
         printf("Folder Stack %s: %lu us, %d frames, icon %d px, font %d px, "
-            "compose_us_avg=%lu present_us_avg=%lu box=%dx%d fields=%s\n",
+            "compose_us_avg=%lu present_us_avg=%lu box=%dx%d fields=%s skipped=%d\n",
             closing ? "dismissal" : "entrance",(unsigned long)((uint64_t)elapsed*1000000/hz),
             f->motion_frames,f->anchor.icon_size,folder_font(ui)->tf_YSize,
             (unsigned long)((uint64_t)f->motion_prepare_sum*1000000/hz/frames),
             (unsigned long)((uint64_t)f->motion_present_sum*1000000/hz/frames),
-            ui->popup->Width,ui->popup->Height,f->motion_fields);
+            ui->popup->Width,ui->popup->Height,f->motion_fields,f->motion_skipped);
         {
             int i;
             printf("  frame_us:");

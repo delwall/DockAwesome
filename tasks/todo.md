@@ -6526,3 +6526,9 @@ and the kept thumbnail. A failure is shown and the picture stays.
       warnings), installed.
 - [ ] The owner's verdict at 150 ms. Coffin: also delete
       `SYS:T/DockAwesome-locked-delete-20`.
+- [x] A close by clicking the desktop looked different. Log: it ran (8
+      frames) but present averaged 1.7 ms against 5.4 ms, so likely skipped
+      presents (layer locked). The motion now waits for them (at most three
+      durations) and the profile counts them. Installed with --profile.
+- [ ] Confirm with skipped= and the owner's eye. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-21`.
