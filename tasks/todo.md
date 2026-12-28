@@ -6538,3 +6538,8 @@ and the kept thumbnail. A failure is shown and the picture stays.
 - [x] Delete from the stack: the test copy is gone and the original
       `Shot 2026-12-28 15.51.14.png` remains (listed on Coffin); the owner
       reports it gone.
+- [x] ApolloOS R9.5: the 517396-byte build installed in SYS:WBStartup (the
+      26-Dec build renamed to `SYS:T/DockAwesome-locked-delete`) and running.
+- [ ] The owner's look on ApolloOS (the box, open/close, pictures). Delete
+      that file after an ApolloOS reboot; Coffin's `SYS:T/DockAwesome-locked*`
+      when Coffin is up (its volume is not mounted here).
