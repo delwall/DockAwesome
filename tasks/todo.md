@@ -6532,3 +6532,6 @@ and the kept thumbnail. A failure is shown and the picture stays.
       durations) and the profile counts them. Installed with --profile.
 - [ ] Confirm with skipped= and the owner's eye. Coffin: also delete
       `SYS:T/DockAwesome-locked-delete-21`.
+- [x] Confirmed: desktop clicks skipped 3-5 presents, icon clicks none; the
+      owner finds them about the same now. Fixed the profile's compose figure
+      (wrapped once motion_start moved): built, not yet installed.

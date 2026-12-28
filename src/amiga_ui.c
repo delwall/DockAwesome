@@ -1970,6 +1970,7 @@ static int advance_folder_motion(DockUI *ui)
         return 1;
     }
     if (elapsed < f->motion_ticks) {
+        const ULONG stepped = now.ev_lo; /* motion_start may move below */
         /* Opening slows as it arrives (quadratic; a cubic curve spent most
            of the way in the first frame). Closing gathers speed from
            wherever the box is, but only half quadratically: the steps at the
@@ -2014,7 +2015,7 @@ static int advance_folder_motion(DockUI *ui)
             ULONG done;
             ReadEClock(&now); done = now.ev_lo;
             f->motion_frame_us[f->motion_frames-1] =
-                (UWORD)((uint64_t)(done-f->motion_start-elapsed)*1000000/hz);
+                (UWORD)((uint64_t)(done-stepped)*1000000/hz);
         }
         if (f->anchor.profile && ui->fields) {
             /* Fields since the previous frame (since the start for the first). */
@@ -2029,7 +2030,7 @@ static int advance_folder_motion(DockUI *ui)
             f->motion_field = field;
         }
         ReadEClock(&now);
-        f->motion_prepare_sum += composed-f->motion_start-elapsed;
+        f->motion_prepare_sum += composed-stepped;
         f->motion_present_sum += now.ev_lo-composed;
         return 0;
     }
