@@ -6489,3 +6489,8 @@ and the kept thumbnail. A failure is shown and the picture stays.
       only), where it is. Built (no warnings), installed with --profile.
 - [ ] Frame count and feel of the fade. Coffin: also delete
       `SYS:T/DockAwesome-locked-delete-14`.
+- [x] The owner chose the slide, narrowing from the sides too: the box loses up
+      to 5/8 of its width toward the tip as it goes. Built (no warnings),
+      installed with --profile.
+- [ ] Frame count and feel. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-15`; restart the dock without --profile.
