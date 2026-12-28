@@ -135,7 +135,7 @@ enum {
     FOLDER_OUTSIDE = -1, FOLDER_BACK = -2, FOLDER_PREV = -3, FOLDER_NEXT = -4
 };
 /* The picture view's thumbnails and the space between them. */
-enum { PICTURE_SIZE = AMIGA_PICTURE_TILE, PICTURE_GAP = 4, PICTURE_COLS = 6 };
+enum { PICTURE_SIZE = AMIGA_PICTURE_TILE, PICTURE_GAP = 4, PICTURE_COLS = 6, PICTURE_ROWS = 5 };
 /* The picture view's Open Folder arrow, drawn as an icon of this size (its
    ring is 36 % of it in radius) with the label under it. */
 enum { PICTURE_OPEN_ICON = 72, PICTURE_OPEN_GAP = 8 };
@@ -1154,7 +1154,9 @@ static int folder_grid(const DockUI *ui, FolderView *f, int *max_height, int *ex
     }
     *extra_bottom = f->pad;
     f->cols = dock_clamp((max_width-2*f->pad)/f->cell_width,0,anchor->pictures ? PICTURE_COLS : FOLDER_COLS);
-    return dock_clamp((*max_height-f->header-f->footer-*extra_bottom)/f->cell_height,0,FOLDER_ROWS);
+    /* A tall screen would give pictures a page as high as itself. */
+    return dock_clamp((*max_height-f->header-f->footer-*extra_bottom)/f->cell_height,0,
+        anchor->pictures ? PICTURE_ROWS : FOLDER_ROWS);
 }
 
 /* After the drawer is read: fewer columns for few entries, and the rows

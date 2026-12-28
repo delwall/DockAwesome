@@ -6606,3 +6606,8 @@ and the kept thumbnail. A failure is shown and the picture stays.
       ms. Tried: literal runs and pattern copies (593 vs 583, dock PNG 1116
       vs 1117); matches >= 4 in the writer (1089 vs 1116, file +2 %). Neither
       kept. The dock's PNGs are 750k matches of 3.5 bytes on average.
+- [x] On a 1920x1080 screen the pictures box was nine rows, the screen's
+      height. Capped at five (30 a page, as at 1280x720). amiga (no
+      warnings), installed on ApolloOS; old locked builds deleted as far as
+      they were free.
+- [ ] The owner's look at the box on 1080p.
