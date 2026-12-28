@@ -6484,3 +6484,8 @@ and the kept thumbnail. A failure is shown and the picture stays.
       --profile for the owner's try.
 - [ ] Frame count and feel of the slide. Coffin: also delete
       `SYS:T/DockAwesome-locked-delete-13`.
+- [x] The slide measured 6-7 frames, worst 18 ms; the owner asked to try a
+      fade instead: the box mixes into the backdrop in eighths (halving mixes
+      only), where it is. Built (no warnings), installed with --profile.
+- [ ] Frame count and feel of the fade. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-14`.

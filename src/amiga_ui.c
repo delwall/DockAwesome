@@ -200,7 +200,7 @@ typedef struct {
        and at the start of this motion, and the window rectangle it covers
        on screen. motion_frame holds the full-size box over the backdrop. */
     int motion_scale, scale_from;
-    int sliding; /* closing: the box as shown slides into the dock */
+    int fading; /* closing: the box as shown fades away where it is */
     DockRect motion_rect;
     DockImage artwork;
     DockImage loaded[FOLDER_COLS*FOLDER_ROWS];
@@ -1679,39 +1679,23 @@ static int compose_folder_scale(FolderView *f, DockMixHalf mix, int width, int h
     return 1;
 }
 
-/* The box offset px toward the dock over the backdrop, into motion_out.
-   done is what the last frame moved it: what lies before that is backdrop
-   already. Only rows are copied, nothing scaled: a frame for every field. */
-static int compose_folder_slide(FolderView *f, int width, int height,
-    int offset, int done, DockRect *present)
+/* The box at level/8 over the backdrop, 1 to 7, into motion_out: halves
+   only, which the renderer mixes eight bytes at a time. Each bit of level
+   decides what one mix brings in, the last bit counting for half. */
+static int compose_folder_fade(FolderView *f, DockMixHalf mix, int width, int height, int level)
 {
-    const int bottom = f->anchor.edge == DOCK_EDGE_BOTTOM;
-    /* Toward x = 0 on a left dock, else toward the far side. */
-    const int shift = bottom ? 0 : f->anchor.edge == DOCK_EDGE_LEFT ? -offset : offset;
-    DockRect area = {0,0,width,height};
-    int y;
+    const unsigned long pixels = (unsigned long)width*height;
+    const unsigned char *under = f->motion_backdrop.pixels, *box = f->motion_frame.pixels;
+    int bit;
     if (!f->motion_out.pixels) {
-        f->motion_out = (DockImage){width,height,malloc((size_t)width*height*4)};
+        f->motion_out = (DockImage){width,height,malloc((size_t)pixels*4)};
         if (!f->motion_out.pixels) { f->motion_out = (DockImage){0}; return 0; }
     }
-    if (bottom) area.top = done;
-    else if (shift < 0) area.right = width-done;
-    else area.left = done;
-    for (y = area.top; y < area.bottom; ++y) {
-        const size_t row = (size_t)y*width;
-        const int sy = bottom ? y-offset : y;
-        uint32_t *out = (uint32_t *)f->motion_out.pixels+row;
-        int lo, hi, a, b;
-        memcpy(out+area.left,(const uint32_t *)f->motion_backdrop.pixels+row+area.left,
-            (size_t)(area.right-area.left)*4);
-        if (sy < 0) continue;
-        popup_span(f,width,height,POPUP_RADIUS,sy,&lo,&hi);
-        a = dock_clamp(lo+shift,area.left,area.right);
-        b = dock_clamp(hi+shift,a,area.right);
-        if (b > a) memcpy(out+a,(const uint32_t *)f->motion_frame.pixels+
-            (size_t)sy*width+a-shift,(size_t)(b-a)*4);
-    }
-    *present = area;
+    /* The mixes before the first set bit would only mix under with itself. */
+    for (bit = 1; !(level&bit); bit <<= 1) {}
+    memcpy(f->motion_out.pixels,under,(size_t)pixels*4);
+    for (; bit < 8; bit <<= 1)
+        mix(f->motion_out.pixels,level&bit ? box : under,pixels);
     return 1;
 }
 
@@ -2016,7 +2000,7 @@ void dock_ui_dismiss_popup(DockUI *ui)
     /* Hide strips back toward the tip from wherever the box is: only the
        backdrop is needed, so closing starts at once. An opening in
        progress closes from the part already shown. */
-    f->sliding = 0;
+    f->fading = 0;
     if (f->motion != FOLDER_OPENING) {
         f->reveal_shown = folder_reveal_extent(f,ui->popup->Width,ui->popup->Height);
         f->motion_scale = 256;
@@ -2033,7 +2017,7 @@ void dock_ui_dismiss_popup(DockUI *ui)
                 free(view->pixels); *view = (DockImage){0};
             }
         }
-        f->sliding = f->motion_frame.pixels != NULL;
+        f->fading = f->motion_frame.pixels != NULL;
     } else f->reveal_shown = f->reveal_presented;
     f->scale_from = f->motion_scale > FOLDER_SCALE_START ? f->motion_scale : FOLDER_SCALE_START;
     f->reveal_from = f->reveal_presented = f->reveal_shown;
@@ -2066,12 +2050,11 @@ static int advance_folder_motion(DockUI *ui)
         DockRect rect = {0,0,0,0};
         /* Grow from the tip and fade in while opening; the reverse while
            closing. Without a box to scale, closing hides strips. */
-        /* Sliding gathers speed, as into the dock. */
-        const int offset = extent*(t*t/256)/256;
-        const int slide = closing && f->sliding;
-        int composed_ok = source && (slide ?
-            compose_folder_slide(f,ui->popup->Width,ui->popup->Height,offset,
-                extent-f->reveal_presented,&rect) :
+        const int fade = closing && f->fading;
+        const int level = dock_clamp(8-(t*8+128)/256,1,7);
+        int composed_ok = source && (fade ?
+            compose_folder_fade(f,ui->mix_half ? ui->mix_half : dock_mix_half_c,
+                ui->popup->Width,ui->popup->Height,level) :
             compose_folder_scale(f,ui->mix_half ? ui->mix_half : dock_mix_half_c,
                 ui->popup->Width,ui->popup->Height,scale,(unsigned int)(closing ? rest : t),&rect));
         if (!composed_ok && closing) {
@@ -2079,11 +2062,12 @@ static int advance_folder_motion(DockUI *ui)
             if (target < f->reveal_shown) f->reveal_shown = target;
         }
         ReadEClock(&now); composed = now.ev_lo;
+        if (fade) rect = (DockRect){0,0,ui->popup->Width,ui->popup->Height};
         if (composed_ok) {
             if (present_folder_rect(ui,&f->motion_out,rect.left,rect.top,
                     rect.right-rect.left,rect.bottom-rect.top)) {
-                if (!slide) f->motion_scale = scale;
-                f->reveal_shown = f->reveal_presented = slide ? extent-offset : extent*scale/256;
+                if (!fade) f->motion_scale = scale;
+                f->reveal_shown = f->reveal_presented = extent*(fade ? level*32 : scale)/256;
             }
         } else if (closing && present_folder_strip(ui,&f->motion_backdrop,f->reveal_presented,f->reveal_shown))
             f->reveal_presented = f->reveal_shown;
