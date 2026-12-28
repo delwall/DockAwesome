@@ -6611,3 +6611,15 @@ and the kept thumbnail. A failure is shown and the picture stays.
       warnings), installed on ApolloOS; old locked builds deleted as far as
       they were free.
 - [ ] The owner's look at the box on 1080p.
+
+## Old thumbnails age out (2026-12-28)
+
+- [x] AmigaDOS records no reading, so a kept thumbnail's date is stamped when
+      it is used or belongs to a pinned drawer. Once a run, after every
+      drawer has been through, those unstamped for 30 days are deleted; a
+      missing original is deleted as before. Pruning now goes past the first
+      1024 entries.
+- [x] ApolloOS, two entries dated 40 days back: the pinned one was stamped
+      today, the unused copy deleted. host-test, amiga (no warnings). No
+      review round. After a reboot delete `SYS:T/DockAwesome-locked-delete-7`
+      and `-8`.

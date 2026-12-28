@@ -50,7 +50,8 @@ double-click `DockAwesome`. If you use WBDock, move it to
 Trashcan step. Captures are PNG files in `SYS:Screenshots`, or the drawer
 chosen with **Settings** > **Screenshots...**. Thumbnails are kept in
 `SYS:Storage/DockAwesomeThumbs`, about 28 KB a picture; a low priority task
-makes them for the pinned drawers.
+makes them for the pinned drawers, and removes those whose picture is gone
+or, at start, that nothing has used for 30 days.
 
 **Settings** sets the icon size, the zoom, the screen edge and the clock. Pins and
 settings are saved in `ENVARC:DockAwesome.json`; the version before the

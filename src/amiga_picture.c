@@ -96,6 +96,26 @@ static void cache_name(const char *path, char *name)
     for (i = strlen(name)-1; hash; --i, hash >>= 4) name[i] = "0123456789abcdef"[hash&15];
 }
 
+/* A kept thumbnail's date is the day it was last wanted (AmigaDOS records no
+   reading): set it to today, writing at most once a day. */
+static void touch_entry(const char *path)
+{
+    char name[sizeof(CACHE_DRAWER)+16];
+    struct FileInfoBlock *fib = AllocDosObject(DOS_FIB,NULL);
+    struct DateStamp now;
+    BPTR lock;
+    int old = 0;
+    cache_name(path,name);
+    DateStamp(&now);
+    lock = fib ? Lock((STRPTR)name,ACCESS_READ) : 0;
+    if (lock) {
+        old = Examine(lock,fib) && fib->fib_Date.ds_Days != now.ds_Days;
+        UnLock(lock);
+    }
+    if (old) SetFileDate((STRPTR)name,&now);
+    if (fib) FreeDosObject(DOS_FIB,fib);
+}
+
 /* The kept pixels (size*size RGB) into pixels, if they are of this file. */
 static int cache_read(const CacheHeader *wanted, UBYTE *pixels)
 {
@@ -411,6 +431,7 @@ int amiga_picture_cached(const char *path, int size, DockImage *out)
     *out = (DockImage){0};
     ok = header && rgb && describe(path,size,header) && cache_read(header,rgb) &&
         make_tile(rgb,size,out);
+    if (ok) touch_entry(path);
     FreeVec(header);
     FreeVec(rgb);
     return ok;
@@ -441,7 +462,7 @@ static volatile int thumb_stop, thumb_gone;
 
 /* The names in a drawer (files only), THUMB_NAME bytes each; the count. The
    lock is not held while they are worked on. */
-static int list_files(const char *path, char *names, int cap, struct DateStamp *date)
+static int list_files(const char *path, char *names, int skip, int cap, struct DateStamp *date)
 {
     struct FileInfoBlock *fib = AllocDosObject(DOS_FIB,NULL);
     BPTR lock = Lock((STRPTR)path,ACCESS_READ);
@@ -450,6 +471,7 @@ static int list_files(const char *path, char *names, int cap, struct DateStamp *
         if (date) *date = fib->fib_Date;
         while (names && count < cap && !thumb_stop && ExNext(lock,fib))
             if (fib->fib_DirEntryType < 0) {
+                if (skip) { --skip; continue; }
                 strncpy(names+(size_t)count*THUMB_NAME,(const char *)fib->fib_FileName,THUMB_NAME-1);
                 names[(size_t)count*THUMB_NAME+THUMB_NAME-1] = 0;
                 ++count;
@@ -483,7 +505,7 @@ static int looks_like_picture(const char *path)
 static int keep_thumb(const char *path, CacheHeader *header, UBYTE *pixels)
 {
     int kind, decoded;
-    if (amiga_picture_kept(path,AMIGA_PICTURE_TILE)) return 1;
+    if (amiga_picture_kept(path,AMIGA_PICTURE_TILE)) { touch_entry(path); return 1; }
     kind = looks_like_picture(path);
     if (kind <= 0) return !kind;
     if (!describe(path,AMIGA_PICTURE_TILE,header)) return 1;
@@ -502,32 +524,55 @@ static int keep_thumb(const char *path, CacheHeader *header, UBYTE *pixels)
     return 1;
 }
 
-/* Delete kept thumbnails of another size or kind, and those whose picture is
-   gone; one on an absent disk is left. */
-static void drop_stale(char *names, CacheHeader *header)
+/* Days a thumbnail nothing has wanted is kept. */
+enum { THUMB_DAYS = 30 };
+
+/* Whether a kept thumbnail has gone unused for THUMB_DAYS. */
+static int entry_unused(const char *name)
 {
-    int i, count = list_files(CACHE_DRAWER,names,THUMB_FILES,NULL);
-    for (i = 0; i < count && !thumb_stop; ++i) {
-        const char *entry = names+(size_t)i*THUMB_NAME;
-        char name[sizeof(CACHE_DRAWER)+16];
-        BPTR file, lock;
-        int stale;
-        if (strlen(entry) != 8) continue;
-        strcpy(name,CACHE_DRAWER "/");
-        strcat(name,entry);
-        file = Open((STRPTR)name,MODE_OLDFILE);
-        if (!file) continue; /* being written */
-        stale = Read(file,header,sizeof(*header)) != sizeof(*header) ||
-            header->magic != CACHE_MAGIC || header->size != AMIGA_PICTURE_TILE;
-        Close(file);
-        if (!stale) {
-            header->path[PATH_BYTES-1] = 0;
-            lock = Lock((STRPTR)header->path,ACCESS_READ);
-            stale = !lock && IoErr() == ERROR_OBJECT_NOT_FOUND;
-            if (lock) UnLock(lock);
+    struct FileInfoBlock *fib = AllocDosObject(DOS_FIB,NULL);
+    BPTR lock = fib ? Lock((STRPTR)name,ACCESS_READ) : 0;
+    struct DateStamp now;
+    int unused;
+    DateStamp(&now);
+    unused = lock && Examine(lock,fib) && now.ds_Days-fib->fib_Date.ds_Days > THUMB_DAYS;
+    if (lock) UnLock(lock);
+    if (fib) FreeDosObject(DOS_FIB,fib);
+    return unused;
+}
+
+/* Delete kept thumbnails of another size or kind, those whose picture is
+   gone (one on an absent disk is left) and, when aged, those unused. */
+static void drop_stale(char *names, CacheHeader *header, int aged)
+{
+    int i, count, skip = 0;
+    do {
+        int dropped = 0;
+        count = list_files(CACHE_DRAWER,names,skip,THUMB_FILES,NULL);
+        for (i = 0; i < count && !thumb_stop; ++i) {
+            const char *entry = names+(size_t)i*THUMB_NAME;
+            char name[sizeof(CACHE_DRAWER)+16];
+            BPTR file, lock;
+            int stale;
+            if (strlen(entry) != 8) continue;
+            strcpy(name,CACHE_DRAWER "/");
+            strcat(name,entry);
+            file = Open((STRPTR)name,MODE_OLDFILE);
+            if (!file) continue; /* being written */
+            stale = Read(file,header,sizeof(*header)) != sizeof(*header) ||
+                header->magic != CACHE_MAGIC || header->size != AMIGA_PICTURE_TILE;
+            Close(file);
+            if (!stale) {
+                header->path[PATH_BYTES-1] = 0;
+                lock = Lock((STRPTR)header->path,ACCESS_READ);
+                stale = !lock && IoErr() == ERROR_OBJECT_NOT_FOUND;
+                if (lock) UnLock(lock);
+            }
+            if (!stale && aged) stale = entry_unused(name);
+            if (stale && DeleteFile((STRPTR)name)) ++dropped;
         }
-        if (stale) DeleteFile((STRPTR)name);
-    }
+        skip += count-dropped;
+    } while (count == THUMB_FILES && !thumb_stop);
 }
 
 static void thumbs_worker(void)
@@ -537,9 +582,9 @@ static void thumbs_worker(void)
     CacheHeader *header = AllocVec(sizeof(*header),MEMF_ANY);
     char *path = AllocVec(PATH_BYTES,MEMF_ANY);
     UBYTE *pixels = AllocVec((ULONG)AMIGA_PICTURE_TILE*AMIGA_PICTURE_TILE*3,MEMF_ANY);
-    int i, f, ticks;
+    int i, f, ticks, looks = 0, aged = 0;
     while (drawers && names && header && path && pixels && !thumb_stop) {
-        int changed = 0;
+        int changed = 0, waiting = 0;
         for (i = 0; i < THUMB_DRAWERS && !thumb_stop; ++i) {
             ThumbDrawer *drawer = &drawers[i];
             struct DateStamp date;
@@ -550,12 +595,13 @@ static void thumbs_worker(void)
                 strcpy(drawer->path,thumb_paths[i]);
             }
             ReleaseSemaphore(&thumbs_lock);
-            if (!drawer->path[0] || list_files(drawer->path,NULL,0,&date) < 0) continue;
+            if (!drawer->path[0] || list_files(drawer->path,NULL,0,0,&date) < 0) continue;
+            if (CompareDates(&date,&drawer->done)) ++waiting;
             /* A changed date is scanned once it holds still for a look, so a
                picture being saved is left to finish. */
             if (CompareDates(&date,&drawer->seen)) { drawer->seen = date; drawer->tries = 0; continue; }
             if (!CompareDates(&date,&drawer->done)) continue;
-            count = list_files(drawer->path,names,THUMB_FILES,NULL);
+            count = list_files(drawer->path,names,0,THUMB_FILES,NULL);
             for (f = 0; f < count && !thumb_stop; ++f) {
                 strcpy(path,drawer->path);
                 if (AddPart((STRPTR)path,(STRPTR)(names+(size_t)f*THUMB_NAME),PATH_BYTES))
@@ -564,9 +610,16 @@ static void thumbs_worker(void)
             /* Not for ever: a file may be unreadable for good. */
             if (!all && ++drawer->tries < 20) continue;
             drawer->done = date;
+            --waiting;
             changed = 1;
         }
-        if (changed && !thumb_stop) drop_stale(names,header);
+        /* Once a run, when every drawer has been through and has stamped
+           what it holds, the unused ones go too. */
+        if (!aged && looks && !waiting && !thumb_stop) {
+            drop_stale(names,header,1);
+            aged = 1;
+        } else if (changed && !thumb_stop) drop_stale(names,header,0);
+        looks = 1;
         for (ticks = 0; ticks < THUMB_LOOK_TICKS && !thumb_stop; ticks += 10) Delay(10);
     }
     FreeVec(drawers);
