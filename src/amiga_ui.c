@@ -135,6 +135,8 @@ enum {
 };
 /* The picture view's thumbnails and the space between them. */
 enum { PICTURE_SIZE = 112, PICTURE_GAP = 4, PICTURE_COLS = 6 };
+/* The hovered picture's frame: its outer half lies in the gap. */
+enum { RING_OUT = PICTURE_GAP/2, RING_WIDTH = 3, RING_RADIUS = 8 };
 enum { FOLDER_STILL, FOLDER_OPENING, FOLDER_CLOSING };
 typedef struct {
     DockEdge edge;
@@ -159,7 +161,7 @@ typedef struct {
     int body_left, body_width, body_height, tip;
     int pad, label_gap;
     int thumb; /* the side of an entry's image: icon_size, or PICTURE_SIZE */
-    int hover; /* pictures: the tile whose name the title shows, else -1 */
+    int hover; /* pictures: the framed tile whose name the title shows, else -1 */
     int next_icon, artwork_ready, needs_repaint;
     /* --profile: the icons of this page, EClock ticks from the first load
        to the last, and per icon read. */
@@ -1694,6 +1696,40 @@ static int folder_icon_top(const FolderView *f, int slot)
     return f->header+(slot/f->cols)*f->cell_height;
 }
 
+static DockRect ring_rect(const FolderView *f, int slot)
+{
+    const int x = folder_icon_left(f,slot)-RING_OUT, y = folder_icon_top(f,slot)-RING_OUT;
+    return (DockRect){x,y,x+f->thumb+2*RING_OUT,y+f->thumb+2*RING_OUT};
+}
+
+/* Frame the tile in the artwork, or take the frame away: glass again, with
+   the tile on it. A tile still loading gets its frame when it arrives. */
+static void paint_ring(DockUI *ui, int slot, int on)
+{
+    FolderView *f = &ui->folder;
+    const DockRect r = ring_rect(f,slot);
+    int row;
+    if (!f->loaded[slot].pixels || !f->artwork_ready || !ui->popup_glass.pixels ||
+        r.left < 0 || r.top < 0 || r.right > f->artwork.width || r.bottom > f->artwork.height)
+        return;
+    if (on) dock_ring(&f->artwork,r.left,r.top,r.right-r.left,r.bottom-r.top,
+        RING_RADIUS,RING_WIDTH,0xf5f5faUL);
+    else {
+        for (row = r.top; row < r.bottom; ++row) {
+            const size_t at = ((size_t)row*f->artwork.width+r.left)*4;
+            memcpy(f->artwork.pixels+at,ui->popup_glass.pixels+at,(size_t)(r.right-r.left)*4);
+        }
+        dock_blend(&f->artwork,&f->loaded[slot],r.left+RING_OUT,r.top+RING_OUT);
+    }
+}
+
+static void present_ring(DockUI *ui, int slot)
+{
+    const DockRect r = ring_rect(&ui->folder,slot);
+    amiga_display_present_tile(ui->popup_display,ui->popup,folder_background(ui),
+        r.left,r.top,r.right-r.left,r.bottom-r.top);
+}
+
 /* RGB is the panel's contribution over black. Alpha is the opacity of
    artwork over the glass, with zero for unobstructed glass. */
 static void finish_folder_layer(FolderView *f)
@@ -2282,6 +2318,10 @@ static int load_folder_icon(DockUI *ui, int present)
         int x = folder_icon_left(f,i), y = folder_icon_top(f,i);
         dock_blend(&f->artwork,&icon,x,y);
         f->loaded[i] = icon;
+        if (i == f->hover) {
+            paint_ring(ui,i,1);
+            if (present) f->needs_repaint = 1;
+        }
         if (present && (!ui->popup_glass.pixels ||
             !amiga_display_present_tile(ui->popup_display,ui->popup,&f->artwork,x,y,size,size)))
             f->needs_repaint = 1;
@@ -3435,6 +3475,8 @@ static __attribute__((noinline)) void slide_folder_page(DockUI *ui, int forward)
         reset_folder_page(ui);
         return;
     }
+    /* The frame does not slide away with the page. */
+    if (f->hover >= 0) paint_ring(ui,f->hover,0);
     from = f->artwork;
     f->artwork = (DockImage){0};
     ++ui->folder_pages_shown;
@@ -3533,18 +3575,22 @@ static int folder_select(DockUI *ui, int hit, char *open_path)
     return DOCK_UI_REFRESH;
 }
 
-/* Show the name of the picture under the pointer in the title. */
+/* Frame the picture under the pointer and show its name in the title. */
 static __attribute__((noinline)) void hover_folder(DockUI *ui, int hit)
 {
     FolderView *f = &ui->folder;
     int hover = hit >= 0 && hit < folder_visible_files(f) ? hit : -1;
-    int font_height, control, x, y, width, row;
-    if (!f->anchor.pictures || f->motion || hover == f->hover) return;
+    int font_height, control, x, y, width, row, previous = f->hover;
+    if (!f->anchor.pictures || f->motion || hover == previous) return;
+    if (previous >= 0) paint_ring(ui,previous,0);
     f->hover = hover;
+    if (hover >= 0) paint_ring(ui,hover,1);
     if (!f->artwork_ready || !ui->folder_aa || !ui->popup_glass.pixels) {
         paint_folder(ui);
         return;
     }
+    if (previous >= 0) present_ring(ui,previous);
+    if (hover >= 0) present_ring(ui,hover);
     font_height = folder_font(ui)->tf_YSize;
     control = font_height+10;
     x = f->body_left+2*control;

@@ -6396,3 +6396,12 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
 - [ ] The dock was gone once after a swap (13:05). Likely my swap: it waited a
       fixed 4 s, and a start while the old dock still runs ends quietly. Not
       reproduced: exit took under 2 s in two later tries.
+
+## Frame round the hovered picture (branch stack-pictures, 2026-12-28)
+
+- [x] Owner chose between three mockups: B, a white frame (C, a lift, seemed
+      too modern; A was not asked for). The frame lies in the gap and 1 px
+      into the tile; `dock_ring`, tested in test_core.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round.
+- [x] Installed on 3.2.3: the frame follows the pointer and leaves with it.
+- [ ] Not tried: paging with a framed picture. The owner tries the feel.
