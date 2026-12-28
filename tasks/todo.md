@@ -6494,3 +6494,8 @@ and the kept thumbnail. A failure is shown and the picture stays.
       installed with --profile.
 - [ ] Frame count and feel. Coffin: also delete
       `SYS:T/DockAwesome-locked-delete-15`; restart the dock without --profile.
+- [x] The narrowing slide still stuttered: resampling the width cost 15.6 ms a
+      frame, 3-4 frames two fields apart on the 512x440 box. The sides now
+      move in over the content (three copies a row, no resampling). Installed.
+- [ ] Frame count and feel. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-16`.

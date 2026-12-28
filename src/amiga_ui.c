@@ -146,6 +146,8 @@ enum { FOLDER_STILL, FOLDER_OPENING, FOLDER_CLOSING };
 /* What lies over a picture view: the right-click menu, the question before a
    picture is deleted, or why it was not. */
 enum { ASK_NONE, ASK_MENU, ASK_DELETE, ASK_FAILED };
+/* A closing box's side edge: its rim and rounded corner. */
+enum { SLIDE_EDGE = 14 };
 enum { ASK_WIDTH = 300, ASK_HEIGHT = 116, ASK_ICON = 14, ASK_PAD = 8 };
 typedef struct {
     DockEdge edge;
@@ -1680,9 +1682,10 @@ static int compose_folder_scale(FolderView *f, DockMixHalf mix, int width, int h
 }
 
 /* The box offset px toward the dock over the backdrop, into motion_out,
-   narrowed to narrow/256 of its width about the tip (bottom dock), with no
-   fading: rows are copied, in runs of columns where it narrows. done is
-   what the last frame moved it: what lies before that is backdrop already. */
+   narrowed to narrow/256 of its width about the tip (bottom dock). Its side
+   edges move in over what it holds: nothing is resampled or faded, which
+   took two fields a frame for a large box. done is what the last frame
+   moved it: what lies before that is backdrop already. */
 static int compose_folder_slide(FolderView *f, int width, int height,
     int offset, int done, int narrow, DockRect *present)
 {
@@ -1690,30 +1693,25 @@ static int compose_folder_slide(FolderView *f, int width, int height,
     /* Toward x = 0 on a left dock, else toward the far side. */
     const int shift = bottom ? 0 : f->anchor.edge == DOCK_EDGE_LEFT ? -offset : offset;
     DockRect area = {0,0,width,height};
-    int x, y, left = 0, right = width, runs = 0, *run_x, *run_source;
+    /* Three runs of columns: where each goes (to, up to end) and from. */
+    int y, runs = 1, run_to[3] = {0}, run_end[3], run_from[3] = {0};
+    run_end[0] = width;
     if (!f->motion_out.pixels) {
         f->motion_out = (DockImage){width,height,malloc((size_t)width*height*4)};
         if (!f->motion_out.pixels) { f->motion_out = (DockImage){0}; return 0; }
     }
-    run_x = malloc((size_t)(2*width+1)*sizeof(*run_x));
-    if (!run_x) return 0;
-    run_source = run_x+width+1;
     if (bottom) {
-        int previous = -2;
-        left = f->tip-f->tip*narrow/256;
-        right = f->tip+1+(width-1-f->tip)*narrow/256;
-        for (x = left; x < right; ++x) {
-            const int from = dock_clamp(f->tip+(x-f->tip)*256/narrow,0,width-1);
-            if (from != previous+1) { run_x[runs] = x; run_source[runs] = from; ++runs; }
-            previous = from;
+        const int left = f->tip-f->tip*narrow/256;
+        const int right = f->tip+1+(width-1-f->tip)*narrow/256;
+        if (right-left > 2*SLIDE_EDGE && width > 2*SLIDE_EDGE) {
+            runs = 3;
+            run_to[0] = left; run_end[0] = left+SLIDE_EDGE;
+            run_to[1] = run_from[1] = left+SLIDE_EDGE; run_end[1] = right-SLIDE_EDGE;
+            run_to[2] = right-SLIDE_EDGE; run_end[2] = right; run_from[2] = width-SLIDE_EDGE;
         }
         area.top = done;
-    } else {
-        run_x[0] = 0; run_source[0] = 0; runs = 1;
-        if (shift < 0) area.right = width-done;
-        else area.left = done;
-    }
-    run_x[runs] = right;
+    } else if (shift < 0) area.right = width-done;
+    else area.left = done;
     for (y = area.top; y < area.bottom; ++y) {
         const size_t row = (size_t)y*width;
         const int sy = bottom ? y-offset : y;
@@ -1726,19 +1724,16 @@ static int compose_folder_slide(FolderView *f, int width, int height,
         source = (const uint32_t *)f->motion_frame.pixels+(size_t)sy*width;
         popup_span(f,width,height,POPUP_RADIUS,sy,&lo,&hi);
         for (r = 0; r < runs; ++r) {
-            int a = run_x[r], b = run_x[r+1], from = run_source[r];
+            int a = run_to[r], b = run_end[r], from = run_from[r];
             /* Inside the box's outline and the rows' dirty columns. */
             if (from < lo) { a += lo-from; from = lo; }
             if (b-a > hi-from) b = a+hi-from;
             a += shift; b += shift;
             if (a < area.left) { from += area.left-a; a = area.left; }
             if (b > area.right) b = area.right;
-            if (b <= a) continue;
-            if (b-a >= 8) memcpy(out+a,source+from,(size_t)(b-a)*4);
-            else while (a < b) out[a++] = source[from++];
+            if (b > a) memcpy(out+a,source+from,(size_t)(b-a)*4);
         }
     }
-    free(run_x);
     *present = area;
     return 1;
 }
