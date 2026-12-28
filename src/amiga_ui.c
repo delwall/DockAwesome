@@ -146,7 +146,7 @@ enum { FOLDER_STILL, FOLDER_OPENING, FOLDER_CLOSING };
 /* What lies over a picture view: the right-click menu, the question before a
    picture is deleted, or why it was not. */
 enum { ASK_NONE, ASK_MENU, ASK_DELETE, ASK_FAILED };
-enum { ASK_WIDTH = 300, ASK_HEIGHT = 116 };
+enum { ASK_WIDTH = 300, ASK_HEIGHT = 116, ASK_ICON = 14, ASK_PAD = 8 };
 typedef struct {
     DockEdge edge;
     int x, y;
@@ -3743,7 +3743,6 @@ static void ask_text(DockUI *ui, struct RastPort *rp, const char *text, DockRect
 }
 
 /* The menu's icons, one pixel lines: '#' full, '+' a corner half as strong. */
-enum { ASK_ICON = 14, ASK_PAD = 8 };
 static const char *const open_icon[ASK_ICON] = {
     "..............", ".+####..#####.", ".#.........##.", ".#........#.#.",
     ".#.......#..#.", ".#......#.....", ".#.....#......", ".#.........#..",

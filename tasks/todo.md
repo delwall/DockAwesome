@@ -6463,3 +6463,6 @@ and the kept thumbnail. A failure is shown and the picture stays.
 - [x] The menu works (owner's shot). It lacked icons and its texts did not
       line up: a 14 px icon per row and a shared text column. Installed.
 - [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-9`.
+- [x] The first build of the icons failed to compile and the old binary was
+      copied back; fixed, rebuilt (518704 bytes) and installed.
+- [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-10`.

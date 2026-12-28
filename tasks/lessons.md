@@ -973,3 +973,8 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
   one still runs ends without a word.
 - Rule: poll `RAM:quit -q` until `task=0` before WBRun, then check `task=1`
   afterwards and, when the change is visible, look at it on the screen.
+
+## Never install after a build whose result was not read (2026-12-28)
+- A build piped to grep failed, and the upload, install and commit ran anyway.
+- Rule: run the build alone, print `rc=`, and copy to the Amiga only after
+  `rc=0` and a new size or time on the binary.
