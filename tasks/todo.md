@@ -6535,3 +6535,6 @@ and the kept thumbnail. A failure is shown and the picture stays.
 - [x] Confirmed: desktop clicks skipped 3-5 presents, icon clicks none; the
       owner finds them about the same now. Fixed the profile's compose figure
       (wrapped once motion_start moved): built, not yet installed.
+- [x] Delete from the stack: the test copy is gone and the original
+      `Shot 2026-12-28 15.51.14.png` remains (listed on Coffin); the owner
+      reports it gone.
