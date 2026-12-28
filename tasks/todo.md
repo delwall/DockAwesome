@@ -6409,3 +6409,13 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
 - [x] Installed on Coffin (15:29); the capture shortcut answers. Folder
       pictures not looked at there.
 - [ ] Coffin: delete `SYS:T/DockAwesome-locked-delete` after a reboot.
+
+## The picture box off the screen's edge, smaller pictures (2026-12-28)
+
+- [x] The box touched the right edge on Coffin: at least 10 px to every edge
+      (`FOLDER_MARGIN`). Pictures 96 px instead of 112.
+- [x] host-test and amiga (no warnings); margin change not sanitized. No review
+      round. Installed on Coffin; the old locked file moved to
+      `SYS:T/DockAwesome-locked-delete-2`.
+- [ ] Not seen on screen: my clicks did not open the stack on Coffin.
+- [ ] Coffin: delete `SYS:T/DockAwesome-locked-delete#?` after a reboot.

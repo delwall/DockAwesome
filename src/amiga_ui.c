@@ -130,11 +130,12 @@ enum {
     FOLDER_OPEN_MS = 130, FOLDER_CLOSE_MS = 130, FOLDER_SLIDE_MS = 180,
     FOLDER_TIP = 7, FOLDER_TIP_HALF = 9, FOLDER_BACKDROP_LAYERS = 16,
     FOLDER_GAP = 10, /* between the box and the anchor at the dock */
+    FOLDER_MARGIN = 10, /* and the least between it and the screen's edges */
     FOLDER_TINT_SHIFT = 3, /* the glass passes an eighth of the backdrop */
     FOLDER_OUTSIDE = -1, FOLDER_BACK = -2, FOLDER_PREV = -3, FOLDER_NEXT = -4
 };
 /* The picture view's thumbnails and the space between them. */
-enum { PICTURE_SIZE = 112, PICTURE_GAP = 4, PICTURE_COLS = 6 };
+enum { PICTURE_SIZE = 96, PICTURE_GAP = 4, PICTURE_COLS = 6 };
 /* The hovered picture's frame: a hairline in the gap, with a dark line
    between it and the picture. */
 enum { RING_OUT = PICTURE_GAP/2, RING_WIDTH = 1, RING_RADIUS = 8 };
@@ -1099,11 +1100,11 @@ static int folder_grid(const DockUI *ui, FolderView *f, int *max_height, int *ex
     int max_width, control = font_height+10;
     int icon = anchor->icon_size, text_width, open_width;
     int screen_top = ui->screen->BarHeight+2;
-    max_width = ui->screen->Width;
-    *max_height = ui->screen->Height-screen_top;
+    max_width = ui->screen->Width-2*FOLDER_MARGIN;
+    *max_height = ui->screen->Height-screen_top-FOLDER_MARGIN;
     if (anchor->edge == DOCK_EDGE_BOTTOM) *max_height = anchor->y-screen_top-FOLDER_GAP;
-    else if (anchor->edge == DOCK_EDGE_LEFT) max_width -= anchor->x+FOLDER_GAP;
-    else max_width = anchor->x-FOLDER_GAP;
+    else if (anchor->edge == DOCK_EDGE_LEFT) max_width = ui->screen->Width-FOLDER_MARGIN-anchor->x-FOLDER_GAP;
+    else max_width = anchor->x-FOLDER_GAP-FOLDER_MARGIN;
     InitRastPort(&measure);
     SetFont(&measure,folder_font(ui));
     f->pad = dock_clamp((icon+2)/5,6,24);
@@ -2974,14 +2975,14 @@ static int show_folder(DockUI *ui, FolderAnchor anchor, const char *path, size_t
     next.body_width = width;
     next.body_height = height;
     if (anchor.edge == DOCK_EDGE_BOTTOM) {
-        left = dock_clamp(anchor.x-width/2,0,ui->screen->Width-width);
+        left = dock_clamp(anchor.x-width/2,FOLDER_MARGIN,ui->screen->Width-FOLDER_MARGIN-width);
         top = anchor.y-FOLDER_GAP-height;
         next.tip = dock_clamp(anchor.x-left,POPUP_RADIUS+FOLDER_TIP_HALF,
             width-POPUP_RADIUS-FOLDER_TIP_HALF-1);
         height += tip_size;
     } else {
         left = anchor.edge == DOCK_EDGE_LEFT ? anchor.x+FOLDER_GAP : anchor.x-FOLDER_GAP-width;
-        top = dock_clamp(anchor.y-height/2,screen_top,ui->screen->Height-height);
+        top = dock_clamp(anchor.y-height/2,screen_top,ui->screen->Height-FOLDER_MARGIN-height);
         next.tip = dock_clamp(anchor.y-top,POPUP_RADIUS+FOLDER_TIP_HALF,
             height-POPUP_RADIUS-FOLDER_TIP_HALF-1);
         if (anchor.edge == DOCK_EDGE_LEFT) {
