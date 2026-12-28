@@ -6406,3 +6406,6 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
 - [x] Installed on 3.2.3: the frame follows the pointer and leaves with it.
 - [x] 3 px looked clumsy (owner): now a 1 px line with a dark gap inside.
 - [ ] Not tried: paging with a framed picture. The owner tries the feel.
+- [x] Installed on Coffin (15:29); the capture shortcut answers. Folder
+      pictures not looked at there.
+- [ ] Coffin: delete `SYS:T/DockAwesome-locked-delete` after a reboot.
