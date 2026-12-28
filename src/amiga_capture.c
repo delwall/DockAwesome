@@ -25,7 +25,7 @@
 static struct Library *capture_cyber;
 
 enum { KEY_ESC = 0x45, KEY_SPACE = 0x40, MAX_WINDOWS = 64, POINTER_ROWS = 16,
-    POINTER_HOT = 7, POINTER_SHIFTS = POINTER_HOT+1, POINTER_WORDS = (POINTER_ROWS+2)*2 };
+    POINTER_HOT = 7, BLANK_WORDS = 6 };
 
 typedef struct {
     struct Window *window;
@@ -33,8 +33,8 @@ typedef struct {
     int width, height;
     DockRect frames[MAX_WINDOWS];
     int frame_count;
-    UWORD *pointer; /* chip: the crosshair at every shift, then the camera */
-    UWORD *shown;
+    UWORD *pointer; /* chip: an empty sprite, the mouse pointer while we draw our own */
+    int cursor_x, cursor_y, cursor_on;
     /* What is drawn now. */
     DockRect selection;
     int windows; /* window mode */
@@ -182,33 +182,47 @@ static void pick_window(Capture *c, int x, int y)
     else if (memcmp(&c->selection,&c->frames[i],sizeof(c->selection))) show(c,&c->frames[i]);
 }
 
-/* The hot spot is the middle of the image. A sprite that would start left of
-   the screen is not moved there, so near the left edge the image is shifted
-   inside the sprite instead. */
-static void set_pointer(Capture *c, int x)
-{
-    int shift = x >= POINTER_HOT ? 0 : POINTER_HOT-(x > 0 ? x : 0);
-    UWORD *image = c->pointer+((c->windows ? POINTER_SHIFTS : 0)+shift)*POINTER_WORDS;
-    if (image == c->shown) return;
-    c->shown = image;
-    SetPointer(c->window,image,POINTER_ROWS,16,shift-POINTER_HOT,-POINTER_HOT);
-}
-
-static void build_pointers(UWORD *data)
+/* The crosshair and the camera are drawn here, not made sprites: a sprite
+   cannot start left of the screen. Drawn twice, the picture is as before. */
+static void flip_cursor(Capture *c)
 {
     static const UWORD cross[POINTER_ROWS] = {0x0100,0x0100,0x0100,0x0100,0x0100,0x0100,0x0100,0xfc7e,
         0x0100,0x0100,0x0100,0x0100,0x0100,0x0100,0x0100,0x0000};
     static const UWORD camera[POINTER_ROWS] = {0x0000,0x0000,0x0000,0x07c0,0x0fe0,0x7ffc,0x783c,0x739c,
         0x66cc,0x66cc,0x739c,0x783c,0x7ffc,0x0000,0x0000,0x0000};
-    int shift, i;
-    for (shift = 0; shift < POINTER_SHIFTS; ++shift) {
-        UWORD *crosshair = data+shift*POINTER_WORDS;
-        UWORD *shutter = data+(POINTER_SHIFTS+shift)*POINTER_WORDS;
-        for (i = 0; i < POINTER_ROWS; ++i) {
-            crosshair[2+i*2] = crosshair[3+i*2] = (UWORD)(cross[i] << shift);
-            shutter[2+i*2] = shutter[3+i*2] = (UWORD)(camera[i] << shift);
+    const UWORD *rows = c->windows ? camera : cross;
+    struct RastPort *rp = c->window->RPort;
+    int row, column, end;
+    for (row = 0; row < POINTER_ROWS; ++row) {
+        const int y = c->cursor_y-POINTER_HOT+row;
+        if (y < 0 || y >= c->height) continue;
+        for (column = 0; column < 16; column = end) {
+            int left, right;
+            end = column+1;
+            if (!(rows[row] & (0x8000 >> column))) continue;
+            while (end < 16 && (rows[row] & (0x8000 >> end))) ++end;
+            left = c->cursor_x-POINTER_HOT+column;
+            right = c->cursor_x-POINTER_HOT+end-1;
+            if (left < 0) left = 0;
+            if (right >= c->width) right = c->width-1;
+            if (left <= right) InvertPixelArray(rp,left,y,right-left+1,1);
         }
     }
+}
+
+static void hide_cursor(Capture *c)
+{
+    if (c->cursor_on) flip_cursor(c);
+    c->cursor_on = 0;
+}
+
+static void show_cursor(Capture *c, int x, int y)
+{
+    hide_cursor(c);
+    c->cursor_x = x;
+    c->cursor_y = y;
+    flip_cursor(c);
+    c->cursor_on = 1;
 }
 
 /* 1 with *result set when something was chosen, 0 when cancelled. */
@@ -229,14 +243,15 @@ static int choose(Capture *c, DockRect *result)
             else if (cls == IDCMP_RAWKEY) {
                 if (code == KEY_ESC) return 0;
                 if (code == KEY_SPACE && !dragging) {
+                    hide_cursor(c);
                     show(c,NULL);
                     c->windows = !c->windows;
-                    set_pointer(c,x);
                     moved = 1;
                 }
             } else if (cls == IDCMP_MOUSEBUTTONS) {
                 if (code == MENUDOWN) return 0;
                 if (code == SELECTDOWN && c->windows) {
+                    hide_cursor(c);
                     pick_window(c,x,y);
                     *result = c->selection;
                     if (result->right > result->left) return 1;
@@ -248,12 +263,15 @@ static int choose(Capture *c, DockRect *result)
             }
         }
         if (!moved) continue;
-        set_pointer(c,x);
+        /* Off, the change and on again between two frames, so nothing flickers. */
+        WaitTOF();
+        hide_cursor(c);
         if (c->windows) pick_window(c,x,y);
         else if (dragging) {
             DockRect r;
             show(c,dock_capture_rect(&r,anchor_x,anchor_y,x,y,c->width,c->height) ? &r : NULL);
         }
+        show_cursor(c,x,y);
     }
 }
 
@@ -405,9 +423,8 @@ int amiga_capture_run(struct Screen *screen, const AmigaCaptureDock *dock,
     *error = "Not enough memory for a screen capture.";
     rgb = AllocVec(bytes,MEMF_ANY);
     work = AllocVec(bytes,MEMF_ANY);
-    c.pointer = AllocVec(POINTER_SHIFTS*2*POINTER_WORDS*sizeof(UWORD),MEMF_CHIP|MEMF_CLEAR);
+    c.pointer = AllocVec(BLANK_WORDS*sizeof(UWORD),MEMF_CHIP|MEMF_CLEAR);
     if (!rgb || !work || !c.pointer) goto done;
-    build_pointers(c.pointer);
     collect_windows(&c,screen,skip,dock ? &dock->panel : NULL);
     ReadPixelArray(rgb,0,0,c.width*3,&screen->RastPort,0,0,c.width,c.height,RECTFMT_RGB);
     add_dock(rgb,c.width,c.height,dock);
@@ -423,7 +440,8 @@ int amiga_capture_run(struct Screen *screen, const AmigaCaptureDock *dock,
         WA_IDCMP,IDCMP_MOUSEMOVE|IDCMP_MOUSEBUTTONS|IDCMP_RAWKEY, TAG_DONE);
     if (!c.window) goto done;
     BltBitMapRastPort(c.plain,0,0,c.window->RPort,0,0,c.width,c.height,0xc0);
-    set_pointer(&c,c.window->MouseX);
+    SetPointer(c.window,c.pointer,1,16,0,0);
+    show_cursor(&c,c.window->MouseX,c.window->MouseY);
     WaitBlit();
     ScreenToFront(own);
     ActivateWindow(c.window);
