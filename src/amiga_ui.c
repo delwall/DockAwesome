@@ -138,7 +138,9 @@ enum {
 enum { PICTURE_SIZE = 96, PICTURE_GAP = 4, PICTURE_COLS = 6 };
 /* The picture view's Open Folder arrow, drawn as an icon of this size (its
    ring is 36 % of it in radius) with the label under it. */
-enum { PICTURE_OPEN_ICON = 72, PICTURE_OPEN_GAP = 8, PICTURE_OPEN_BUTTON = 30 };
+enum { PICTURE_OPEN_ICON = 72, PICTURE_OPEN_GAP = 8, PICTURE_OPEN_BUTTON = 26 };
+/* The header button's room to the box's top and right edges. */
+enum { PICTURE_BUTTON_EDGE = 8 };
 /* The hovered picture's frame: a hairline in the gap, with a dark line
    between it and the picture. */
 enum { RING_OUT = PICTURE_GAP/2, RING_WIDTH = 1, RING_RADIUS = 8 };
@@ -1137,6 +1139,7 @@ static int folder_grid(const DockUI *ui, FolderView *f, int *max_height, int *ex
         f->thumb = PICTURE_SIZE;
         f->pad = 8-PICTURE_GAP/2;
         f->cell_width = f->cell_height = PICTURE_SIZE+PICTURE_GAP;
+        f->header = control+2*PICTURE_BUTTON_EDGE;
     }
     *extra_bottom = f->pad;
     f->cols = dock_clamp((max_width-2*f->pad)/f->cell_width,0,anchor->pictures ? PICTURE_COLS : FOLDER_COLS);
@@ -1401,12 +1404,13 @@ static void paint_folder_content(DockUI *ui, struct RastPort *rp, int parts, Doc
             offset+width/2,f->header,width-2*f->pad,FOLDER_GLYPH);
     }
     if (folder_open_button(f)) {
-        /* Its ring as wide as the other controls are high. */
-        int x = offset+width-f->pad-control/2, y = f->header/2;
+        /* In the muted tone, and clear of the box's corner. */
+        int x = offset+width-PICTURE_BUTTON_EDGE-control+control/2;
+        int y = (f->header-control)/2+control/2;
         if (labels && target)
             folder_open_glyph_aa(target,x-PICTURE_OPEN_BUTTON/2,y-PICTURE_OPEN_BUTTON/2,
                 PICTURE_OPEN_BUTTON,folder_open_radius(PICTURE_OPEN_BUTTON),
-                folder_open_weight(PICTURE_OPEN_BUTTON),menu_colors[FOLDER_GLYPH]);
+                folder_open_weight(PICTURE_OPEN_BUTTON),menu_colors[FOLDER_MUTED]);
         else if (labels && glyphs)
             folder_glyph(ui,rp,x,y,0,1);
     }
@@ -3461,7 +3465,8 @@ static int folder_hit(const DockUI *ui, int x, int y)
         x >= f->pad && x < f->pad+control) return FOLDER_BACK;
     /* The header's button picks what the last cell would. */
     if (folder_open_button(f) && y >= top && y < top+control &&
-        x >= width-f->pad-control && x < width-f->pad) return folder_visible_files(f);
+        x >= width-PICTURE_BUTTON_EDGE-control && x < width-PICTURE_BUTTON_EDGE)
+        return folder_visible_files(f);
     top = f->body_height-f->footer;
     if (folder_last_page(f) && y >= top && y < top+control) {
         if (f->page && x >= f->pad && x < f->pad+control) return FOLDER_PREV;

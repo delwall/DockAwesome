@@ -6431,3 +6431,7 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
       tone as before; the grid holds only pictures. Icon view unchanged.
       amiga (no warnings), installed on Coffin; not yet seen on screen.
 - [ ] Coffin: `SYS:T/DockAwesome-locked-delete`, `-2`, `-3`, `-4` after reboot.
+- [x] The button crowded the box's corner and its ring was near white (owner's
+      shot): smaller, muted tone, 8 px to the top and right. amiga (no
+      warnings), installed on Coffin; not yet seen on screen.
+- [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-5`.
