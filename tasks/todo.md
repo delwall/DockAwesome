@@ -6506,3 +6506,9 @@ and the kept thumbnail. A failure is shown and the picture stays.
 - [x] Measured the owner's six opens and closes (512x440): every close 6
       frames, one field apart, no gaps. Opening is now the rough one: 4-5
       frames, the last two or three fields apart, up to 44 ms (scaling).
+- [x] Opening is now the closing slide reversed (the owner: try it). One
+      progress value drives both, so an interrupted opening closes from where
+      it is; the scaling composer and the dock's use of mix_half are gone.
+      host-test, amiga (no warnings). No review round. Installed with --profile.
+- [ ] Frame count and feel of the opening. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-17`.

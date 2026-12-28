@@ -44,7 +44,7 @@ typedef int (*DockUIReadIcon)(const void *context, const char *path, DockImage *
    cybergraphics alpha. */
 DockUI *dock_ui_create(struct Screen *screen, int window_shapes, int glass, int rgb_pens, int alpha_text);
 void dock_ui_set_converters(DockUI *ui, DockConvertRGB24 encode, DockConvertRGB565 decode,
-    DockConvertRGB565 encode565, DockMixHalf mix_half);
+    DockConvertRGB565 encode565);
 /* Returns the largest Size the dock can show for a draft (its edge and
    scale), 0 when not even the least fits. Settings never offer a larger
    Size. */
