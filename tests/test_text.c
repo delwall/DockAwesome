@@ -79,6 +79,24 @@ static void test_shell_quote(void)
     assert(guarded[8] == '#' && guarded[9] == '#');
 }
 
+static void test_dopus_doubleclick(void)
+{
+    char out[64], guarded[32];
+    assert(dock_dopus_doubleclick(out,sizeof(out),"RAM:a b.png"));
+    assert(!strcmp(out,"command doubleclick \"RAM:a b.png\""));
+    assert(!dock_dopus_doubleclick(out,sizeof(out),"") && !out[0]);
+    assert(!dock_dopus_doubleclick(out,sizeof(out),"RAM:a\"b") && !out[0]);
+    assert(!dock_dopus_doubleclick(out,sizeof(out),"RAM:a\nquit") && !out[0]);
+    /* The verb and quotes around "RAM:abcd" with the NUL are 31 bytes. */
+    memset(guarded,'#',sizeof(guarded));
+    assert(dock_dopus_doubleclick(guarded,31,"RAM:abcd") &&
+        !strcmp(guarded,"command doubleclick \"RAM:abcd\"") && guarded[31] == '#');
+    memset(guarded,'#',sizeof(guarded));
+    assert(!dock_dopus_doubleclick(guarded,30,"RAM:abcd") && !guarded[0] && guarded[30] == '#');
+    memset(guarded,'#',sizeof(guarded));
+    assert(!dock_dopus_doubleclick(guarded,0,"RAM:") && guarded[0] == '#');
+}
+
 /* Directory Opus 5 reads the path unquoted, spaces and quotes included. */
 static void test_dopus_lister_new(void)
 {
@@ -130,6 +148,7 @@ int main(void)
     test_title_alias();
     test_shell_quote();
     test_dopus_lister_new();
+    test_dopus_doubleclick();
     test_text_bytes();
     test_strnicmp();
     puts("text rules: title matching, aliases, Shell quotes, DOpus lister paths, text detection PASS");

@@ -983,3 +983,10 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
 - Thumbnails passed on AmigaOS 3.1.4.1, but a click opened nothing: no DefIcons, so no default tool.
 - Rule: a feature that hands a file to the OS is checked on each boot for who receives it.
 - A cause read off a file dump is a guess: ask the running system (a 20-line probe) before fixing.
+
+## Another desktop's default tool is not a Workbench program (2026-12-29)
+- AmiKit XE's plain project icon names DOpus5:C/dopus_dclick. Starting it
+  the way Workbench starts a tool took the machine down (8000 0008).
+- "Installed and running" says nothing about a click: on a desktop that
+  starts programs itself (launch_object), check what a document's tool is
+  and what it expects before calling the build tested there.

@@ -125,6 +125,22 @@ int dock_dopus_lister_new(char *out, size_t size, const char *path)
     return 1;
 }
 
+int dock_dopus_doubleclick(char *out, size_t size, const char *path)
+{
+    static const char verb[] = "command doubleclick \"";
+    size_t length = strlen(path), i;
+    if (!size) return 0;
+    out[0] = 0;
+    /* The closing quote and the NUL, which sizeof(verb) counts once. */
+    if (!length || sizeof(verb)+length+1 > size) return 0;
+    for (i = 0; i < length; ++i)
+        if ((unsigned char)path[i] < 32 || path[i] == '"') return 0;
+    memcpy(out,verb,sizeof(verb)-1);
+    memcpy(out+sizeof(verb)-1,path,length);
+    strcpy(out+sizeof(verb)-1+length,"\"");
+    return 1;
+}
+
 /* The start of a file reads as text: a picture, an archive or any other
    binary document must never reach Execute. */
 int dock_text_bytes(const unsigned char *bytes, size_t count)

@@ -6701,3 +6701,18 @@ six captures with the keys sent through input.device (Esc, whole screen,
 part, window mode on the dock and on a window), on both a dock from
 WBStartup and one started through Opus. Cause unknown; which step crashed is
 asked. 417100 is still installed.
+
+## Found: clicking a new picture crashed AmiKit XE (2026-12-29)
+
+The owner took a screenshot, clicked it in the stack and got 8000 0008. A new
+file's default icon names `DOpus5:C/dopus_dclick`, which the dock started
+itself as a Workbench program. The tool only sends `command doubleclick
+"<path>"` to Directory Opus (it works from a Shell). Likely cause, read off a
+disassembly and not proven: it takes the WBStartup message for a command
+line.
+
+- [x] The dock sends that command to DOPUS.1 itself (`dock_dopus_doubleclick`)
+- [x] host-test, host-sanitize, m68k build (417392), installed on AmiKit XE
+- [ ] The owner clicks a new screenshot on AmiKit XE
+- The capture-key crash above was probably this click too.
+- The other five systems have 417100; their path does not use this branch.

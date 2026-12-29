@@ -27,6 +27,11 @@ int dock_shell_quote(char *out, size_t size, const char *text);
    room in `size` bytes. */
 int dock_dopus_lister_new(char *out, size_t size, const char *path);
 
+/* The command DOpus_DClick sends for a double-click on `path`, so that
+   Directory Opus opens it by its file type. Returns 0 for an empty path, a
+   quote, a control code or no room in `size` bytes. */
+int dock_dopus_doubleclick(char *out, size_t size, const char *path);
+
 /* The bytes read as text: no control codes but tab, line ends, form feed
    and escape. An empty range is not text. */
 int dock_text_bytes(const unsigned char *bytes, size_t count);
