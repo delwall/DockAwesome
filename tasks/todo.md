@@ -6641,8 +6641,13 @@ smaller; no slower than today on the Vampire.
       resample did nothing above side 4096; a cut baseline file had no
       thumbnail; stray bytes before a marker refused it; a crafted file
       could keep the reader long; data after EOI was parsed.
-- [ ] After the reboot: the thumbnails are remade (DAT4); look for refused
-      pictures (536-byte entries) and at the box.
+- [x] After the reboot: all 117 thumbnails remade (DAT4), none refused.
+- [x] The boot clock was 17 h behind until the network set it. Pinned
+      drawers' thumbnails therefore never age out now, whatever their stamp.
+      ApolloOS: a 40-day-old stray entry removed, a pinned one stamped today.
+      The exemption itself (a wrong clock) is not exercised.
+- [x] The new build quit on Ctrl-C (checked once, idle).
+- [ ] The owner's look at the box.
 
 Not taken (kept as the file's icon): CMYK, arithmetic, 12-bit, lossless.
 

@@ -477,9 +477,21 @@ static int entry_unused(const char *name)
     return unused;
 }
 
+/* Whether the picture at path lies in one of the pinned drawers. */
+static int pinned(const char *path, const ThumbDrawer *drawers)
+{
+    size_t length = (size_t)((char *)PathPart((STRPTR)path)-path);
+    int i;
+    for (i = 0; i < THUMB_DRAWERS; ++i)
+        if (strlen(drawers[i].path) == length && !strncmp(drawers[i].path,path,length)) return 1;
+    return 0;
+}
+
 /* Delete kept thumbnails of another size or kind, those whose picture is
-   gone (one on an absent disk is left) and, when aged, those unused. */
-static void drop_stale(char *names, CacheHeader *header, int aged)
+   gone (one on an absent disk is left) and, when aged, those unused. A
+   pinned drawer's never age, whatever the clock said when they were
+   stamped. */
+static void drop_stale(char *names, CacheHeader *header, const ThumbDrawer *drawers, int aged)
 {
     int i, count, skip = 0;
     do {
@@ -504,7 +516,7 @@ static void drop_stale(char *names, CacheHeader *header, int aged)
                 stale = !lock && IoErr() == ERROR_OBJECT_NOT_FOUND;
                 if (lock) UnLock(lock);
             }
-            if (!stale && aged) stale = entry_unused(name);
+            if (!stale && aged && !pinned(header->path,drawers)) stale = entry_unused(name);
             if (stale && DeleteFile((STRPTR)name)) ++dropped;
         }
         skip += count-dropped;
@@ -552,9 +564,9 @@ static void thumbs_worker(void)
         /* Once a run, when every drawer has been through and has stamped
            what it holds, the unused ones go too. */
         if (!aged && looks && !waiting && !thumb_stop) {
-            drop_stale(names,header,1);
+            drop_stale(names,header,drawers,1);
             aged = 1;
-        } else if (changed && !thumb_stop) drop_stale(names,header,0);
+        } else if (changed && !thumb_stop) drop_stale(names,header,drawers,0);
         looks = 1;
         for (ticks = 0; ticks < THUMB_LOOK_TICKS && !thumb_stop; ticks += 10) Delay(10);
     }
