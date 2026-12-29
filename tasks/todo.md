@@ -6673,4 +6673,13 @@ default tool, so Workbench had nothing to start.
   A probe on the machine showed `default=1 tool=C:Mount`.
 - [x] MultiView when a picture only has the plain project icon's tool
 - [x] Built (417100), installed on 3.1.4.1, the owner clicked a picture: opens
-- [ ] Same build on ApolloOS, Coffin and 3.9; 3.2.3 and AmiKit still older
+- [x] Same build (417100) on 3.2.3, ApolloOS, Coffin and 3.9; AmiKit still older
+- Probe of a screenshot's tool: ApolloOS SYS:Utilities/Pictures, Coffin, 3.9
+  and 3.2.3 MultiView, 3.1.4.1 C:Mount (the plain icon, now replaced).
+
+## Seen once: stray dashes on the 3.2.3 backdrop (2026-12-29)
+
+Two thin rows of garbage across the top of Workbench after the dock was swapped
+in a session that had booted an older build (511268). They survived quitting the
+dock and repainting, the wallpaper file is clean, and they were gone after a
+reboot with the new build. Who wrote them is unknown.
