@@ -6720,5 +6720,6 @@ line.
 ## Release 1.2 (2026-12-29)
 
 - [x] Release notes, ReadMe, README with three new screenshots
-- [ ] make release, LhA on the Amiga, 1.2 run on the Amiga
+- [x] make release, LhA 2.15 on ApolloOS (253,427 bytes, SHA-256 78bd2e7d...608a78), all
+      five files match build/release; 1.2 runs from WBStartup there
 - [ ] Push, PR, merge, tag v1.2, GitHub release
