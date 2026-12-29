@@ -9,11 +9,19 @@ A macOS-style dock for the Vampire V4, with live transparency through SAGA PiP.
 - Running programs get a dot under their pin, or a temporary icon.
 - Every pinned drawer opens as a **Folder Stack** that browses it straight from the dock.
   A pinned disk opens its window, or, chosen in its menu, works as a stack too.
+- A stack can show its drawer as pictures, to open or delete them.
+- **LAmiga + LShift + 4** captures part of the screen or a window.
 - An analog clock can sit in the dock like any other pin, with or without a second hand, or as a green 24-hour terminal.
 
 ![A large magnified icon under the pointer](docs/images/dock-zoom.png)
 
 ![Folder Stack open over the dock](docs/images/folder-stack.png)
+
+![A screenshots drawer shown as pictures](docs/images/pictures-stack.png)
+
+![Deleting a picture asks first](docs/images/delete-picture.png)
+
+![Settings, with the screen capture keys](docs/images/settings.png)
 
 ## Requirements
 
@@ -67,7 +75,7 @@ Found a bug? Include the version from **About** and the output of
 ```sh
 make host-test host-sanitize   # tests on the host
 make                           # build/DockAwesome for the 68080
-make release RELEASE="1.1"
+make release RELEASE="1.2"
 ```
 
 The default toolchain is `~/GitRepos/ApolloCrossDev/Compilers/GCC-6.50-Dev`;

@@ -6716,3 +6716,9 @@ line.
 - [x] The owner clicked a new screenshot on AmiKit XE: it works
 - The capture-key crash above was probably this click too.
 - The other five systems have 417100; their path does not use this branch.
+
+## Release 1.2 (2026-12-29)
+
+- [x] Release notes, ReadMe, README with three new screenshots
+- [ ] make release, LhA on the Amiga, 1.2 run on the Amiga
+- [ ] Push, PR, merge, tag v1.2, GitHub release
