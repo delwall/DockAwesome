@@ -24,7 +24,9 @@ Use
   the dock. Right-click a stack to sort it (Name, Date Modified, Kind) or
   to make a click open the drawer as a window (Open Folder). A click on a
   pinned disk opens its window; right-click it and choose Show Stack to
-  make it a Folder Stack too.
+  make it a Folder Stack too. View > Pictures shows a stack as
+  thumbnails.
+  LAmiga + LShift + 4 captures part of the screen; Space picks a window.
   Settings can also put a clock in the dock: tick Clock, choose a Face and
   add Second hand if you want one. It moves like any other pin.
   Programs with a window on screen get a dot under their pin, or a
@@ -49,3 +51,6 @@ What is new is in RELEASE_NOTES.md. New releases:
 
 Report problems to ZyBeR on Discord. Include what you did, what you saw,
 the version from About and the output of DockAwesome --caps.
+
+The JPEG thumbnails use the transform of the Independent JPEG Group's
+jidctint: this software is based in part on their work.

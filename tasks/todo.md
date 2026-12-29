@@ -1,3 +1,59 @@
+# Screen capture as on macOS (asked 2026-12-27)
+
+Spec: LAmiga+LShift+4 starts it; drag a rectangle; Space switches to whole-window mode with the
+window under the pointer marked by a fade; PNG files in a drawer chosen in Settings.
+
+- [x] Hotkey, frozen screen, rectangle, Space for windows, PNG, Screenshots drawer in Settings:
+      built and tried on ApolloOS R9.5 with injected keys and mouse.
+- [x] Owner tries it with the real keyboard and mouse (ApolloOS).
+- [x] AmigaOS 3.2.3 (24-bit screen): capture, full screen with the dock, window pick, drawer
+      requester, with injected keys and mouse.
+- [x] AOS 3.1.4.1, 3.9, Coffin, AmiKit XE: hotkey and full-screen capture, dock included.
+
+Found on the way: the module needs its own cybergraphics base (the global one is only open in
+the picture worker: Software Failure). Text() into the capture window never returned on ApolloOS R9.5 (froze the machine;
+cause not traced): no text is drawn there. No size label (asked).
+Limits: the dock's screen only; a window is captured as it is seen, overlaps included; the
+dock does not animate while the capture is up; nothing flashes when a shot is taken (asked); PNG uses fixed Huffman codes.
+
+# Picture view for Folder Stacks (branch stack-pictures, test build, not pushed)
+
+Speed (2026-12-27, ApolloOS R9.5, 72 JPEG in Personal:Pictures, tile 112):
+- Decode was 27 of 35 s; reading the files 0.4 s. A 90 px tile: only 6% less decode, so 112 stays.
+- Progressive JPEG stops after its first (DC) scan: decode 27.2 -> 20.9 s, whole pass 35.0 -> 28.4 s.
+- Picture stacks are read ahead into the disk cache (worker at priority -25): 83 files about 60 s
+  after the dock started; the box then opens with its pages filled.
+- Own thumbnail decoder (src/jpeg_thumb.c): 70 of 72 JPEG, libjpeg 21.7 s -> 10.9 s, mean tile
+  difference 1.5/255. Room.jpg 6.1 -> 2.5 s. libjpeg keeps what it refuses.
+  68080: BFEXTU step-over loop (six instructions, two codes a lookup), unstuffing four bytes at a
+  time. No AMMX: the serial Huffman chain is the cost. Core here is 64-bit AMMX.
+- Read-ahead with the worker waking the dock: all 83 files 43 s after the first (50 before).
+- PNG, GIF, ILBM/PBM, BMP: src/picture_thumb.c (own inflate, Paeth in 68080 asm), datatypes for
+  what it refuses (interlaced PNG, compressed BMP). Against datatypes: IFF 530 -> 85 ms, RGBA
+  1920x1080 PNG 5.3 -> 3.0 s, other PNG about 1.7x. BMP had no datatype: now shown. All 83
+  files read ahead in 34 s. Kept in the binary (a datatype must deliver the whole picture).
+- A datatype never finished a 1920x1080 test GIF or BMP (most likely the GIF) in the bench at
+  priority -1 and the Amiga needed a reboot; the dock's worker runs at -25, under SDIO's -21.
+- Could go further: Paeth over a whole RGBA pixel with AMMX (pmax/pcmp are gone in the 128-bit
+  core).
+- Left: the dock's own startup work goes before the read-ahead; Home.jpg and GreenForest.jpg
+  (0.9 and 0.3 s) stay with libjpeg.
+
+Owner: "drop the filenames, enlarge pictures and decrease padding."
+
+- [x] View > Icons / Pictures per stack ("views" in the preferences)
+- [x] 112 px thumbnails, 4 px apart, 6 columns; name in the title on hover
+- [x] Decoding in its own process; libjpeg 9f at reduced scale; thumbnails
+      kept in SYS:Storage/DockAwesomeThumbs
+- [ ] Owner's verdict on ApolloOS
+- [ ] Before release: review, other five systems, cache size limit, a
+      datatypes decode that never ends, README / release notes, the menu's
+      View rows checked on screen
+
+Measured on ApolloOS (datatypes -> libjpeg): Minky.jpg 2.7 s -> 0.24 s,
+Room.jpg 69 s -> 6.6 s, progressive BlobAttack.jpg hung -> 0.48 s. PNG still
+goes through datatypes (6-10 s for 2 MB).
+
 # DockAwesome rename and cleanup
 
 - [x] Rename the application, build and package references, and set the dialog title to About.
@@ -6329,3 +6385,341 @@ loop from the instruction cache. It now stays beside the loop (`shine_at`).
       (`refresh_desktop_icons`).
 - [x] Build 652 installed; the test dock with all seven runs from RAM:.
 - [ ] The owner looks at sizes and digits on the monitor.
+
+## Very wide or tall pictures in a folder (branch stack-pictures, 2026-12-28)
+
+- [x] A dock window capture (626x52) showed only the icon in its middle: the
+      tile took the centre square. A side ratio over 2 is now shown whole on
+      the box's colour; `CACHE_MAGIC` is DAT2.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round.
+- [x] Installed on AmigaOS 3.2.3; the strip shows whole in Screenshots.
+- [ ] The dock was gone once after a swap (13:05). Likely my swap: it waited a
+      fixed 4 s, and a start while the old dock still runs ends quietly. Not
+      reproduced: exit took under 2 s in two later tries.
+
+## Frame round the hovered picture (branch stack-pictures, 2026-12-28)
+
+- [x] Owner chose between three mockups: B, a white frame (C, a lift, seemed
+      too modern; A was not asked for). The frame lies in the gap and 1 px
+      into the tile; `dock_ring`, tested in test_core.
+- [x] make host-test, host-sanitize, amiga (no warnings). No review round.
+- [x] Installed on 3.2.3: the frame follows the pointer and leaves with it.
+- [x] 3 px looked clumsy (owner): now a 1 px line with a dark gap inside.
+- [ ] Not tried: paging with a framed picture. The owner tries the feel.
+- [x] Installed on Coffin (15:29); the capture shortcut answers. Folder
+      pictures not looked at there.
+- [ ] Coffin: delete `SYS:T/DockAwesome-locked-delete` after a reboot.
+
+## The picture box off the screen's edge, smaller pictures (2026-12-28)
+
+- [x] The box touched the right edge on Coffin: at least 10 px to every edge
+      (`FOLDER_MARGIN`). Pictures 96 px instead of 112.
+- [x] host-test and amiga (no warnings); margin change not sanitized. No review
+      round. Installed on Coffin; the old locked file moved to
+      `SYS:T/DockAwesome-locked-delete-2`.
+- [ ] Not seen on screen: my clicks did not open the stack on Coffin.
+- [ ] Coffin: delete `SYS:T/DockAwesome-locked-delete#?` after a reboot.
+
+## Open Folder in the picture view, as macOS (2026-12-28)
+
+- [x] The owner's macOS screenshot: the arrow stays last in the grid, icon
+      sized, with its name. Here: a 52 px ring and "Open Folder" in its tile.
+- [x] amiga (no warnings). No review round. Installed on Coffin.
+- [ ] Not seen on screen (my clicks do not open the stack on Coffin).
+- [x] The large arrow did not work among pictures (owner): in a picture view
+      with files it is now a small button in the header, in the same faded
+      tone as before; the grid holds only pictures. Icon view unchanged.
+      amiga (no warnings), installed on Coffin; not yet seen on screen.
+- [ ] Coffin: `SYS:T/DockAwesome-locked-delete`, `-2`, `-3`, `-4` after reboot.
+- [x] The button crowded the box's corner and its ring was near white (owner's
+      shot): smaller, muted tone, 8 px to the top and right. amiga (no
+      warnings), installed on Coffin; not yet seen on screen.
+- [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-5`.
+
+## The picture view's title opens the drawer (2026-12-28)
+
+- [x] The header button still looked clumsy (owner). Gone: the title is the
+      drawer's name with a chevron, lights up under the pointer and opens the
+      drawer on a click. Icon view and an empty drawer keep the tile.
+- [x] host-test, amiga (no warnings). No review round. Installed on Coffin.
+- [ ] Not seen on screen: hover, click and the chevron.
+- [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-6`.
+
+## Deleting a picture from the stack (2026-12-28)
+
+Right-click a picture: Open / Delete..., then a question inside the box with
+the tile and name; Cancel is the default. A permanent delete (owner said go;
+Codex and Opus, asked apart, both chose it over a Trashcan), then the `.info`
+and the kept thumbnail. A failure is shown and the picture stays.
+
+- [x] Built; host-test, amiga (no warnings). No review round, not sanitized.
+- [x] Installed on Coffin with a test copy `Shot 9999 test.png`.
+- [ ] Not run at all on screen: my clicks do not open the stack on Coffin.
+- [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-7`.
+- [x] The owner: a right click closed the box. The input handler took every
+      right press while a popup was open; it now lets one inside a picture
+      view through. amiga (no warnings), installed on Coffin.
+- [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-8`.
+- [x] The menu works (owner's shot). It lacked icons and its texts did not
+      line up: a 14 px icon per row and a shared text column. Installed.
+- [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-9`.
+- [x] The first build of the icons failed to compile and the old binary was
+      copied back; fixed, rebuilt (518704 bytes) and installed.
+- [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-10`.
+- [x] The menu had 28 px after "Delete..." and 12 before its icon (owner's
+      shot): the same room on both sides now. Installed.
+- [ ] Coffin: also delete `SYS:T/DockAwesome-locked-delete-11`.
+- [x] Holding the right button in the picture view hid the dock: the passed
+      press was taken for a native menu's (`native_menu_held`). Now marked
+      `right_passed` while held. amiga (no warnings), installed.
+- [ ] The owner tries the held button. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-12`.
+
+## Closing the Folder Stack box (2026-12-28)
+
+- [x] Measured on Coffin, box 512x440: the shrink closed in 141 ms with 5
+      frames, the first 36 ms. The owner chose a slide into the dock: rows are
+      copied, nothing scaled. An interrupted opening still shrinks back.
+- [x] host-test, amiga (no warnings). No review round. Installed, running with
+      --profile for the owner's try.
+- [ ] Frame count and feel of the slide. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-13`.
+- [x] The slide measured 6-7 frames, worst 18 ms; the owner asked to try a
+      fade instead: the box mixes into the backdrop in eighths (halving mixes
+      only), where it is. Built (no warnings), installed with --profile.
+- [ ] Frame count and feel of the fade. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-14`.
+- [x] The owner chose the slide, narrowing from the sides too: the box loses up
+      to 5/8 of its width toward the tip as it goes. Built (no warnings),
+      installed with --profile.
+- [ ] Frame count and feel. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-15`; restart the dock without --profile.
+- [x] The narrowing slide still stuttered: resampling the width cost 15.6 ms a
+      frame, 3-4 frames two fields apart on the 512x440 box. The sides now
+      move in over the content (three copies a row, no resampling). Installed.
+- [ ] Frame count and feel. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-16`.
+- [x] Measured: 6 frames on both box sizes (was 3-4 on 512x440), compose
+      7.5 ms; one field apart, except a two-field gap early in two of five
+      closes of the large box. Dock restarted without --profile.
+- [ ] The owner's verdict on the feel.
+- [x] Measured the owner's six opens and closes (512x440): every close 6
+      frames, one field apart, no gaps. Opening is now the rough one: 4-5
+      frames, the last two or three fields apart, up to 44 ms (scaling).
+- [x] Opening is now the closing slide reversed (the owner: try it). One
+      progress value drives both, so an interrupted opening closes from where
+      it is; the scaling composer and the dock's use of mix_half are gone.
+      host-test, amiga (no warnings). No review round. Installed with --profile.
+- [ ] Frame count and feel of the opening. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-17`.
+- [x] Measured the sliding opening: 6 frames on 512x440, the last two fields
+      apart. The owner: still stutters, let closing take longer. Closing
+      130 -> 220 ms, and only half quadratic so the last steps are smaller.
+      Installed with --profile.
+- [ ] Frame count and feel. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-18`.
+- [x] At 220 ms closing ran 10 even frames, but the owner found it a little
+      slow. Now 180 ms. host-test, amiga (no warnings), installed.
+- [ ] The owner's verdict at 180 ms. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-19`.
+- [x] 180 ms was still a little sluggish: now 150 ms. host-test, amiga (no
+      warnings), installed.
+- [ ] The owner's verdict at 150 ms. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-20`.
+- [x] A close by clicking the desktop looked different. Log: it ran (8
+      frames) but present averaged 1.7 ms against 5.4 ms, so likely skipped
+      presents (layer locked). The motion now waits for them (at most three
+      durations) and the profile counts them. Installed with --profile.
+- [ ] Confirm with skipped= and the owner's eye. Coffin: also delete
+      `SYS:T/DockAwesome-locked-delete-21`.
+- [x] Confirmed: desktop clicks skipped 3-5 presents, icon clicks none; the
+      owner finds them about the same now. Fixed the profile's compose figure
+      (wrapped once motion_start moved): built, not yet installed.
+- [x] Delete from the stack: the test copy is gone and the original
+      `Shot 2026-12-28 15.51.14.png` remains (listed on Coffin); the owner
+      reports it gone.
+- [x] ApolloOS R9.5: the 517396-byte build installed in SYS:WBStartup (the
+      26-Dec build renamed to `SYS:T/DockAwesome-locked-delete`) and running.
+- [ ] The owner's look on ApolloOS (the box, open/close, pictures). Delete
+      that file after an ApolloOS reboot; Coffin's `SYS:T/DockAwesome-locked*`
+      when Coffin is up (its volume is not mounted here).
+
+## Thumbnails ahead for pictures added while running (2026-12-28)
+
+- [x] The owner's idea (make previews in the background) mostly existed: a
+      pictures stack is read ahead at start and on a view change, decoding at
+      priority -25. Missing: pictures added later. Every third poll the
+      drawer's date is compared; changed and settled arms the read-ahead
+      again. No field added to App or Item.
+- [x] ApolloOS: a picture copied into Screenshots with the dock running had
+      its thumbnail made without the box being opened; test files removed.
+      host-test, amiga (no warnings). No review round. Coffin not updated.
+- [ ] After an ApolloOS reboot delete `SYS:T/DockAwesome-locked-delete-2` too.
+
+## One process keeps the thumbnails of every pinned drawer (2026-12-28)
+
+- [x] The owner: the dock should go through all its drawers and make or
+      delete thumbnails, in a low priority process. `amiga_thumbs_set` starts
+      "DockAwesome thumbnails" (priority -26): a drawer whose date changed and
+      held still is scanned (pictures by their first bytes), then kept
+      thumbnails of another size or of a deleted picture are dropped. It
+      replaces the pictures read-ahead in the UI and the drawer watch.
+- [x] ApolloOS: 115 thumbnails made for the pinned drawers in about 35 s, the
+      old 112 px ones dropped; a copied picture got one, deleting it removed
+      it; the dock quit cleanly and restarted. host-test, amiga (no warnings).
+- [ ] No review round, host-sanitize not run, quitting mid-scan not tried,
+      Coffin not updated. After an ApolloOS reboot delete
+      `SYS:T/DockAwesome-locked-delete-3` too.
+
+## Screenshot keys in Settings (2026-12-28)
+
+- [x] The owner asked for the keys and Space in Settings: two lines above the
+      buttons ("Screenshot: LAmiga + LShift + 4", "then Space: window, Esc:
+      cancel"), dropped on a screen too low for them and the clock rows.
+      host-test, amiga (no warnings), installed on ApolloOS.
+- [ ] Look at the window. After an ApolloOS reboot delete
+      `SYS:T/DockAwesome-locked-delete-4` too.
+
+## Review of the branch (Opus, 2026-12-28): ten findings, all fixed
+
+- [x] ILBM chunk length near 2^32 looped for ever on 32 bits (quit hung too);
+      icon size over 96 wrote outside a picture tile; bright datatype pictures
+      wrapped; a half-read JPEG could reach the datatypes; a failed capture
+      save showed a requester that could freeze the dock; files locked during
+      a copy and transient read failures are tried again; a kept icon leaves
+      no ghost tile; `seen[]` bounded; semaphores set up by an own flag.
+      No path was found that deletes a wrong file.
+- [x] host-test, host-sanitize, amiga (no warnings); the reviewer's 32-bit
+      ILBM hang case returns. ApolloOS: dock runs, a copied picture got a
+      thumbnail and lost it when deleted.
+- [ ] Not exercised on the Amiga: the capture-failure notice, the kept-icon
+      re-read, icon size over 96. Coffin not updated. After an ApolloOS
+      reboot delete `SYS:T/DockAwesome-locked-delete-5` too.
+
+## Thumbnail scaling and PNG speed (2026-12-28)
+
+- [x] Scaling: area-weighted (`dock_picture_resample`, host tested), so uneven
+      ratios are even and small pictures enlarge smoothly; progressive JPEG
+      too coarse for 96 px goes to libjpeg; cache "DAT3". ApolloOS: 115
+      remade in 47 s (35 s before).
+- [x] PNG, measured on the Vampire (1280x720, us/decode): inflate 536 of 583
+      ms. Tried: literal runs and pattern copies (593 vs 583, dock PNG 1116
+      vs 1117); matches >= 4 in the writer (1089 vs 1116, file +2 %). Neither
+      kept. The dock's PNGs are 750k matches of 3.5 bytes on average.
+- [x] On a 1920x1080 screen the pictures box was nine rows, the screen's
+      height. Capped at five (30 a page, as at 1280x720). amiga (no
+      warnings), installed on ApolloOS; old locked builds deleted as far as
+      they were free.
+- [ ] The owner's look at the box on 1080p.
+
+## Old thumbnails age out (2026-12-28)
+
+- [x] AmigaDOS records no reading, so a kept thumbnail's date is stamped when
+      it is used or belongs to a pinned drawer. Once a run, after every
+      drawer has been through, those unstamped for 30 days are deleted; a
+      missing original is deleted as before. Pruning now goes past the first
+      1024 entries.
+- [x] ApolloOS, two entries dated 40 days back: the pinned one was stamped
+      today, the unused copy deleted. host-test, amiga (no warnings). No
+      review round. After a reboot delete `SYS:T/DockAwesome-locked-delete-7`
+      and `-8`.
+
+## Own JPEG decoder in full, libjpeg out (2026-12-29)
+
+Goal: `src/jpeg_thumb.c` takes every JPEG a thumbnail needs; binary ~110 KB
+smaller; no slower than today on the Vampire.
+
+- [x] Baseline on the Vampire: today's chain (own, else libjpeg) per case.
+- [x] Scales 4/8 and 8/8 (own integer IDCT), 4:1:1, RGB.
+- [x] Coefficient path: progressive (all scans) and non-interleaved.
+- [x] Host: compare with djpeg (full size: at most 2 levels off), progressive
+      == baseline at full size, fuzz.
+- [x] Remove libjpeg; build (520864 -> 416556 bytes).
+- [x] Final build measured on the Vampire and installed on ApolloOS
+      (416420 bytes). It starts at the next reboot.
+- [x] Opus review: no memory-safety fault (329000 mutated files). Fixed:
+      resample did nothing above side 4096; a cut baseline file had no
+      thumbnail; stray bytes before a marker refused it; a crafted file
+      could keep the reader long; data after EOI was parsed.
+- [x] After the reboot: all 117 thumbnails remade (DAT4), none refused.
+- [x] The boot clock was 17 h behind until the network set it. Pinned
+      drawers' thumbnails therefore never age out now, whatever their stamp.
+      ApolloOS: a 40-day-old stray entry removed, a pinned one stamped today.
+      The exemption itself (a wrong clock) is not exercised.
+- [x] The new build quit on Ctrl-C (checked once, idle).
+- [ ] The owner's look at the box.
+
+Not taken (kept as the file's icon): CMYK, arithmetic, 12-bit, lossless.
+
+Vampire, ms per picture, decode and resample, libjpeg chain -> final:
+1920x1080 185 -> 181, 320x200 59 -> 43, 640x480 75 -> 68, progressive
+640x480 290 -> 87, progressive 1280x720 834 -> 313, 300x300 4:4:4 75 -> 94
+(slower: decoded at 4/8 where libjpeg took 3/8).
+
+## Found: the dock hangs on quit when its status worker has died (2026-12-29)
+
+- [ ] ApolloOS, build 247771f: Ctrl-C was taken, the main task waited in
+      `program_poll_close` for the pending poll's reply, and no "DockAwesome
+      Workbench status" task existed. Seen after the screen mode had changed
+      from 1920x1080 to 1280x720. `src/amiga_status.c` is as on main. Not
+      reproduced; cause of the worker's death unknown.
+
+## Pictures did not open on AmigaOS 3.1.4.1 (2026-12-29)
+
+No DefIcons there: a PNG without `.info` gets `def_project.info`, which has no
+default tool, so Workbench had nothing to start.
+
+- First attempt failed: the guess "no default tool" was read off `strings`.
+  A probe on the machine showed `default=1 tool=C:Mount`.
+- [x] MultiView when a picture only has the plain project icon's tool
+- [x] Built (417100), installed on 3.1.4.1, the owner clicked a picture: opens
+- [x] Same build (417100) on 3.2.3, ApolloOS, Coffin and 3.9; AmiKit still older
+- Probe of a screenshot's tool: ApolloOS SYS:Utilities/Pictures, Coffin, 3.9
+  and 3.2.3 MultiView, 3.1.4.1 C:Mount (the plain icon, now replaced).
+
+## Seen once: stray dashes on the 3.2.3 backdrop (2026-12-29)
+
+Two thin rows of garbage across the top of Workbench after the dock was swapped
+in a session that had booted an older build (511268). They survived quitting the
+dock and repainting, the wallpaper file is clean, and they were gone after a
+reboot with the new build. Who wrote them is unknown.
+
+## AmiKit XE with build 417100 (2026-12-29)
+
+- [x] Installed, running, 63 thumbnails, Ctrl-C quits and it starts again
+- [x] No garbage on the screen after the swap
+- [x] Started through Directory Opus (`command wait Run`); WBRun says "not
+  enough memory" there, as the lesson from 2026-12-03 already says
+- A screenshot's tool is `DOpus5:C/dopus_dclick`, and pins go through
+  `launch_object` there. Not click-tested: the owner has to click one.
+
+## Open: crash 8000 0008 at the capture keys on AmiKit XE (2026-12-29)
+
+The owner's Amiga crashed (privilege violation) after the capture keys, with
+the dock just swapped in and started through Directory Opus. Not reproduced:
+six captures with the keys sent through input.device (Esc, whole screen,
+part, window mode on the dock and on a window), on both a dock from
+WBStartup and one started through Opus. Cause unknown; which step crashed is
+asked. 417100 is still installed.
+
+## Found: clicking a new picture crashed AmiKit XE (2026-12-29)
+
+The owner took a screenshot, clicked it in the stack and got 8000 0008. A new
+file's default icon names `DOpus5:C/dopus_dclick`, which the dock started
+itself as a Workbench program. The tool only sends `command doubleclick
+"<path>"` to Directory Opus (it works from a Shell). Likely cause, read off a
+disassembly and not proven: it takes the WBStartup message for a command
+line.
+
+- [x] The dock sends that command to DOPUS.1 itself (`dock_dopus_doubleclick`)
+- [x] host-test, host-sanitize, m68k build (417392), installed on AmiKit XE
+- [x] The owner clicked a new screenshot on AmiKit XE: it works
+- The capture-key crash above was probably this click too.
+- The other five systems have 417100; their path does not use this branch.
+
+## Release 1.2 (2026-12-29)
+
+- [x] Release notes, ReadMe, README with three new screenshots
+- [x] make release, LhA 2.15 on ApolloOS (253,427 bytes, SHA-256 78bd2e7d...608a78), all
+      five files match build/release; 1.2 runs from WBStartup there
+- [ ] Push, PR, merge, tag v1.2, GitHub release

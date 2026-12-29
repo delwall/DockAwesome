@@ -14,6 +14,7 @@ typedef struct {
     int size, scale_percent, edge;
     int clock, clock_seconds; /* the clock pin, and its second hand */
     int clock_face;           /* its dial, an index of dock_clock_faces */
+    char screenshots[256];    /* the drawer for screen captures */
 } DockUIPrefs;
 enum {
     DOCK_UI_NONE, DOCK_UI_SETTINGS, DOCK_UI_ABOUT, DOCK_UI_QUIT,
@@ -25,6 +26,8 @@ enum {
     /* A Folder Stack's menu: what its left click does; minus
        DOCK_UI_CLICK_STACK a DockClick. */
     DOCK_UI_CLICK_STACK, DOCK_UI_CLICK_FOLDER,
+    /* A Folder Stack's menu: its view; minus DOCK_UI_VIEW_ICONS a DockView. */
+    DOCK_UI_VIEW_ICONS, DOCK_UI_VIEW_PICTURES,
     DOCK_UI_NO_CLOCK /* Settings: no room for the clock just checked */
 };
 typedef struct {
@@ -41,7 +44,7 @@ typedef int (*DockUIReadIcon)(const void *context, const char *path, DockImage *
    cybergraphics alpha. */
 DockUI *dock_ui_create(struct Screen *screen, int window_shapes, int glass, int rgb_pens, int alpha_text);
 void dock_ui_set_converters(DockUI *ui, DockConvertRGB24 encode, DockConvertRGB565 decode,
-    DockConvertRGB565 encode565, DockMixHalf mix_half);
+    DockConvertRGB565 encode565);
 /* Returns the largest Size the dock can show for a draft (its edge and
    scale), 0 when not even the least fits. Settings never offer a larger
    Size. */
@@ -70,12 +73,14 @@ ULONG dock_ui_signal_mask(const DockUI *ui);
    DOCK_UI_CLOSE_ITEM (a disk whose window is open). */
 int dock_ui_open_popup(DockUI *ui, DockEdge edge, int anchor_x, int anchor_y,
     const struct Window *native_dock,
-    int item_action, int can_keep, int drawer, int sort, int click);
+    int item_action, int can_keep, int drawer, int sort, int click, int view);
 /* sort (a DockSort) orders the drawer and the drawers opened inside it. */
-int dock_ui_open_folder(DockUI *ui, DockEdge edge, int x, int y, const char *path, int sort,
+int dock_ui_open_folder(DockUI *ui, DockEdge edge, int x, int y, const char *path, int sort, int view,
     int icon_size, DockUIReadIcon read_icon, const void *context, int profile);
 void dock_ui_dismiss_popup(DockUI *ui);
 int dock_ui_popup_bounds(const DockUI *ui, DockRect *bounds);
+/* The bounds of an open picture view, which answers the right button. */
+int dock_ui_pictures_bounds(const DockUI *ui, DockRect *bounds);
 void dock_ui_popup_span(const DockUI *ui, int row, int *left, int *right);
 int dock_ui_folder_pending(const DockUI *ui);
 /* The Folder Stack view is open and not closing. */
@@ -104,7 +109,8 @@ int dock_ui_folder_loading(const DockUI *ui);
    page is read, the drawer cannot be read, or the cache has no free entry
    (the prefetch never evicts). */
 int dock_ui_prefetch_folder(DockUI *ui, int slot, DockEdge edge, int x, int y,
-    const char *path, int sort, int icon_size, DockUIReadIcon read_icon, const void *context);
+    const char *path, int sort, int view, int icon_size, DockUIReadIcon read_icon,
+    const void *context);
 /* The Folder Stack icon cache: live entries, entries, and the live entries
    of another path an open box overwrote. */
 void dock_ui_folder_cache_stats(const DockUI *ui, int *used, int *capacity, unsigned long *evicted);

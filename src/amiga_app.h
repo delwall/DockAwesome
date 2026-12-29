@@ -79,7 +79,9 @@ typedef struct {
        it has had (prefetch_stack_icons). */
     int prefetch, prefetch_turns;
     DockSort sort; /* a stack's order, saved with its path */
-    DockClick click; /* a stack's left click: its box or its drawer as a window */
+    short click; /* DockClick: a stack's left click, its box or a window */
+    short view;  /* DockView: its entries as icons, or thumbnails */
+    /* Two shorts keep Item, and so App, at its size. */
 } Item;
 typedef struct {
     struct Screen *screen;
@@ -142,6 +144,11 @@ typedef struct {
        shown: a press there closes the stack and the pair is consumed. */
     volatile int close_valid, close_held;
     volatile int close_left, close_top, close_right, close_bottom;
+    /* A picture view takes a right press inside it itself. */
+    volatile int pictures_open;
+    /* That press, while it is held: the dock's own, not a menu's. */
+    volatile int right_passed;
+    volatile int pictures_left, pictures_top, pictures_right, pictures_bottom;
     /* The armed drop receiver over the plate in screen coordinates,
        half-open (empty when not armed): a left press there between icons
        is consumed with its release, or it activated the receiver and the
@@ -401,7 +408,7 @@ typedef struct App {
 
     char config[CONFIG_CAP], shell_launcher_path[PATH_CAP];
     DockPrefs prefs;
-    char pip_dump[CONFIG_CAP-2*sizeof(int)]; /* gave its last bytes to prefs.clock_seconds and clock_face */
+    char pip_dump[CONFIG_CAP-2*sizeof(int)-DOCK_MAX_ITEMS-DOCK_SHOT_CAP]; /* gave its last bytes to prefs.views, clock_seconds, clock_face and screenshots */
     unsigned long folder_dumped;       /* --pip-dump: the box page last written */
     struct Screen *screen;
     struct Window *window;
@@ -601,7 +608,8 @@ static inline const DockPlacement *row_placement(const App *app)
 
 static inline int native_menu_held(const App *app)
 {
-    return (PeekQualifier() & IEQUALIFIER_RBUTTON) && !app->input_context.right_held;
+    return (PeekQualifier() & IEQUALIFIER_RBUTTON) && !app->input_context.right_held &&
+        !app->input_context.right_passed;
 }
 
 /* A native menu is up: its button is held, or (AmigaOS 3.x) the active

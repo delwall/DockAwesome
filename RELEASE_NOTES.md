@@ -1,5 +1,24 @@
 # Release notes
 
+## 1.2
+
+Changes since 1.1. Checked on ApolloOS, Coffin, AmigaOS 3.1.4.1,
+AmigaOS 3.2.3, AmigaOS 3.9 and AmiKit XE.
+
+**Screen capture**
+- **LAmiga + LShift + 4**, then drag out an area, or press **Space** and
+  click a window. **Esc** cancels.
+- Saved as PNG in `SYS:Screenshots`, or the drawer you choose with
+  **Settings** > **Screenshots...**.
+
+**Pictures in Folder Stacks**
+- Right-click a stack > **View** > **Pictures** to see thumbnails.
+- Click a picture to open it, right-click it to delete it, click the title
+  to open the drawer.
+
+**Folder Stacks**
+- The box now slides out of the dock, and back again.
+
 ## 1.1
 
 Changes since 1.0. Checked on ApolloOS, Coffin, AmigaOS 3.1.4.1,

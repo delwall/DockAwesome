@@ -51,6 +51,11 @@ struct RastPort *amiga_display_begin_frame(AmigaDisplay *display, const DockImag
 int amiga_display_capture_frame(AmigaDisplay *display, DockImage *image);
 void amiga_display_end_frame(AmigaDisplay *display, struct Window *window);
 /* Partial uploads are available on RTG. Indexed screens use a full repaint. */
+/* Write part of an RGBA image to (to_x,to_y) in port, converted as a
+   present converts it (WritePixelArray's own RGBA shifts the channels on
+   the SAGA screen). The part must fit the display's size. */
+int amiga_display_write_part(AmigaDisplay *display, struct RastPort *port,
+    const DockImage *image, int x, int y, int width, int height, int to_x, int to_y);
 int amiga_display_present_tile(AmigaDisplay *display, struct Window *window,
     const DockImage *image, int x, int y, int width, int height);
 /* Stage measurements use a caller-owned monotonic clock (stage ticks stay

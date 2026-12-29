@@ -19,6 +19,10 @@ AmigaPip *amiga_pip_open_unit(struct Screen *screen, int unit, int x, int y, int
 int amiga_pip_move(AmigaPip *pip, int x, int y);
 void amiga_pip_close(AmigaPip *pip);
 void amiga_pip_suspend(AmigaPip *pip);
+/* Show the front buffer again, where it was, without drawing a frame, on
+   whatever screen is front: the caller knows it shows the dock's screen.
+   0 when there is nothing to show: present one instead. */
+int amiga_pip_resume(AmigaPip *pip);
 /* Apply offsets from -128 to 128 pixels. Check alignment on the display. */
 int amiga_pip_set_alignment(AmigaPip *pip, int x_offset, int y_offset);
 /* Enable the 0xF81F key on the next frame. Escape opaque magenta first. */

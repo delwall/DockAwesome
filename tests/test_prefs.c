@@ -312,6 +312,23 @@ static void test_clicks(void)
    Show Stack: "clicks" lists it only as "stack", a drawer only as
    "folder"; each path reads its own default, and a key never moves to
    another pin. */
+static void test_views(void)
+{
+    DockPrefs before, after;
+    char json[2048];
+    dock_prefs_defaults(&before);
+    before.count = 2;
+    strcpy(before.paths[0],"Work:A");
+    strcpy(before.paths[1],"Work:Pics");
+    written_json(&before,json,sizeof(json));
+    assert(!strstr(json,"views"));
+    before.views[1] = DOCK_VIEW_PICTURES;
+    written_json(&before,json,sizeof(json));
+    assert(strstr(json,"\"views\": {\n    \"Work:Pics\": \"pictures\""));
+    assert(read_text(json,&after));
+    assert(after.views[0] == DOCK_VIEW_ICONS && after.views[1] == DOCK_VIEW_PICTURES);
+}
+
 static void test_disk_clicks(void)
 {
     DockPrefs before, after;
@@ -622,6 +639,7 @@ int main(void)
     test_folder_migration();
     test_sorts();
     test_clicks();
+    test_views();
     test_disk_clicks();
     test_clock();
     puts("JSON preferences: ordered paths, escapes, bounds, unknown keys and transactional read PASS");

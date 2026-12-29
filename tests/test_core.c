@@ -2084,8 +2084,31 @@ static void test_overlay_onto_capture(void)
     }
 }
 
+/* The frame round a hovered picture: edges full, middle and the very corner
+   untouched, the corner arc antialiased, clipped at the image. */
+static void test_ring(void)
+{
+    static unsigned char pixels[24*24*4];
+    DockImage image = {24,24,pixels};
+    int x, y, soft = 0;
+    memset(pixels,0,sizeof(pixels));
+    dock_ring(&image,2,2,20,20,8,3,0xf5f5faUL);
+    for (y = 0; y < 24; ++y) for (x = 0; x < 24; ++x) {
+        const unsigned char *p = pixels+(y*24+x)*4;
+        assert(!memcmp(p,pixels+(y*24+23-x)*4,4) && !memcmp(p,pixels+((23-y)*24+x)*4,4));
+        if (x < 2 || y < 2) assert(!p[3]);
+        soft += p[3] && p[3] < 255;
+    }
+    assert(soft && !pixels[(2*24+2)*4+3] && !pixels[(12*24+12)*4+3]);
+    for (x = 2; x < 5; ++x) assert(pixels[(12*24+x)*4] == 0xf5 && pixels[(12*24+x)*4+2] == 0xfa);
+    assert(!pixels[(12*24+5)*4+3]);
+    dock_ring(&image,-10,-10,20,20,8,3,0xffffffUL);
+    assert(pixels[(1*24+8)*4] == 255);
+}
+
 int main(void)
 {
+    test_ring();
     DockSettings defaults = dock_settings_default();
     test_normalize(); test_clamp_helpers(); test_image_opaque_at(); test_reference_wave_and_hover(); test_zoom_gap_compaction(); test_inter_icon_anchor_continuity(); test_alpha_fringe(); test_distant_icon_motion(); test_animation_no_overlap(); test_layout(); test_blend();
     test_mix(); test_pressed_artwork(); test_side_panel_coverage(); test_reorder(); test_renderer();

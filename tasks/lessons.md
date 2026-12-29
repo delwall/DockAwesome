@@ -966,3 +966,27 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
 - Rule: when a throwaway build multiplies something single, check every static
   it shares, and log a full cycle (here a minute with second hands) on the
   Amiga before the owner sees it.
+
+## Swapping the dock: wait until the old one is gone (2026-12-28)
+- A swap quit the dock, waited 4 s and started the new one; I did not check
+  that it came up, and the owner found no dock. A second start while the old
+  one still runs ends without a word.
+- Rule: poll `RAM:quit -q` until `task=0` before WBRun, then check `task=1`
+  afterwards and, when the change is visible, look at it on the screen.
+
+## Never install after a build whose result was not read (2026-12-28)
+- A build piped to grep failed, and the upload, install and commit ran anyway.
+- Rule: run the build alone, print `rc=`, and copy to the Amiga only after
+  `rc=0` and a new size or time on the binary.
+
+## Test what a click does on every OS, not only what is drawn (2026-12-29)
+- Thumbnails passed on AmigaOS 3.1.4.1, but a click opened nothing: no DefIcons, so no default tool.
+- Rule: a feature that hands a file to the OS is checked on each boot for who receives it.
+- A cause read off a file dump is a guess: ask the running system (a 20-line probe) before fixing.
+
+## Another desktop's default tool is not a Workbench program (2026-12-29)
+- AmiKit XE's plain project icon names DOpus5:C/dopus_dclick. Starting it
+  the way Workbench starts a tool took the machine down (8000 0008).
+- "Installed and running" says nothing about a click: on a desktop that
+  starts programs itself (launch_object), check what a document's tool is
+  and what it expects before calling the build tested there.

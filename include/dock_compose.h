@@ -65,4 +65,8 @@ void dock_render_oriented_clip(DockImage *canvas, const DockImage *backdrop,
                  unsigned char *coverage, int pressed_item, int edge, const DockRect *panel_include,
                  DockGlass *glass, const DockOverlay *overlays, int overlay_count,
                  const DockRect *clip);
+/* A rounded outline thickness px wide along the inside of the rectangle,
+   antialiased, in an opaque colour 0xRRGGBB. Clipped to the image. */
+void dock_ring(DockImage *image, int x, int y, int width, int height,
+    int radius, int thickness, unsigned long rgb);
 #endif

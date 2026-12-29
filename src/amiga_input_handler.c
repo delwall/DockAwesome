@@ -8,6 +8,10 @@
 
 /* NewMouse drivers send the wheel as raw keys, some also in this class. */
 #define DOCK_IECLASS_NEWMOUSE 0x16
+#define RAWKEY_4 0x04
+
+/* LAmiga+LShift+4 presses so far. Outside App, whose layout is fixed. */
+volatile ULONG dock_capture_presses;
 
 static int wheel_event(const struct InputEvent *e)
 {
@@ -139,10 +143,18 @@ struct InputEvent *dock_input_observe(struct InputEvent *events, void *context)
             e->ie_EventAddress = NULL;
             continue;
         }
+        if (e->ie_Class == IECLASS_RAWKEY && e->ie_Code == RAWKEY_4 &&
+            (e->ie_Qualifier & (IEQUALIFIER_LCOMMAND|IEQUALIFIER_LSHIFT)) == (IEQUALIFIER_LCOMMAND|IEQUALIFIER_LSHIFT)) {
+            if (!(e->ie_Qualifier & IEQUALIFIER_REPEAT)) { ++dock_capture_presses; Signal(c->task,c->signal); }
+            e->ie_Class = IECLASS_NULL;
+            continue;
+        }
         InputSnapshot *s = c->active;
         int external_was_held = c->external_held;
         int right_press = e->ie_Class == IECLASS_RAWMOUSE && e->ie_Code == MENUDOWN;
         if (c->right_held && IntuitionBase->FirstScreen != c->menu_screen) c->menu_cancelled = 1;
+        if (right_press || (e->ie_Class == IECLASS_RAWMOUSE && e->ie_Code == MENUUP))
+            c->right_passed = 0;
         if (c->external_held) {
             int x = c->external_screen->MouseX, y = c->external_screen->MouseY;
             if (x-c->external_x > DOCK_DRAG_THRESHOLD || c->external_x-x > DOCK_DRAG_THRESHOLD ||
@@ -200,7 +212,14 @@ struct InputEvent *dock_input_observe(struct InputEvent *events, void *context)
                 c->close_held = c->popup_dismiss = 1;
                 e->ie_Class = IECLASS_NULL; continue;
             }
-            if (e->ie_Code == MENUDOWN && c->popup_open &&
+            if (e->ie_Code == MENUDOWN && c->popup_open && c->pictures_open &&
+                c->dock_screen && IntuitionBase->FirstScreen == c->dock_screen &&
+                c->dock_screen->MouseX >= c->pictures_left &&
+                c->dock_screen->MouseX < c->pictures_right &&
+                c->dock_screen->MouseY >= c->pictures_top &&
+                c->dock_screen->MouseY < c->pictures_bottom)
+                c->right_passed = 1; /* on to the picture view */
+            else if (e->ie_Code == MENUDOWN && c->popup_open &&
                 c->dock_screen && IntuitionBase->FirstScreen == c->dock_screen) {
                 /* The popup owns this pair even after dismissal closes its window. */
                 c->menu_screen = c->dock_screen;

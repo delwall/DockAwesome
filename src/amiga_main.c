@@ -2,6 +2,8 @@
    preferences, profiling and the event loop. The input handler, Workbench
    status, Workbench client and the surface backends are separate modules
    (amiga_app.h). */
+#include "amiga_capture.h"
+#include "amiga_picture.h"
 #include "amiga_app.h"
 #include "amiga_folder.h"
 
@@ -22,7 +24,7 @@ struct Device *InputBase, *TimerBase;
 void __chkabort(void) {}
 
 /* Paired with -Wl,-u,___stkinit: libnix swaps small CLI/Workbench stacks before main. */
-long __stack = 32768;
+long __stack = 65536; /* datatypes decode pictures on this stack */
 
 static void sync_input_ui(App *app);
 
@@ -544,6 +546,7 @@ static __attribute__((noinline)) int save_config(App *app)
         if (!app->items[i].temporary) {
             prefs->sorts[prefs->count] = app->items[i].sort;
             prefs->clicks[prefs->count] = app->items[i].click;
+            prefs->views[prefs->count] = app->items[i].view;
             strcpy(prefs->paths[prefs->count++],app->items[i].path);
         }
     snprintf(temp, sizeof(temp), "%s.new", app->config);
@@ -1160,6 +1163,56 @@ void ui_blocking(void *context, int blocking)
     amiga_pip_suspend(app->pip); app->pip_visible = 0; input_publish(app);
 }
 
+static const char *shot_drawer(const App *app);
+
+static void hide_for_capture(void *context) { ui_blocking(context,1); }
+static void show_after_capture(void *context)
+{
+    App *app = context;
+    app->pip_visible = amiga_pip_resume(app->pip);
+}
+
+/* LAmiga+LShift+4: a screen capture, on the dock's screen. */
+static void take_capture(App *app)
+{
+    extern volatile ULONG dock_capture_presses;
+    static ULONG seen;
+    const InputSnapshot *s;
+    AmigaCaptureDock dock = {0};
+    const char *error = NULL;
+    int status, i;
+    if (dock_capture_presses == seen) return;
+    seen = dock_capture_presses;
+    if (IntuitionBase->FirstScreen != app->screen || app->resetting) return;
+    interaction_cancel(app);
+    s = app->input_context.active;
+    if (app->pip && app->pip_visible && s) {
+        dock.pixels = amiga_pip_front_buffer(app->pip);
+        dock.stride = amiga_pip_stride(app->pip);
+        dock.left = app->left; dock.top = app->top;
+        dock.width = app->width; dock.height = app->height;
+        dock.panel = (DockRect){s->left+s->panel.left,s->top+s->panel.top,
+            s->left+s->panel.right,s->top+s->panel.bottom};
+        for (i = 0; i < s->count; ++i) {
+            const DockImage *im = s->image[i];
+            int x = s->left+s->placement[i].x, y = s->top+s->placement[i].y;
+            if (x < dock.panel.left) dock.panel.left = x;
+            if (y < dock.panel.top) dock.panel.top = y;
+            if (x+im->width > dock.panel.right) dock.panel.right = x+im->width;
+            if (y+im->height > dock.panel.bottom) dock.panel.bottom = y+im->height;
+        }
+        dock.hide = hide_for_capture;
+        dock.show = show_after_capture;
+        dock.context = app;
+    }
+    /* No press or menu of the dock's own while the capture has the screen. */
+    input_attach_screen(app,NULL);
+    status = amiga_capture_run(app->screen,&dock,app->window,shot_drawer(app),&error);
+    input_attach_screen(app,app->screen);
+    seen = dock_capture_presses;
+    if (status < 0) message(error);
+}
+
 /* One cache level per pixel from Size to the zoom size, within limits. */
 static int zoom_levels(int base_size, int max_size)
 {
@@ -1217,10 +1270,16 @@ int ui_fit(void *context, const DockUIPrefs *draft)
 }
 
 /* The saved preferences as Settings shows them. */
+static const char *shot_drawer(const App *app)
+{
+    return app->prefs.screenshots[0] ? app->prefs.screenshots : DOCK_SHOT_DRAWER;
+}
+
 DockUIPrefs current_ui_prefs(const App *app)
 {
     DockUIPrefs prefs = {app->settings.base_size,displayed_scale(app),app->edge,
-        clock_index(app) >= 0,clock_seconds(),clock_face()};
+        clock_index(app) >= 0,clock_seconds(),clock_face(),""};
+    strcpy(prefs.screenshots,shot_drawer(app));
     return prefs;
 }
 
@@ -1946,6 +2005,18 @@ static void record_launch(App *app, uint32_t pin_id)
     app->launches[app->launch_count++].at = profile_clock();
 }
 
+/* Whether tool is the one of the plain project icon. Without DefIcons
+   (AmigaOS 3.1.4) a picture gets that icon, and its tool is for anything
+   (C:Mount there), not for pictures. */
+static int generic_tool(const char *tool)
+{
+    struct DiskObject *plain = GetDefDiskObject(WBPROJECT);
+    int same = plain && plain->do_DefaultTool &&
+        !Stricmp((STRPTR)plain->do_DefaultTool,(STRPTR)tool);
+    if (plain) FreeDiskObject(plain);
+    return same;
+}
+
 /* Opens a pin through Workbench, or starts it the way Workbench would when
    another desktop (Directory Opus on AmiKit) runs instead. A failure names
    the path and the reason dos reports. */
@@ -1967,22 +2038,31 @@ static int launch_pin(App *app, const char *path, int pinned)
         icon = NULL;
     } else if (!(icon = GetIconTagList((STRPTR)path,get))) {
         if (!(opened = OpenWorkbenchObjectA((STRPTR)path,NULL))) error = IoErr();
-    } else if (default_icon && icon->do_Type == WBPROJECT &&
-        icon->do_DefaultTool && icon->do_DefaultTool[0]) {
-        /* A document with a DefIcons image has no .info on disk. Pass its
-           actual default tool the parent lock and name as a Workbench arg. */
-        BPTR file = Lock((STRPTR)path,ACCESS_READ);
-        BPTR parent = file ? ParentDir(file) : 0;
-        struct TagItem args[] = {
-            { WBOPENA_ArgLock, parent },
-            { WBOPENA_ArgName, (ULONG)FilePart((STRPTR)path) },
-            { TAG_DONE, 0 }
-        };
-        opened = parent && OpenWorkbenchObjectA(icon->do_DefaultTool,args);
-        if (!opened) error = IoErr();
-        if (parent) UnLock(parent);
-        if (file) UnLock(file);
-    } else if (!(opened = OpenWorkbenchObjectA((STRPTR)path,NULL))) error = IoErr();
+    } else {
+        const char *tool = NULL;
+        if (icon->do_Type == WBPROJECT) {
+            const char *own = icon->do_DefaultTool && icon->do_DefaultTool[0] ?
+                (const char *)icon->do_DefaultTool : NULL;
+            /* A document with a default image has no .info on disk. */
+            if (default_icon) tool = own;
+            if ((!own || (default_icon && generic_tool(own))) && amiga_picture_file(path))
+                tool = "SYS:Utilities/MultiView";
+        }
+        if (tool) {
+            /* Pass the tool the parent lock and name as a Workbench arg. */
+            BPTR file = Lock((STRPTR)path,ACCESS_READ);
+            BPTR parent = file ? ParentDir(file) : 0;
+            struct TagItem args[] = {
+                { WBOPENA_ArgLock, parent },
+                { WBOPENA_ArgName, (ULONG)FilePart((STRPTR)path) },
+                { TAG_DONE, 0 }
+            };
+            opened = parent && OpenWorkbenchObjectA((STRPTR)tool,args);
+            if (!opened) error = IoErr();
+            if (parent) UnLock(parent);
+            if (file) UnLock(file);
+        } else if (!(opened = OpenWorkbenchObjectA((STRPTR)path,NULL))) error = IoErr();
+    }
     if (icon) FreeDiskObject(icon);
     if (!opened) {
         char text[PATH_CAP+128], why[96];
@@ -2014,6 +2094,15 @@ static void arm_prefetch(App *app)
     }
 }
 
+/* The thumbnail process looks through every pinned drawer. */
+static void watch_drawers(App *app)
+{
+    const char *paths[DOCK_MAX_ITEMS];
+    int i;
+    for (i = 0; i < app->count; ++i) paths[i] = app->items[i].path;
+    amiga_thumbs_set(paths,app->count);
+}
+
 /* One idle read-ahead step, round robin over the stacks still pending
    (fewest turns first; ties to the stack nearest the pointer along the
    dock). 1 while any stack is pending. */
@@ -2028,6 +2117,8 @@ static int prefetch_stack_icons(App *app)
     for (i = 0; i < app->count; ++i) {
         const Item *item = &app->items[i];
         int centre, distance;
+        /* Pictures are the thumbnail process's (watch_drawers). */
+        if (item->view == DOCK_VIEW_PICTURES) app->items[i].prefetch = 0;
         if (!stack_box(item) || !item->prefetch) continue;
         centre = (app->edge == DOCK_EDGE_BOTTOM ? rest[i].x : rest[i].y)+rest[i].size/2;
         distance = abs(centre-pointer);
@@ -2036,13 +2127,14 @@ static int prefetch_stack_icons(App *app)
             best = i; best_distance = distance;
         }
     }
-    if (best < 0) return 0;
-    stack_anchor(app,best,&x,&y);
-    ++app->items[best].prefetch_turns;
-    ++app->stats.prefetch_reads;
-    if (!dock_ui_prefetch_folder(app->ui,best,app->edge,x,y,app->items[best].path,
-            app->items[best].sort,app->settings.base_size,read_folder_icon,app))
-        app->items[best].prefetch = 0;
+    if (best >= 0) {
+        stack_anchor(app,best,&x,&y);
+        ++app->items[best].prefetch_turns;
+        ++app->stats.prefetch_reads;
+        if (!dock_ui_prefetch_folder(app->ui,best,app->edge,x,y,app->items[best].path,
+                app->items[best].sort,app->items[best].view,app->settings.base_size,read_folder_icon,app))
+            app->items[best].prefetch = 0;
+    }
     for (i = 0; i < app->count; ++i) pending += stack_box(&app->items[i]) && app->items[i].prefetch;
     return pending > 0;
 }
@@ -2055,6 +2147,7 @@ static void open_stack_view(App *app, int index)
     reset_hover_label(app);
     interaction_cancel(app);
     if (dock_ui_open_folder(app->ui,app->edge,x,y,app->items[index].path,app->items[index].sort,
+            app->items[index].view,
             app->settings.base_size,read_folder_icon,app,app->profile)) {
         app->open_stack_pin = app->items[index].pin_id;
         if (app->timer_failed) dock_ui_finish_folder_motion(app->ui);
@@ -2415,8 +2508,14 @@ static int update_drag_preview(App *app)
 
 static void sync_input_ui(App *app)
 {
-    DockRect bounds;
+    DockRect bounds, pictures = {0,0,0,0};
+    int open = dock_ui_pictures_bounds(app->ui,&pictures);
     Disable();
+    app->input_context.pictures_open = open;
+    app->input_context.pictures_left = pictures.left;
+    app->input_context.pictures_top = pictures.top;
+    app->input_context.pictures_right = pictures.right;
+    app->input_context.pictures_bottom = pictures.bottom;
     app->input_context.popup_open = dock_ui_popup_bounds(app->ui,&bounds);
     app->input_context.ui_busy = dock_ui_holds_dock(app->ui);
     if (app->input_context.ui_busy) app->input_context.active = NULL;
@@ -2478,7 +2577,7 @@ static void dump_menu(App *app)
 static void open_menu(App *app, int x, int y, uint32_t pin_id, int pending)
 {
     int opened, can_keep = 0, stack = 0, action = DOCK_UI_NONE, sort = DOCK_SORT_NAME;
-    int click = DOCK_CLICK_STACK;
+    int click = DOCK_CLICK_STACK, view = DOCK_VIEW_ICONS;
     app->stack_next_pin = 0;
     if (pin_id) {
         int index = pin_index(app,pin_id);
@@ -2488,6 +2587,7 @@ static void open_menu(App *app, int x, int y, uint32_t pin_id, int pending)
         stack = stack_menu(item);
         sort = item->sort;
         click = item->click;
+        view = item->view;
         /* Only an app with a program file can become a pin. */
         can_keep = item->temporary && strchr(item->path,':') != NULL;
         if (item->kind == PIN_SHELL) {
@@ -2525,7 +2625,7 @@ static void open_menu(App *app, int x, int y, uint32_t pin_id, int pending)
         draw(app);
     }
     opened = dock_ui_open_popup(app->ui,app->edge,x,y,NULL,
-        action,can_keep,stack,sort,click);
+        action,can_keep,stack,sort,click,view);
     sync_input_ui(app);
     if (opened) {
         if (app->pip_dump[0]) dump_menu(app);
@@ -2577,7 +2677,7 @@ static void click_menu_item(App *app, DockClick click)
     int index = pin_index(app,app->menu_pin_id);
     Item *item;
     DockClick previous;
-    if (index < 0 || !stack_menu(&app->items[index]) || app->items[index].click == click) return;
+    if (index < 0 || !stack_menu(&app->items[index]) || app->items[index].click == (short)click) return;
     item = &app->items[index];
     previous = item->click;
     item->click = click;
@@ -2586,6 +2686,22 @@ static void click_menu_item(App *app, DockClick click)
         if (item->stack) stack_button_build(app);
         status_changed(app);
     }
+}
+
+/* The menu's View choice for its stack, saved at once. */
+static void view_menu_item(App *app, DockView view)
+{
+    int index = pin_index(app,app->menu_pin_id);
+    Item *item;
+    DockView previous;
+    if (index < 0 || !stack_menu(&app->items[index]) || app->items[index].view == (short)view) return;
+    item = &app->items[index];
+    previous = item->view;
+    item->view = view;
+    if (!item->temporary && !save_config(app)) { item->view = previous; return; }
+    item->prefetch = 1;
+    item->prefetch_turns = 0;
+    app->prefetch_pending = 1;
 }
 
 static void keep_menu_item(App *app)
@@ -2786,7 +2902,7 @@ static __attribute__((noinline)) void event_loop(App *app)
             (app->launch_port ? (1UL<<app->launch_port->mp_SigBit) : 0) |
             (app->status_notify ? (1UL<<app->status_notify_bit) : 0) |
             app->input_context.signal | dock_ui_signal_mask(app->ui) | reset_watch_mask(app) |
-            SIGBREAKF_CTRL_C);
+            AMIGA_PICTURE_SIGNAL | SIGBREAKF_CTRL_C);
         struct IntuiMessage *msg;
         DockUIAction action;
         int redraw = app->gesture_redraw, recreate = 0, save = 0, due;
@@ -2828,6 +2944,11 @@ static __attribute__((noinline)) void event_loop(App *app)
             continue;
         }
         signals |= deferred; deferred = 0;
+        {
+            extern volatile ULONG dock_capture_presses;
+            static ULONG taken;
+            if (dock_capture_presses != taken) { take_capture(app); taken = dock_capture_presses; redraw = 1; }
+        }
         if (amiga_drag_preview_settle(app->drag_preview)) redraw = 1;
         if (launch_reap(app)) { redraw = 1; status_changed(app); }
         if ((signals & workbench) && (workbench_notify_poll(app) || app->workbench_closed)) {
@@ -2866,6 +2987,8 @@ static __attribute__((noinline)) void event_loop(App *app)
                 sort_menu_item(app,(DockSort)(action.type-DOCK_UI_SORT_NAME));
             else if (action.type == DOCK_UI_CLICK_STACK || action.type == DOCK_UI_CLICK_FOLDER)
                 click_menu_item(app,(DockClick)(action.type-DOCK_UI_CLICK_STACK));
+            else if (action.type == DOCK_UI_VIEW_ICONS || action.type == DOCK_UI_VIEW_PICTURES)
+                view_menu_item(app,(DockView)(action.type-DOCK_UI_VIEW_ICONS));
             else if (action.type == DOCK_UI_KEEP_ITEM) keep_menu_item(app);
             else if (action.type == DOCK_UI_NO_CLOCK) message(no_clock_room(app));
             else if (action.type >= DOCK_UI_NEW_SHELL && action.type <= DOCK_UI_QUIT_SHELL)
@@ -2874,10 +2997,14 @@ static __attribute__((noinline)) void event_loop(App *app)
                 /* One save with everything in it: .bak then holds the
                    preferences as they were before. */
                 int clock = clock_differs(app,&action.prefs);
+                char drawer[DOCK_SHOT_CAP];
+                memcpy(drawer,app->prefs.screenshots,sizeof(drawer));
+                strcpy(app->prefs.screenshots,strcmp(action.prefs.screenshots,DOCK_SHOT_DRAWER) ?
+                    action.prefs.screenshots : "");
                 if (apply_preferences(app,&action.prefs,!clock)) {
                     if (clock) { apply_clock(app,&action.prefs,&recreate); save_config(app); }
                     dock_ui_close_dialog(app->ui);
-                }
+                } else memcpy(app->prefs.screenshots,drawer,sizeof(drawer));
                 if (app->failed) running = 0;
             }
             if (app->timer_failed) dock_ui_finish_folder_motion(app->ui);
@@ -3005,7 +3132,17 @@ static __attribute__((noinline)) void event_loop(App *app)
         if (due) program_poll_schedule(app);
         /* A background poll while nothing moves and the pointer is off the
            dock: read one more Folder Stack icon ahead of its opening. */
-        if (due && !app->active && !app->gesture.active && !animation_needed(app)) {
+        if (signals & AMIGA_PICTURE_SIGNAL) {
+            const char *unsaved = amiga_capture_failed();
+            if (unsaved) {
+                char text[700];
+                snprintf(text,sizeof(text),"Cannot save the screen capture to\n%s",unsaved);
+                message(text);
+            }
+        }
+        if ((due || (signals & AMIGA_PICTURE_SIGNAL)) && !app->active && !app->gesture.active &&
+            !animation_needed(app)) {
+            if (due) watch_drawers(app);
             /* The labels first: each is wanted at the first hover. */
             if (!(app->label_max_width && prebuild_label(app)) && !clock_prebuild(app) &&
                 app->prefetch_pending)
@@ -3335,6 +3472,7 @@ static int dock_main(int argc, char **argv)
         if (!loaded) app->incomplete_pins = 1;
         else {
             app->items[loaded-1].sort = app->prefs.sorts[i];
+            app->items[loaded-1].view = app->prefs.views[i];
             /* A click chosen in the file. pin_path already gave the pin
                its own path's default, which can differ from the file's
                path's default (an assign such as "C:" pins a drawer). */
@@ -3396,6 +3534,8 @@ done:
     dock_ui_destroy(app->ui); app->ui = NULL;
     app->input_context.ui_busy = 0;
     remove_input(app);
+    amiga_capture_finish(); /* its process runs this program's code */
+    amiga_thumbs_stop(); /* and so does this one */
     reset_watch_close(app);
     if (app->pip_dump[0] && app->source_valid && app->canvas.pixels) {
         int source_ok = dump_ppm(app->pip_dump, "source", &app->backdrop);

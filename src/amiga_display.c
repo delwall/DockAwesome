@@ -740,6 +740,27 @@ void amiga_display_end_frame(AmigaDisplay *d, struct Window *window)
         ULONG, 0xc0, d6, , GfxBase);
 }
 
+int amiga_display_write_part(AmigaDisplay *d, struct RastPort *port, const DockImage *im,
+    int x, int y, int width, int height, int to_x, int to_y)
+{
+    int row, rgb565;
+    size_t stride;
+    if (!d || !port || !im || !im->pixels || d->depth <= 8 || x < 0 || y < 0 || width < 1 ||
+        height < 1 || width > d->width || height > d->height ||
+        width > im->width-x || height > im->height-y)
+        return 0;
+    rgb565 = native565(d,port);
+    stride = (size_t)width*(rgb565 ? 2 : 3);
+    for (row = 0; row < height; ++row) {
+        const unsigned char *line = im->pixels+((size_t)(y+row)*im->width+x)*4;
+        if (rgb565) d->rgba_to_rgb565(d->upload+(size_t)row*stride,line,width);
+        else d->rgba_to_rgb24(d->upload+(size_t)row*stride,line,width);
+    }
+    WritePixelArray(d->upload,0,0,stride,port,to_x,to_y,width,height,
+        rgb565 ? RECTFMT_RAW : RECTFMT_RGB);
+    return 1;
+}
+
 int amiga_display_present_tile(AmigaDisplay *d, struct Window *window, const DockImage *im,
     int x, int y, int width, int height)
 {

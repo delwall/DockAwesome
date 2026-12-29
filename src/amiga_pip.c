@@ -167,6 +167,19 @@ void amiga_pip_suspend(AmigaPip *p)
     if (p) p->configured=0;
 }
 
+int amiga_pip_resume(AmigaPip *p)
+{
+#ifdef DOCK_AMMX
+    if (!p || !p->touched) return 0;
+    reg32(p,0x08,(ULONG)p->pixels[p->front]);
+    reg16(p,0x12,(UWORD)p->stride);
+    p->configured=1;
+    return 1;
+#else
+    (void)p; return 0;
+#endif
+}
+
 static int physical_position(const AmigaPip *p, int x_offset, int y_offset, int *x, int *y)
 {
     *x=p->x+p->screen->LeftEdge+x_offset;

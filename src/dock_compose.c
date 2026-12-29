@@ -151,6 +151,41 @@ void dock_blend(DockImage *dst, const DockImage *src, int x, int y)
     blend_mask(dst, src, x, y, NULL, 0, &full);
 }
 
+void dock_ring(DockImage *image, int x, int y, int width, int height,
+    int radius, int thickness, unsigned long rgb)
+{
+    const unsigned int color[4] = {rgb>>16&255,rgb>>8&255,rgb&255,255};
+    int row, column, sx, sy, c;
+    if (!image || !image->pixels) return;
+    for (row = 0; row < height; ++row) {
+        /* Rows from the nearer horizontal edge, columns from the nearer side. */
+        const int edge = row < height-1-row ? row : height-1-row;
+        if (y+row < 0 || y+row >= image->height) continue;
+        for (column = 0; column < width; ++column) {
+            const int side = column < width-1-column ? column : width-1-column;
+            unsigned char *p;
+            int inside = 0;
+            /* Nothing between the two sides of a middle row. */
+            if (edge >= radius && edge >= thickness && side >= thickness) {
+                column = width-1-thickness;
+                continue;
+            }
+            if (x+column < 0 || x+column >= image->width) continue;
+            if (edge < radius && side < radius) {
+                const int outer = radius*8, inner = (radius-thickness)*8;
+                for (sy = 0; sy < 4; ++sy) for (sx = 0; sx < 4; ++sx) {
+                    const int dx = outer-(side*8+1+2*sx), dy = outer-(edge*8+1+2*sy);
+                    const int d = dx*dx+dy*dy;
+                    inside += d <= outer*outer && (inner <= 0 || d > inner*inner);
+                }
+            } else if (edge < thickness || side < thickness) inside = 16;
+            if (!inside) continue;
+            p = image->pixels+((size_t)(y+row)*image->width+x+column)*4;
+            for (c = 0; c < 4; ++c) p[c] = (p[c]*(16-inside)+color[c]*inside+8)/16;
+        }
+    }
+}
+
 void dock_blend_masked(DockImage *dst, const DockImage *src, int x, int y, unsigned char *coverage)
 {
     DockRect full = {0,0,dst ? dst->width : 0,dst ? dst->height : 0};

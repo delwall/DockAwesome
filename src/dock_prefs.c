@@ -5,13 +5,13 @@
 #include <string.h>
 
 enum { VERSION, SIZE, ZOOM, SCALE_PERCENT, LEVELS, EDGE, SNAPSHOT, PIP,
-       PIP_X_OFFSET, PIP_Y_OFFSET, PATHS, FOLDER, SORTS, CLICKS, CLOCK, CLOCK_SECONDS, CLOCK_FACE,
-       FIELD_COUNT };
+       PIP_X_OFFSET, PIP_Y_OFFSET, PATHS, FOLDER, SORTS, CLICKS, VIEWS, CLOCK, CLOCK_SECONDS, CLOCK_FACE,
+       SCREENSHOTS, FIELD_COUNT };
 
 static const char *const keys[FIELD_COUNT] = {
     "version", "size", "zoom", "scale_percent", "levels", "edge", "snapshot", "pip",
-    "pip_x_offset", "pip_y_offset", "paths", "folder", "sorts", "clicks",
-    "clock", "clock_seconds", "clock_face"
+    "pip_x_offset", "pip_y_offset", "paths", "folder", "sorts", "clicks", "views",
+    "clock", "clock_seconds", "clock_face", "screenshots"
 };
 
 /* "sorts" and "clicks" may come before "paths": their entries wait here
@@ -25,7 +25,7 @@ typedef struct {
     int count;
 } PendingMap;
 /* clock: the clock pin's place in the row, -1 without one. */
-typedef struct { PendingMap sorts, clicks; int clock; } PendingMaps;
+typedef struct { PendingMap sorts, clicks, views; int clock; } PendingMaps;
 /* A map's value for a key; 0 for a key this build does not know. */
 typedef int (*ParseKey)(const char *key, int *value);
 
@@ -65,12 +65,14 @@ static int valid_prefs(const DockPrefs *prefs)
         prefs->pip_y_offset < -128 || prefs->pip_y_offset > 128 ||
         (unsigned)prefs->count > DOCK_MAX_ITEMS ||
         prefs->clock_face < 0 || prefs->clock_face >= dock_clock_face_count ||
-        !memchr(prefs->folder,0,sizeof(prefs->folder))) return 0;
+        !memchr(prefs->folder,0,sizeof(prefs->folder)) ||
+        !memchr(prefs->screenshots,0,sizeof(prefs->screenshots))) return 0;
     for (i = 0; i < prefs->count; ++i)
         if (!prefs->paths[i][0] ||
             !memchr(prefs->paths[i], 0, DOCK_PREFS_PATH_CAP) ||
             (unsigned)prefs->sorts[i] >= DOCK_SORT_COUNT ||
-            (unsigned)prefs->clicks[i] >= DOCK_CLICK_COUNT) return 0;
+            (unsigned)prefs->clicks[i] >= DOCK_CLICK_COUNT ||
+            prefs->views[i] >= DOCK_VIEW_COUNT) return 0;
     return 1;
 }
 
@@ -239,6 +241,13 @@ static int parse_click(const char *key, int *value)
     return 0;
 }
 
+static int parse_view(const char *key, int *value)
+{
+    if (strcmp(key,"pictures")) return 0;
+    *value = DOCK_VIEW_PICTURES;
+    return 1;
+}
+
 /* An object of path: key ("sorts", "clicks"). Keys this build does not
    know, values that are not strings, and entries past DOCK_MAX_ITEMS are
    skipped: they read as the path's default. Not an object at all: a newer
@@ -330,9 +339,11 @@ static int read_object(FILE *file, DockPrefs *prefs, PendingMaps *pending)
         case FOLDER: ok = read_string(file,prefs->folder,sizeof(prefs->folder)); break;
         case SORTS: ok = read_map(file,&pending->sorts,parse_sort); break;
         case CLICKS: ok = read_map(file,&pending->clicks,parse_click); break;
+        case VIEWS: ok = read_map(file,&pending->views,parse_view); break;
         case CLOCK: ok = read_integer(file,&pending->clock) && pending->clock >= 0; break;
         case CLOCK_SECONDS: ok = read_boolean(file,&prefs->clock_seconds); break;
         case CLOCK_FACE: ok = read_face(file,&prefs->clock_face); break;
+        case SCREENSHOTS: ok = read_string(file,prefs->screenshots,sizeof(prefs->screenshots)); break;
         }
         if (!ok) return 0;
         c = next_token(file);
@@ -373,10 +384,12 @@ static void insert_clock(DockPrefs *prefs, int place)
     memmove(prefs->paths[place+1],prefs->paths[place],tail*sizeof(prefs->paths[0]));
     memmove(&prefs->sorts[place+1],&prefs->sorts[place],tail*sizeof(prefs->sorts[0]));
     memmove(&prefs->clicks[place+1],&prefs->clicks[place],tail*sizeof(prefs->clicks[0]));
+    memmove(&prefs->views[place+1],&prefs->views[place],tail*sizeof(prefs->views[0]));
     memset(prefs->paths[place],0,sizeof(prefs->paths[0]));
     strcpy(prefs->paths[place],DOCK_CLOCK_PATH);
     prefs->sorts[place] = DOCK_SORT_NAME;
     prefs->clicks[place] = DOCK_CLICK_STACK;
+    prefs->views[place] = DOCK_VIEW_ICONS;
 }
 
 int dock_prefs_read(FILE *file, DockPrefs *prefs)
@@ -390,13 +403,14 @@ int dock_prefs_read(FILE *file, DockPrefs *prefs)
     ok = parsed && pending;
     if (ok) {
         dock_prefs_defaults(parsed);
-        pending->sorts.count = pending->clicks.count = 0;
+        pending->sorts.count = pending->clicks.count = pending->views.count = 0;
         pending->clock = -1;
         ok = read_object(file,parsed,pending);
     }
     if (ok) {
         for (i = 0; i < parsed->count; ++i) {
             parsed->sorts[i] = (DockSort)map_value(&pending->sorts,parsed->paths[i],DOCK_SORT_NAME);
+            parsed->views[i] = (unsigned char)map_value(&pending->views,parsed->paths[i],DOCK_VIEW_ICONS);
             parsed->clicks[i] = (DockClick)map_value(&pending->clicks,parsed->paths[i],
                 dock_click_default(parsed->paths[i]));
         }
@@ -452,6 +466,11 @@ static const char *click_key_at(const DockPrefs *prefs, int i)
     return prefs->clicks[i] == dock_click_default(prefs->paths[i]) ? NULL : click_keys[prefs->clicks[i]];
 }
 
+static const char *view_key_at(const DockPrefs *prefs, int i)
+{
+    return prefs->views[i] == DOCK_VIEW_PICTURES ? "pictures" : NULL;
+}
+
 int dock_prefs_write(FILE *file, const DockPrefs *prefs)
 {
     int i, written = 0, clock = -1;
@@ -475,10 +494,13 @@ int dock_prefs_write(FILE *file, const DockPrefs *prefs)
     if (fputs(written ? "\n  ]" : "]",file) == EOF ||
         !write_map(file,prefs,"sorts",sort_key_at) ||
         !write_map(file,prefs,"clicks",click_key_at) ||
+        !write_map(file,prefs,"views",view_key_at) ||
         (clock >= 0 && fprintf(file,",\n  \"clock\": %d",clock) < 0) ||
         ((clock >= 0 || prefs->clock_face) &&
             fprintf(file,",\n  \"clock_face\": \"%s\"",dock_clock_faces[prefs->clock_face].key) < 0) ||
-        (prefs->clock_seconds && fputs(",\n  \"clock_seconds\": true",file) == EOF)) return 0;
+        (prefs->clock_seconds && fputs(",\n  \"clock_seconds\": true",file) == EOF) ||
+        (prefs->screenshots[0] && (fputs(",\n  \"screenshots\": ",file) == EOF ||
+            !write_string(file,prefs->screenshots)))) return 0;
     return fputs("\n}\n",file) != EOF && !ferror(file);
 }
 
@@ -504,6 +526,7 @@ int dock_prefs_migrate(DockPrefs *prefs)
     else if (prefs->count < DOCK_MAX_ITEMS) {
         memcpy(prefs->paths[prefs->count],prefs->folder,sizeof(prefs->folder));
         prefs->sorts[prefs->count] = DOCK_SORT_NAME;
+        prefs->views[prefs->count] = DOCK_VIEW_ICONS;
         prefs->clicks[prefs->count++] = DOCK_CLICK_STACK;
     }
     memset(prefs->folder,0,sizeof(prefs->folder));

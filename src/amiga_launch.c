@@ -341,6 +341,18 @@ int launch_object(App *app, const char *path, LONG *error)
         return !*error;
     }
     if (!icon) { *error = ERROR_OBJECT_NOT_FOUND; goto fail; }
+    if (icon->do_Type == WBPROJECT && icon->do_DefaultTool &&
+        !Stricmp(FilePart((STRPTR)icon->do_DefaultTool),(STRPTR)"dopus_dclick")) {
+        /* Ask Directory Opus as the tool would: started as a Workbench
+           program it crashed AmiKit XE (8000 0008). */
+        char command[PATH_CAP+32];
+        if (!dock_dopus_doubleclick(command,sizeof(command),path)) *error = ERROR_OBJECT_WRONG_TYPE;
+        else if (rexx_send(app->launch_port,command)) ++app->rexx_pending;
+        else *error = ERROR_OBJECT_WRONG_TYPE;
+        FreeDiskObject(icon);
+        launch_free(launch);
+        return !*error;
+    }
     if (has_tool_type(icon,"CLI") || has_tool_type(icon,"REXX")) {
         int started = shell_launch(path,icon,error);
         FreeDiskObject(icon);
