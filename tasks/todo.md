@@ -6692,3 +6692,12 @@ reboot with the new build. Who wrote them is unknown.
   enough memory" there, as the lesson from 2026-12-03 already says
 - A screenshot's tool is `DOpus5:C/dopus_dclick`, and pins go through
   `launch_object` there. Not click-tested: the owner has to click one.
+
+## Open: crash 8000 0008 at the capture keys on AmiKit XE (2026-12-29)
+
+The owner's Amiga crashed (privilege violation) after the capture keys, with
+the dock just swapped in and started through Directory Opus. Not reproduced:
+six captures with the keys sent through input.device (Esc, whole screen,
+part, window mode on the dock and on a window), on both a dock from
+WBStartup and one started through Opus. Cause unknown; which step crashed is
+asked. 417100 is still installed.
