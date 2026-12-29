@@ -6663,3 +6663,11 @@ Vampire, ms per picture, decode and resample, libjpeg chain -> final:
       Workbench status" task existed. Seen after the screen mode had changed
       from 1920x1080 to 1280x720. `src/amiga_status.c` is as on main. Not
       reproduced; cause of the worker's death unknown.
+
+## Pictures did not open on AmigaOS 3.1.4.1 (2026-12-29)
+
+No DefIcons there: a PNG without `.info` gets `def_project.info`, which has no
+default tool, so Workbench had nothing to start.
+
+- [ ] Fall back to `SYS:Utilities/MultiView` for a tool-less picture
+- [ ] Build, install on 3.1.4.1, owner clicks a picture

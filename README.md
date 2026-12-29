@@ -48,7 +48,8 @@ double-click `DockAwesome`. If you use WBDock, move it to
 
 **Delete...** asks first and then removes the file for good; there is no
 Trashcan step. Captures are PNG files in `SYS:Screenshots`, or the drawer
-chosen with **Settings** > **Screenshots...**. Thumbnails are kept in
+chosen with **Settings** > **Screenshots...**. A picture that
+no program is set to open goes to `SYS:Utilities/MultiView`. Thumbnails are kept in
 `SYS:Storage/DockAwesomeThumbs`, about 28 KB a picture; a low priority task
 makes them for the pinned drawers, and removes those whose picture is gone
 or, at start, that nothing has used for 30 days.

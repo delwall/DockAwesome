@@ -2026,22 +2026,33 @@ static int launch_pin(App *app, const char *path, int pinned)
         icon = NULL;
     } else if (!(icon = GetIconTagList((STRPTR)path,get))) {
         if (!(opened = OpenWorkbenchObjectA((STRPTR)path,NULL))) error = IoErr();
-    } else if (default_icon && icon->do_Type == WBPROJECT &&
-        icon->do_DefaultTool && icon->do_DefaultTool[0]) {
-        /* A document with a DefIcons image has no .info on disk. Pass its
-           actual default tool the parent lock and name as a Workbench arg. */
-        BPTR file = Lock((STRPTR)path,ACCESS_READ);
-        BPTR parent = file ? ParentDir(file) : 0;
-        struct TagItem args[] = {
-            { WBOPENA_ArgLock, parent },
-            { WBOPENA_ArgName, (ULONG)FilePart((STRPTR)path) },
-            { TAG_DONE, 0 }
-        };
-        opened = parent && OpenWorkbenchObjectA(icon->do_DefaultTool,args);
-        if (!opened) error = IoErr();
-        if (parent) UnLock(parent);
-        if (file) UnLock(file);
-    } else if (!(opened = OpenWorkbenchObjectA((STRPTR)path,NULL))) error = IoErr();
+    } else {
+        const char *tool = NULL;
+        if (icon->do_Type == WBPROJECT) {
+            if (icon->do_DefaultTool && icon->do_DefaultTool[0]) {
+                /* A document with a DefIcons image has no .info on disk. */
+                if (default_icon) tool = (const char *)icon->do_DefaultTool;
+            } else if (amiga_picture_file(path)) {
+                /* Without DefIcons (AmigaOS 3.1.4) a picture gets the plain
+                   project icon, which names no tool. */
+                tool = "SYS:Utilities/MultiView";
+            }
+        }
+        if (tool) {
+            /* Pass the tool the parent lock and name as a Workbench arg. */
+            BPTR file = Lock((STRPTR)path,ACCESS_READ);
+            BPTR parent = file ? ParentDir(file) : 0;
+            struct TagItem args[] = {
+                { WBOPENA_ArgLock, parent },
+                { WBOPENA_ArgName, (ULONG)FilePart((STRPTR)path) },
+                { TAG_DONE, 0 }
+            };
+            opened = parent && OpenWorkbenchObjectA((STRPTR)tool,args);
+            if (!opened) error = IoErr();
+            if (parent) UnLock(parent);
+            if (file) UnLock(file);
+        } else if (!(opened = OpenWorkbenchObjectA((STRPTR)path,NULL))) error = IoErr();
+    }
     if (icon) FreeDiskObject(icon);
     if (!opened) {
         char text[PATH_CAP+128], why[96];

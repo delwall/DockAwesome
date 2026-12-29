@@ -978,3 +978,7 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
 - A build piped to grep failed, and the upload, install and commit ran anyway.
 - Rule: run the build alone, print `rc=`, and copy to the Amiga only after
   `rc=0` and a new size or time on the binary.
+
+## Test what a click does on every OS, not only what is drawn (2026-12-29)
+- Thumbnails passed on AmigaOS 3.1.4.1, but a click opened nothing: no DefIcons, so no default tool.
+- Rule: a feature that hands a file to the OS is checked on each boot for who receives it.

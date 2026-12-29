@@ -5,15 +5,18 @@
 #include "dock_core.h"
 
 /* Picture thumbnails: the centre square of a picture at size, with rounded
-   corners (RGBA, straight alpha; the caller frees out->pixels). JPEG is
-   decoded by libjpeg at a reduced scale, other formats by datatypes. Each
-   is kept on disk, so a picture is decoded once. */
+   corners (RGBA, straight alpha; the caller frees out->pixels). JPEG, PNG,
+   GIF, ILBM and BMP have decoders of their own, the rest go to datatypes.
+   Each is kept on disk, so a picture is decoded once. */
 /* Sent to the task that started a job when it is done. */
 #define AMIGA_PICTURE_SIGNAL SIGBREAKF_CTRL_F
 /* The side of a Folder Stack picture tile. */
 enum { AMIGA_PICTURE_TILE = 96 };
 
 typedef struct AmigaPictureJob AmigaPictureJob;
+
+/* Whether the file starts as a JPEG, PNG, GIF, ILBM or BMP picture. */
+int amiga_picture_file(const char *path);
 
 /* The thumbnail kept on disk for the file as it is now; 0 without one. */
 /* Whether a thumbnail of the file as it is now is kept on disk. */

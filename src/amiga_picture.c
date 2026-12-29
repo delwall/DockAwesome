@@ -150,6 +150,22 @@ static void cache_write(const CacheHeader *header, const UBYTE *pixels)
     Close(file);
 }
 
+int amiga_picture_file(const char *path)
+{
+    UBYTE d[12];
+    BPTR file = Open((STRPTR)path,MODE_OLDFILE);
+    LONG got;
+    if (!file) return 0;
+    got = Read(file,d,sizeof(d));
+    Close(file);
+    if (got != sizeof(d)) return 0;
+    return !memcmp(d,"\x89PNG\r\n\x1a\n",8) || !memcmp(d,"\xff\xd8\xff",3) ||
+        !memcmp(d,"GIF87a",6) || !memcmp(d,"GIF89a",6) ||
+        (!memcmp(d,"FORM",4) && (!memcmp(d+8,"ILBM",4) || !memcmp(d+8,"PBM ",4))) ||
+        /* BMP: the two reserved words after the size are zero. */
+        (d[0] == 'B' && d[1] == 'M' && !d[6] && !d[7] && !d[8] && !d[9]);
+}
+
 static int decode_jpeg(const UBYTE *data, ULONG length, UBYTE *out, int size)
 {
     size_t need = dock_jpeg_thumb_work(data,length,size);
