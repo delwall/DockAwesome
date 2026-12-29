@@ -6713,6 +6713,6 @@ line.
 
 - [x] The dock sends that command to DOPUS.1 itself (`dock_dopus_doubleclick`)
 - [x] host-test, host-sanitize, m68k build (417392), installed on AmiKit XE
-- [ ] The owner clicks a new screenshot on AmiKit XE
+- [x] The owner clicked a new screenshot on AmiKit XE: it works
 - The capture-key crash above was probably this click too.
 - The other five systems have 417100; their path does not use this branch.
