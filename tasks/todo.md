@@ -6669,5 +6669,7 @@ Vampire, ms per picture, decode and resample, libjpeg chain -> final:
 No DefIcons there: a PNG without `.info` gets `def_project.info`, which has no
 default tool, so Workbench had nothing to start.
 
-- [ ] Fall back to `SYS:Utilities/MultiView` for a tool-less picture
+- First attempt failed: the guess "no default tool" was read off `strings`.
+  A probe on the machine showed `default=1 tool=C:Mount`.
+- [ ] MultiView when a picture only has the plain project icon's tool
 - [ ] Build, install on 3.1.4.1, owner clicks a picture

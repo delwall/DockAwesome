@@ -2005,6 +2005,18 @@ static void record_launch(App *app, uint32_t pin_id)
     app->launches[app->launch_count++].at = profile_clock();
 }
 
+/* Whether tool is the one of the plain project icon. Without DefIcons
+   (AmigaOS 3.1.4) a picture gets that icon, and its tool is for anything
+   (C:Mount there), not for pictures. */
+static int generic_tool(const char *tool)
+{
+    struct DiskObject *plain = GetDefDiskObject(WBPROJECT);
+    int same = plain && plain->do_DefaultTool &&
+        !Stricmp((STRPTR)plain->do_DefaultTool,(STRPTR)tool);
+    if (plain) FreeDiskObject(plain);
+    return same;
+}
+
 /* Opens a pin through Workbench, or starts it the way Workbench would when
    another desktop (Directory Opus on AmiKit) runs instead. A failure names
    the path and the reason dos reports. */
@@ -2029,14 +2041,12 @@ static int launch_pin(App *app, const char *path, int pinned)
     } else {
         const char *tool = NULL;
         if (icon->do_Type == WBPROJECT) {
-            if (icon->do_DefaultTool && icon->do_DefaultTool[0]) {
-                /* A document with a DefIcons image has no .info on disk. */
-                if (default_icon) tool = (const char *)icon->do_DefaultTool;
-            } else if (amiga_picture_file(path)) {
-                /* Without DefIcons (AmigaOS 3.1.4) a picture gets the plain
-                   project icon, which names no tool. */
+            const char *own = icon->do_DefaultTool && icon->do_DefaultTool[0] ?
+                (const char *)icon->do_DefaultTool : NULL;
+            /* A document with a default image has no .info on disk. */
+            if (default_icon) tool = own;
+            if ((!own || (default_icon && generic_tool(own))) && amiga_picture_file(path))
                 tool = "SYS:Utilities/MultiView";
-            }
         }
         if (tool) {
             /* Pass the tool the parent lock and name as a Workbench arg. */

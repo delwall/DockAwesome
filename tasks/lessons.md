@@ -982,3 +982,4 @@ commit title, while tasks/todo.md said "Not run: DOpus 5 listers; needs AmiKit".
 ## Test what a click does on every OS, not only what is drawn (2026-12-29)
 - Thumbnails passed on AmigaOS 3.1.4.1, but a click opened nothing: no DefIcons, so no default tool.
 - Rule: a feature that hands a file to the OS is checked on each boot for who receives it.
+- A cause read off a file dump is a guess: ask the running system (a 20-line probe) before fixing.
