@@ -1069,26 +1069,59 @@ int dock_picture_thumb(const unsigned char *data, size_t length, int size, void 
     return 1;
 }
 
-/* Positions are in 1/size of a source pixel: an output pixel covers side of
-   them. One source row, averaged across, 8 fraction bits kept. */
-static void resample_row(const unsigned char *row, int side, int size, uint32_t *out)
+/* The source pixels of one output pixel, in size-ths of a pixel: head of the
+   first, all of the full ones after it, tail of the last. */
+typedef struct {
+    uint16_t at, full, head, tail;
+} Span;
+
+static void resample_spans(int side, int size, Span *span)
 {
     int x, at = 0, left = size; /* the source pixel, and what is left of it */
-    for (x = 0; x < size; ++x, out += 3) {
-        uint32_t r = 0, g = 0, b = 0;
-        int need = side;
-        while (need) {
-            const int weight = need < left ? need : left;
-            r += row[at*3]*(uint32_t)weight;
-            g += row[at*3+1]*(uint32_t)weight;
-            b += row[at*3+2]*(uint32_t)weight;
-            need -= weight;
-            left -= weight;
-            if (!left) { ++at; left = size; }
+    for (x = 0; x < size; ++x, ++span) {
+        int need = side, head = need < left ? need : left;
+        span->at = at;
+        span->head = head;
+        need -= head;
+        left -= head;
+        if (!left) { ++at; left = size; }
+        span->full = need/size;
+        at += span->full;
+        need -= span->full*size;
+        span->tail = need;
+        left -= need;
+    }
+}
+
+/* One source row into size pixels, each the sum of its span times size-ths:
+   side times their mean. */
+static void resample_row(const unsigned char *row, const Span *span, int size, uint32_t *out)
+{
+    int x, i;
+    for (x = 0; x < size; ++x, ++span, out += 3) {
+        const unsigned char *in = row+span->at*3;
+        uint32_t r = in[0]*(uint32_t)span->head, g = in[1]*(uint32_t)span->head,
+            b = in[2]*(uint32_t)span->head;
+        in += 3;
+        if (span->full) {
+            uint32_t red = 0, green = 0, blue = 0;
+            for (i = span->full; i; --i, in += 3) {
+                red += in[0];
+                green += in[1];
+                blue += in[2];
+            }
+            r += red*size;
+            g += green*size;
+            b += blue*size;
         }
-        out[0] = (r*256+side/2)/side;
-        out[1] = (g*256+side/2)/side;
-        out[2] = (b*256+side/2)/side;
+        if (span->tail) {
+            r += in[0]*(uint32_t)span->tail;
+            g += in[1]*(uint32_t)span->tail;
+            b += in[2]*(uint32_t)span->tail;
+        }
+        out[0] = r;
+        out[1] = g;
+        out[2] = b;
     }
 }
 
@@ -1097,18 +1130,28 @@ void dock_picture_resample(const unsigned char *rgb, int width, int height, unsi
 {
     const int side = width < height ? width : height;
     const unsigned char *corner = rgb+((size_t)((height-side)/2)*width+(width-side)/2)*3;
-    const uint32_t whole = (uint32_t)side*256;
+    /* A sum is at most 255*side*side: above side 4096 the row sums lose two
+       bits to keep it in 32. */
+    const int shift = side > 4096 ? 2 : 0;
+    const uint32_t whole = (uint32_t)side*side>>shift;
+    Span span[256];
     uint32_t line[256*3], sum[256*3];
     int y, i, at = 0, left = size, have = -1;
-    if (side < 1 || size < 1 || size > 256) return;
+    if (side < 1 || side > 8192 || size < 1 || size > 256) return;
+    if (side == size) {
+        for (y = 0; y < size; ++y)
+            memcpy(out+(size_t)y*size*3,corner+(size_t)y*width*3,(size_t)size*3);
+        return;
+    }
+    resample_spans(side,size,span);
     for (y = 0; y < size; ++y, out += size*3) {
         int need = side;
         memset(sum,0,(size_t)size*3*sizeof(*sum));
         while (need) {
             const int weight = need < left ? need : left;
-            /* A row on a border is averaged once for both its pixels. */
-            if (at != have) { resample_row(corner+(size_t)at*width*3,side,size,line); have = at; }
-            for (i = 0; i < size*3; ++i) sum[i] += line[i]*(uint32_t)weight;
+            /* A row on a border is summed once for both its pixels. */
+            if (at != have) { resample_row(corner+(size_t)at*width*3,span,size,line); have = at; }
+            for (i = 0; i < size*3; ++i) sum[i] += (line[i]>>shift)*(uint32_t)weight;
             need -= weight;
             left -= weight;
             if (!left) { ++at; left = size; }

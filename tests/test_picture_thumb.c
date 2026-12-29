@@ -126,6 +126,19 @@ static void check_resample(void)
         dock_picture_resample(in,sides[k],sides[k],out,96);
         for (i = 0; i < 96*96*3; ++i) assert(out[i] == 201);
     }
+    /* The largest sides, whose sums need the shift. */
+    {
+        static const int large[] = {4096,4097,8191,8192};
+        unsigned char *big = malloc((size_t)8192*8192*3);
+        assert(big);
+        memset(big,255,(size_t)8192*8192*3);
+        for (k = 0; k < 4; ++k) {
+            memset(out,0,sizeof(out));
+            dock_picture_resample(big,large[k],large[k],out,96);
+            for (i = 0; i < 96*96*3; ++i) assert(out[i] == 255);
+        }
+        free(big);
+    }
     memset(in,0,12);
     for (i = 3; i < 6; ++i) in[i] = in[i+6] = 255;
     dock_picture_resample(in,2,2,out,5);

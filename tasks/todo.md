@@ -6623,3 +6623,38 @@ and the kept thumbnail. A failure is shown and the picture stays.
       today, the unused copy deleted. host-test, amiga (no warnings). No
       review round. After a reboot delete `SYS:T/DockAwesome-locked-delete-7`
       and `-8`.
+
+## Own JPEG decoder in full, libjpeg out (2026-12-29)
+
+Goal: `src/jpeg_thumb.c` takes every JPEG a thumbnail needs; binary ~110 KB
+smaller; no slower than today on the Vampire.
+
+- [x] Baseline on the Vampire: today's chain (own, else libjpeg) per case.
+- [x] Scales 4/8 and 8/8 (own integer IDCT), 4:1:1, RGB.
+- [x] Coefficient path: progressive (all scans) and non-interleaved.
+- [x] Host: compare with djpeg (full size: at most 2 levels off), progressive
+      == baseline at full size, fuzz.
+- [x] Remove libjpeg; build (520864 -> 416556 bytes).
+- [x] Final build measured on the Vampire and installed on ApolloOS
+      (416420 bytes). It starts at the next reboot.
+- [x] Opus review: no memory-safety fault (329000 mutated files). Fixed:
+      resample did nothing above side 4096; a cut baseline file had no
+      thumbnail; stray bytes before a marker refused it; a crafted file
+      could keep the reader long; data after EOI was parsed.
+- [ ] After the reboot: the thumbnails are remade (DAT4); look for refused
+      pictures (536-byte entries) and at the box.
+
+Not taken (kept as the file's icon): CMYK, arithmetic, 12-bit, lossless.
+
+Vampire, ms per picture, decode and resample, libjpeg chain -> final:
+1920x1080 185 -> 181, 320x200 59 -> 43, 640x480 75 -> 68, progressive
+640x480 290 -> 87, progressive 1280x720 834 -> 313, 300x300 4:4:4 75 -> 94
+(slower: decoded at 4/8 where libjpeg took 3/8).
+
+## Found: the dock hangs on quit when its status worker has died (2026-12-29)
+
+- [ ] ApolloOS, build 247771f: Ctrl-C was taken, the main task waited in
+      `program_poll_close` for the pending poll's reply, and no "DockAwesome
+      Workbench status" task existed. Seen after the screen mode had changed
+      from 1920x1080 to 1280x720. `src/amiga_status.c` is as on main. Not
+      reproduced; cause of the worker's death unknown.

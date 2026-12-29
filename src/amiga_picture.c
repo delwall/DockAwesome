@@ -16,13 +16,9 @@
 #include <proto/exec.h>
 #include <proto/graphics.h>
 #include <proto/intuition.h>
-#include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#undef GLOBAL /* exec/types.h has its own */
-#include "jpeglib.h"
-#include "jerror.h"
 
 /* The worker runs beside the dock: exec memory and dos.library only, never
    the C library's heap or stdio. */
@@ -53,7 +49,7 @@ typedef struct {
     ULONG magic, size, file_size, days, minutes, ticks;
     char path[PATH_BYTES];
 } CacheHeader; /* then size*size RGB pixels */
-#define CACHE_MAGIC 0x44415433UL /* "DAT3" */
+#define CACHE_MAGIC 0x44415434UL /* "DAT4" */
 
 struct AmigaPictureJob {
     char path[PATH_BYTES];
@@ -154,67 +150,7 @@ static void cache_write(const CacheHeader *header, const UBYTE *pixels)
     Close(file);
 }
 
-typedef struct {
-    struct jpeg_error_mgr base;
-    jmp_buf failed;
-} JpegError;
-
-static void jpeg_failed(j_common_ptr cinfo)
-{
-    longjmp(((JpegError *)cinfo->err)->failed,1);
-}
-
-static void jpeg_silent(j_common_ptr cinfo) { (void)cinfo; }
-
-/* data is a whole JPEG file. It is decoded at the smallest eighth that
-   still covers size, which skips most of the work. A progressive picture
-   stops after its first scan, the block averages of all colours, unless
-   that is too coarse for size: the later scans cost five times as much. */
-static __attribute__((noinline)) int decode_jpeg(const UBYTE *data, ULONG length, UBYTE *out, int size)
-{
-    struct jpeg_decompress_struct c;
-    JpegError error;
-    UBYTE *volatile rgb = NULL;
-    int side;
-
-    c.err = jpeg_std_error(&error.base);
-    error.base.error_exit = jpeg_failed;
-    error.base.output_message = jpeg_silent;
-    if (setjmp(error.failed)) {
-        jpeg_destroy_decompress(&c);
-        FreeVec(rgb);
-        return 0;
-    }
-    jpeg_create_decompress(&c);
-    jpeg_mem_src(&c,(unsigned char *)data,length);
-    jpeg_read_header(&c,TRUE);
-    if (c.image_width > MAX_SIDE || c.image_height > MAX_SIDE) ERREXIT(&c,JERR_IMAGE_TOO_BIG);
-    c.out_color_space = JCS_RGB; /* CMYK cannot be: it keeps its icon */
-    side = c.image_width < c.image_height ? c.image_width : c.image_height;
-    c.scale_denom = 8;
-    for (c.scale_num = 1; c.scale_num < 8 && side*(int)c.scale_num/8 < size; ++c.scale_num) ;
-    c.dct_method = JDCT_IFAST;
-    c.do_fancy_upsampling = FALSE;
-    c.do_block_smoothing = FALSE;
-    if (c.progressive_mode && c.comps_in_scan == c.num_components && c.Ss == 0 &&
-        side/8 >= size)
-        c.buffered_image = TRUE;
-    jpeg_start_decompress(&c);
-    if (c.buffered_image) jpeg_start_output(&c,1);
-    rgb = AllocVec((ULONG)c.output_width*c.output_height*3,MEMF_ANY);
-    if (!rgb) ERREXIT1(&c,JERR_OUT_OF_MEMORY,0);
-    while (c.output_scanline < c.output_height) {
-        JSAMPROW row = rgb+(size_t)c.output_scanline*c.output_width*3;
-        jpeg_read_scanlines(&c,&row,1);
-    }
-    dock_picture_resample(rgb,c.output_width,c.output_height,out,size);
-    jpeg_destroy_decompress(&c);
-    FreeVec(rgb);
-    return 1;
-}
-
-/* The thumbnail decoder where the picture is one it takes, else libjpeg. */
-static int decode_jpeg_thumb(const UBYTE *data, ULONG length, UBYTE *out, int size)
+static int decode_jpeg(const UBYTE *data, ULONG length, UBYTE *out, int size)
 {
     size_t need = dock_jpeg_thumb_work(data,length,size);
     void *work = need ? AllocVec(need,MEMF_ANY) : NULL;
@@ -225,7 +161,7 @@ static int decode_jpeg_thumb(const UBYTE *data, ULONG length, UBYTE *out, int si
         ok = 1;
     }
     FreeVec(work);
-    return ok || decode_jpeg(data,length,out,size);
+    return ok;
 }
 
 /* A PNG, GIF, ILBM or BMP by the dock's own decoders; 0 leaves it to the
@@ -320,7 +256,7 @@ static int decode(const char *path, ULONG length, UBYTE *out, int size)
     int ok = 0, jpeg = 0, whole = file && Read(file,data,length) == (LONG)length;
     if (whole) {
         jpeg = length >= 2 && data[0] == 0xff && data[1] == 0xd8;
-        ok = jpeg ? decode_jpeg_thumb(data,length,out,size) : decode_other(data,length,out,size);
+        ok = jpeg ? decode_jpeg(data,length,out,size) : decode_other(data,length,out,size);
     }
     if (file) Close(file);
     FreeVec(data);
