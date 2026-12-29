@@ -6683,3 +6683,12 @@ Two thin rows of garbage across the top of Workbench after the dock was swapped
 in a session that had booted an older build (511268). They survived quitting the
 dock and repainting, the wallpaper file is clean, and they were gone after a
 reboot with the new build. Who wrote them is unknown.
+
+## AmiKit XE with build 417100 (2026-12-29)
+
+- [x] Installed, running, 63 thumbnails, Ctrl-C quits and it starts again
+- [x] No garbage on the screen after the swap
+- [x] Started through Directory Opus (`command wait Run`); WBRun says "not
+  enough memory" there, as the lesson from 2026-12-03 already says
+- A screenshot's tool is `DOpus5:C/dopus_dclick`, and pins go through
+  `launch_object` there. Not click-tested: the owner has to click one.
