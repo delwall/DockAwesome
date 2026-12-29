@@ -6671,5 +6671,6 @@ default tool, so Workbench had nothing to start.
 
 - First attempt failed: the guess "no default tool" was read off `strings`.
   A probe on the machine showed `default=1 tool=C:Mount`.
-- [ ] MultiView when a picture only has the plain project icon's tool
-- [ ] Build, install on 3.1.4.1, owner clicks a picture
+- [x] MultiView when a picture only has the plain project icon's tool
+- [x] Built (417100), installed on 3.1.4.1, the owner clicked a picture: opens
+- [ ] Same build on ApolloOS, Coffin and 3.9; 3.2.3 and AmiKit still older
